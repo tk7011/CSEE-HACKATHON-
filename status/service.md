@@ -3,9 +3,12 @@
 **Updated:** 2026-12-11 23:30
 
 ## Now
-- Service hardening + timing done on branch `claude/project-thread-uh2j0k` (stacked on PR 2). Next: chat UI.
+- Chat UI at `GET /` (`ui/index.html`, branch `claude/project-thread-dhr5sv`). Next: eval score log.
 
 ## Done (since last update)
+- Chat UI: four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf), plan grid
+  (product × supplier/warehouse × week, changes vs previous plan highlighted), cost/lines/units deltas, active rules
+  with their JSON, two-click reset. Service adds `cost` to the plan JSON and serves `/ui/names.json`.
 - `/health` ready in <1 s (basic plan cached in `service/cache/`; was ~1–4 min of solving at startup).
 - `solve()` runs in a killable worker process with a deadline; `parse()` has a timeout; `/message` ≤ 270 s.
 - Never-crash: NaN-free JSON, order lines sanitised, odd bodies/files/paths answered validly, POST calls serialised.
@@ -27,5 +30,4 @@
 - none
 
 ## Next
-1. Chat UI (`ui/index.html`, served at `GET /` by the service).
-2. Reworded-case runs + score log once the real parser/solver land.
+1. Reworded-case runs + score log once the real parser/solver land.
