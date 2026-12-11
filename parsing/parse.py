@@ -22,13 +22,14 @@ _BY_SAY = {t["say"].strip(): t for c in json.loads(_FIXTURES.read_text())["cases
 
 
 def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
-          pending: dict | None = None) -> dict:
+          pending: dict | None = None, history: list[dict] | None = None) -> dict:
     """Return a ParseResult: {"type", "text", "ops", "cause", "pending"} (CONTRACT.md section 3).
 
     files:        [{"name": "policy.pdf", "content": b"..."}]  (the service decodes the base64)
     active_rules: the active rules with ids, in the order they were activated
     db_path:      path of the ORIGINAL db.sqlite; apply data_change rules with rules.apply_rule_changes()
     pending:      the `pending` of our previous answer if it was a question or data_gap, else None
+    history:      the approved proposals so far, oldest first (CONTRACT.md v0.4; for "undo the last change")
     The text of a question, data_gap or decline must name the cause (product, supplier, rule or value):
     the test script looks for these words.
     """
