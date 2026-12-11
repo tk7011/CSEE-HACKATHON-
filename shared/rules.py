@@ -1,6 +1,6 @@
 """Shared rule helpers: the one place that turns a rule's words into numbers.
 
-Owned by all three tracks. Pure Python, standard library only.
+Part of the shared contract (CONTRACT.md); change only via the contract process in AGENTS.md. Standard library + the kit's tests/checker.py.
 
 - validate_rule(rule)              -> list of problems ([] = valid)
 - load_data(db_path)               -> same dict as tests/checker.py load_data

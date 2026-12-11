@@ -29,8 +29,8 @@ file → commit → merge if not worse → push.
 
 ## Hour 1 (all three together)
 1. Run the example cases once against the stubs for a baseline score (the kit is already in the repo).
-2. Agree the rule types and fields → `shared/rule_schema.json`.
-3. Write one example rule per example case → `shared/rules_fixtures.json`.
+2. Read CONTRACT.md v0.2 together (rule types, `parse`/`solve` signatures); change it now if needed.
+3. Check the fixtures still match: `python shared/tools/validate_fixtures.py`.
 4. Fill in names in `AGENTS.md` → "Team and roles", and check the commands under "Build and test".
 5. Split up.
 

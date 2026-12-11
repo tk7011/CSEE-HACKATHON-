@@ -1,4 +1,4 @@
-"""Writes rules_fixtures.json. Run: python contracts/tools/make_fixtures.py (from the repo root)."""
+"""Writes rules_fixtures.json. Run: python shared/tools/make_fixtures.py (from the repo root)."""
 import json, os
 
 DRINKS = [7, 8, 9, 10, 11, 12]

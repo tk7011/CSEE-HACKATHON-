@@ -2,7 +2,7 @@
 rules_fixtures.json, expand them with rules.rule_to_checks(), and compare with the case file's checks.
 
 Run from the repo root:
-    python contracts/tools/validate_fixtures.py
+    python shared/tools/validate_fixtures.py
 """
 import json, os, sys
 
