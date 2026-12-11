@@ -15,9 +15,15 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 - Ready within 5 minutes of start (`/health`); each call within 5 minutes; 120 minutes for all cases.
 - The test mounts the database at `/data/db.sqlite` (`DB_PATH`) and sets `PORT=8000` and `OPENAI_API_KEY`.
 
-> [!WARNING]
-> The service computes the basic plan at startup: ~4.5 min on a 4-core laptop, the limit for `/health` is 5 min.
-> Answer `/health` only once ready, but agree with the Solver how to make startup fast (see `docs/SOLVER.md`).
+> [!NOTE]
+> **Startup and time limits (2026-12-11).** The basic plan is read from `service/cache/basic_plan_<db hash>.json`
+> (`python service/basic_plan.py` rewrites it), so `/health` is 200 under 1 s after `docker run`. If the data ever
+> differs, the service solves it at startup (~55 s in Docker, 4 CPUs) and `/health` stays 503 meanwhile.
+> `/message` has a 270 s budget: `parse()` gets 110 s, `solve()` runs in a separate process (`service/solve_worker.py`),
+> gets `time_limit_s` ≤ 120 s and is killed 30 s after it; a timeout, crash, out-of-memory or broken plan becomes a
+> `decline`. Knobs: `MESSAGE_BUDGET_S`, `PARSE_TIMEOUT_S`, `SOLVE_TIME_LIMIT_S`.
+> Checks: `python eval/test_service_guards.py` (fake hanging/crashing parse and solve) and
+> `python eval/smoke_test.py --url … --db …` (odd input, `/reset` restores the file byte for byte).
 
 ## Plan
 1. Baseline: run the example cases against the stubs, inside Docker with `--cpus=4 --memory=6g`.

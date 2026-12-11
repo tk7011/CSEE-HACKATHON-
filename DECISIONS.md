@@ -27,3 +27,6 @@ Format: `YYYY-MM-DD HH:MM | who | decision | why`
 2026-12-11 | Iram | A month name uses the README month rule (April = no plan week); explicit closure dates use the overlap rule (1-30 April blocks week 13) | Both follow the README; dates are about days the supplier is closed
 2026-12-11 | Iram | Document value differs from the data: propose it if the planner says to use the document, else ask naming both values | An unneeded question scores 0; a silent overwrite is a guess
 2026-12-11 | Iram | jsonschema is a dev-only dependency of shared/tools/validate_conversations.py (skipped if missing); the service does not need it | Keeps the image unchanged
+2026-12-11 | Iram | Basic plan stored in service/cache/ keyed by the hash of db.sqlite; solved at startup only if the data differs | /health in <1 s instead of 1–4 min of solving against a 5-minute limit; the planner is deterministic, so the file equals a fresh solve
+2026-12-11 | Iram | solve() runs in a long-lived worker process with a hard deadline; parse() runs with a thread timeout; /message budget 270 s | A hung or out-of-memory solve can be killed and becomes a decline instead of a timeout that zeroes the rest of the case
+2026-12-11 | Iram | /reset copies the original file over db.sqlite (temp file + rename) | Restores values and added tables byte for byte; readers never see half a file

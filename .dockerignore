@@ -1,11 +1,15 @@
+# Keep the image small and the build fast; nothing here is needed at runtime.
+# docs/ stays in: the parser may put docs/RULE_MANUAL.md into its prompt.
 .git
+.claude
 .venv
-__pycache__
-*.pyc
+venv
+**/__pycache__
+**/*.pyc
 report.json
 plan.json
+**/*.original.sqlite
 .env
 .env.*
-.claude
-docs
+challenge.pdf
 status
