@@ -363,6 +363,36 @@ def propose_ops(state: State, ops: list, reply_text: str, text: str, files: list
     return {"type": "proposal", "text": reply_text}
 
 
+# ---------------------------------------------------------------- bonus track B (bonus_work/track_b)
+# Not part of the graded interface: the chat UI's "Supplier news" tab. GET /bonus/b returns the analysis
+# (news risks, inquiry drafts, replies, rule proposals); POST /bonus/b/propose {"id": "B3"} makes one of
+# its proposals the open proposal, so the planner approves it with the usual POST /approve.
+
+BONUS_B = {"result": None}
+
+
+def bonus_b_result(refresh: bool = False) -> dict:
+    if BONUS_B["result"] is None or refresh:
+        sys.path.insert(0, str(REPO / "bonus_work" / "track_b"))
+        import pipeline  # noqa: E402  (imported late: the graded calls never need it)
+        BONUS_B["result"] = pipeline.run()
+    return BONUS_B["result"]
+
+
+def handle_bonus_propose(state: State, body: dict) -> dict:
+    started = time.monotonic()
+    state.proposal = None  # like a new message: only the latest proposal can be approved
+    state.pending, state.pending_files = None, []
+    wanted = str(body.get("id", ""))
+    found = next((p for p in bonus_b_result()["proposals"] if p["id"] == wanted), None)
+    if found is None:
+        return {"type": "decline", "text": f"There is no bonus proposal {wanted!r}."}
+    text = f"{found['supplier_name']} ({found['file']}): {found['text']}"
+    if found.get("ask"):
+        text += f" Please confirm: {found['ask']}"
+    return propose_ops(state, found["ops"], text, found["quote"], [], started)
+
+
 CONFLICT_SOLVE_CAP_S = float(os.environ.get("CONFLICT_SOLVE_CAP_S", "60"))
 
 
@@ -560,6 +590,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
             elif path == "/discoveries":
                 self.reply(discoveries_view(STATE))
+            elif path == "/bonus/b":
+                try:
+                    self.reply(bonus_b_result())
+                except Exception as error:
+                    traceback.print_exc()
+                    self.reply({"error": f"bonus track B failed: {error}"}, 500)
             elif path == "/ui/names.json" and NAMES_FILE.exists():
                 self.reply(NAMES_FILE.read_bytes())
             else:
@@ -582,7 +618,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = self.route()
         body = self.read_body()
-        if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject"):
+        if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject",
+                        "/bonus/b/propose"):
             self.reply({"error": "unknown path"}, 404)
             return
         with LOCK:
@@ -607,6 +644,13 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     traceback.print_exc()
                     answer = {"type": "decline", "text": "Something went wrong with this found rule."}
+            elif path == "/bonus/b/propose":
+                try:
+                    answer = handle_bonus_propose(STATE, body)
+                except Exception as error:
+                    traceback.print_exc()
+                    STATE.proposal = None
+                    answer = {"type": "decline", "text": f"The bonus proposal could not be made ({error})."}
             else:
                 try:
                     answer = self.plan_reply(handle_approve(STATE))

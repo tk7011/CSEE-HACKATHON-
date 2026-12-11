@@ -1,0 +1,111 @@
+"""Checks for bonus track B (offline; no key needed):  python bonus_work/track_b/test_track_b.py
+
+What it proves: every proposal passes the contract's validate_rule against db.sqlite; the news ranking
+and the reply readings are the ones a planner would expect; nothing is sent; the OpenAI path is never
+used without a key and falls back cleanly when the model's answer is broken.
+"""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.pop("OPENAI_API_KEY", None)
+
+import llm  # noqa: E402
+import pipeline  # noqa: E402
+from world import DB_PATH, rules  # noqa: E402
+
+FAILED = []
+
+
+def check(name, ok):
+    print(("  ok   " if ok else "  FAIL ") + name)
+    if not ok:
+        FAILED.append(name)
+
+
+def rule_of(result, supplier, rtype):
+    return [op["rule"] for p in result["proposals"] if p["supplier"] == supplier
+            for op in p["ops"] if op["rule"]["type"] == rtype]
+
+
+def load_world_once():
+    from world import load_world
+    return load_world()
+
+
+def main():
+    r = pipeline.run(use_llm=None)
+    check("offline mode without a key", r["mode"] == "offline" and not llm.available())
+
+    levels = {n["file"].split("_", 1)[1].rsplit(".", 1)[0]: n["level"] for n in r["news"]}
+    check("coconut drought is the one high risk", [k for k, v in levels.items() if v == "high"] == ["thai_coconut_harvest"])
+    check("olive oil = watch (price rise from April, after week 13)", levels["spanish_olive_oil"] == "watch")
+    check("cocoa, packaging 2030, retail sales = not relevant",
+          all(levels[k] == "none" for k in ("cocoa_record", "packaging_regulation", "retail_sales")))
+
+    check("6 inquiry drafts, none sent", len(r["inquiries"]) == 6 and all(d["status"].startswith("draft") for d in r["inquiries"]))
+    check("every inquiry has a placeholder address", all(d["to"].startswith("<") for d in r["inquiries"]))
+
+    data = rules.load_data(str(DB_PATH))
+    check("every proposal passes validate_rule", all(not rules.validate_rule(op["rule"], data)
+                                                     for p in r["proposals"] for op in p["ops"]))
+    check("every proposal quotes its reply", all(p["quote"] and op["rule"]["source"]["kind"] == "supplier_reply"
+                                                for p in r["proposals"] for op in p["ops"]))
+
+    useless = [x["supplier_name"] for x in r["replies"] if x["nothing_useful"]]
+    check("Siamelle's reply is flagged as nothing useful", useless == ["Siamelle Naturals"])
+
+    lot = rule_of(r, 1, "sum_limit")
+    check("Lotavana: 3,000 in total for products 1, 7, 14",
+          len(lot) == 1 and lot[0]["params"]["value"] == 3000 and lot[0]["scope"]["products"] == [1, 7, 14])
+    pct = rule_of(r, 1, "data_change")
+    check("Lotavana: +6% from week 5 (1 February)", pct and all(i["pct"] == 6 and i["weeks"][0] == 5
+                                                               for i in pct[0]["params"]["changes"]["price_pct"]))
+    bren = {x["type"]: x for x in rule_of(r, 2, "data_change") + rule_of(r, 2, "multiple_of") + rule_of(r, 2, "line_max")}
+    check("Brenkhof: 1.52 from week 5, multiples of 400, closed weeks 4-5",
+          bren["data_change"]["params"]["changes"]["price"][0]["price"] == 1.52
+          and bren["multiple_of"]["params"]["multiple"] == 400 and bren["line_max"]["scope"]["weeks"] == [4, 5])
+    cas = rule_of(r, 6, "sum_limit")
+    check("Castorella: 1,500 per week of Coconut Water", cas and cas[0]["params"]["per"] == ["week"]
+          and cas[0]["params"]["value"] == 1500 and cas[0]["scope"]["products"] == [7])
+    mek = rule_of(r, 3, "sum_limit")
+    check("Mekoralis: 2,500 per month of Coconut Chips", mek and mek[0]["params"]["per"] == ["month"])
+    lanes = [c for x in rule_of(r, 3, "data_change") + rule_of(r, 5, "data_change")
+             for c in x["params"]["changes"].get("lane", [])]
+    check("new lanes: Mekoralis water 1.58/1000/5, Wiszelka milk 1.49/2000/4",
+          {(c["supplier"], c["product"], c["price"], c["min_order_quantity"], c["lead_time_weeks"]) for c in lanes}
+          == {(3, 7, 1.58, 1000, 5), (5, 14, 1.49, 2000, 4)})
+    tet = [p for p in r["proposals"] if p["supplier"] == 3 and p["ask"]]
+    check("Mekoralis 'first half of February' is asked, not assumed silently", len(tet) == 1)
+    wis = sorted(x["scope"]["weeks"] for x in rule_of(r, 5, "line_max"))
+    check("Wiszelka: first order week 3 (weeks 1-2 blocked), winter break weeks 7-8", wis == [[1, 2], [7, 8]])
+
+    # A reply written differently (not from the kit): the reader must not depend on the kit's wording.
+    from replies import read_reply
+    from world import Document
+    body = ("Hi team,\n\nCoconut Water 500 ml is limited this quarter: we can ship no more than 900 units per week "
+            "to you.\nFrom 15 February the price goes up to 1.61 euros per unit.\nMango Chips 80 g prices rise by 4 "
+            "percent from 1 March.\nOur plant is closed from 8 to 12 March for an audit.\n\nRegards\nLotavana")
+    got = read_reply(Document("x.txt", "t", "A <a@lotavana.example>", "", body), load_world_once())
+    kinds = [(op["type"], op["scope"]["weeks"]) for f in got["findings"] for op in f["ops"]]
+    check("reworded reply: weekly cap, price from week 7, +4% from week 9, closure week 10",
+          kinds == [("sum_limit", None), ("data_change", None), ("data_change", None), ("line_max", [10])])
+
+    # The model path: a broken answer must raise so the pipeline keeps the offline reading.
+    from world import load_replies, load_world
+    w, doc = load_world(), load_replies()[0]
+    llm._call = lambda *a, **k: {"findings": [{"kind": "rule", "quote": "x", "text": "x", "ask": None,
+                                               "rules": [{"type": "line_max", "scope": {"suppliers": [99]}, "params": {}}]}]}
+    try:
+        llm.read_reply(doc, w, 2)
+        check("an invalid model rule is rejected", False)
+    except ValueError:
+        check("an invalid model rule is rejected", True)
+
+    print(f"\n{'ALL PASSED' if not FAILED else f'{len(FAILED)} FAILED'}")
+    sys.exit(1 if FAILED else 0)
+
+
+if __name__ == "__main__":
+    main()

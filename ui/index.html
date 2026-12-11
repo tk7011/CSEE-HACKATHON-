@@ -7,8 +7,9 @@
 <!--
   Demo chat UI for the planner. One file, no build step, no external requests:
   it only uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules)
-  plus /ui/names.json (product, supplier and warehouse names from shared/names.json)
-  and, for bonus track A, /discoveries (rules found in the suggestion log; propose or reject each).
+  plus /ui/names.json (product, supplier and warehouse names from shared/names.json),
+  for bonus track A, /discoveries (rules found in the suggestion log; propose or reject each),
+  and for bonus track B, GET /bonus/b and POST /bonus/b/propose (the "Supplier news" tab).
 -->
 <style>
   :root {
@@ -152,6 +153,22 @@
   .found.dim { opacity: .75; }
   h3.sec { font-size: 13px; color: var(--muted); font-weight: 650; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
   table.rows td, table.rows th { font-size: 12px; }
+  /* ---------- supplier news (bonus track B) ---------- */
+  .nb h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .nb h3:first-child { margin-top: 0; }
+  .nb .lead { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; line-height: 1.45; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius);
+          padding: 10px 12px; margin-bottom: 8px; line-height: 1.45; }
+  .card.high { border-left-color: var(--decline); } .card.watch { border-left-color: var(--question); } .card.none { opacity: .75; }
+  .card .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .lvl { font-size: 11px; font-weight: 700; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; }
+  .lvl.high { background: var(--decline-bg); color: var(--decline); } .lvl.watch { background: var(--question-bg); color: var(--question); }
+  .lvl.none { background: var(--soft); color: var(--muted); } .lvl.draft { background: var(--accent-soft); color: var(--accent); }
+  .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+  .card blockquote { margin: 6px 0 0; padding: 4px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .card .ask { margin-top: 6px; color: var(--question); font-size: 12.5px; }
+  .card .actions { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+  .card.empty-reply { border-left-color: var(--muted); }
 </style>
 </head>
 <body>
@@ -192,6 +209,7 @@
       <button data-tab="plan" class="on">Plan</button>
       <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
       <button data-tab="found">Found in the log <span class="count" id="foundCount">0</span></button>
+      <button data-tab="news">Supplier news <span class="count" id="newsCount">B</span></button>
     </div>
     <div class="pane" id="pane-plan">
       <div class="explanation" id="explanation"><b>What changed</b><span></span></div>
@@ -210,6 +228,7 @@
     </div>
     <div class="pane hidden" id="pane-rules"><div id="rulesList"></div></div>
     <div class="pane hidden" id="pane-found"><div id="foundList"></div></div>
+    <div class="pane hidden nb" id="pane-news"><div class="none">Loading the news analysis…</div></div>
   </section>
 </main>
 
@@ -605,6 +624,57 @@ function switchTab(name) {
   $("pane-plan").classList.toggle("hidden", name !== "plan");
   $("pane-rules").classList.toggle("hidden", name !== "rules");
   $("pane-found").classList.toggle("hidden", name !== "found");
+  $("pane-news").classList.toggle("hidden", name !== "news");
+  if (name === "news" && !news) loadNews();
+}
+// ------------------------------------------------------------------ supplier news (bonus track B)
+// News -> risk warning -> inquiry drafts (never sent) -> the prepared replies -> rule proposals. "Propose"
+// makes one rule the open proposal in the chat; the planner approves it there like any other rule.
+let news = null;
+async function loadNews() {
+  try { news = await call("GET", "/bonus/b"); }
+  catch (e) { $("pane-news").innerHTML = `<div class="none">The news analysis failed (${esc(e.message)}).</div>`; return; }
+  $("newsCount").textContent = news.proposals.length;
+  renderNews();
+}
+function renderNews() {
+  const n = news, el = $("pane-news");
+  const risk = n.news.map((r) => `<div class="card ${esc(r.level)}"><div class="top"><span class="lvl ${esc(r.level)}">${esc(r.level)}</span>
+      <b>${esc(r.title)}</b><span class="sub2">${esc(r.source)} · ${esc(r.date)}</span></div>
+      <div>${esc(r.summary)}</div>${r.level !== "none" ? `<ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${Object.keys(r.exposure || {}).length ? `<ul>${Object.entries(r.exposure).map(([p, x]) =>
+        `<li>${esc(prodName(p))}: 13-week demand ${fmt(x.demand_13w)}, basic plan buys ${fmt(x.basic_plan_units)}, of which ${fmt(x.units_from_exposed_suppliers)} from the affected supplier</li>`).join("")}</ul>` : ""}</div>`).join("");
+  const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
+      <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}${d.note ? " · " + esc(d.note) : ""}</span></div>
+      <details><summary>Subject: ${esc(d.subject)}</summary><pre>${esc(d.body)}</pre></details></div>`).join("");
+  const replies = n.replies.map((r) => `<div class="card ${r.nothing_useful ? "empty-reply" : ""}"><div class="top">
+      <b>${esc(r.supplier_name)}</b><span class="sub2">${esc(r.subject)} · ${esc(r.file)}</span></div>
+      <div>${r.nothing_useful ? "⚠ " : ""}${esc(r.verdict)}</div></div>`).join("");
+  const props = n.proposals.map((p) => `<div class="card"><div class="top"><span class="rid">${esc(p.id)}</span>
+      <b>${esc(p.supplier_name)}</b>${p.ops.map((o) => `<span class="rtype">${esc(TYPE_LABEL[o.rule.type] || o.rule.type)}</span>`).join("")}</div>
+      <div>${esc(p.text)}</div><blockquote>${esc(p.quote)}</blockquote>
+      ${p.impact ? `<div class="sub2" style="margin-top:6px">${esc(p.impact)}</div>` : ""}
+      ${p.ask ? `<div class="ask">Confirm with the supplier: ${esc(p.ask)}</div>` : ""}
+      <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(p.ops.map((o) => o.rule), null, 2))}</pre></details>
+      <div class="actions"><button class="primary" data-bonus="${esc(p.id)}" ${busy || !p.valid ? "disabled" : ""}>Propose in chat</button>
+      <span class="sub2">then approve it in the chat to re-plan</span></div></div>`).join("");
+  el.innerHTML = `<h3>Summary</h3><div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
+    <h3>1 · News and risk</h3>${risk}<h3>2 · Inquiries to suppliers</h3>${drafts}
+    <h3>3 · Supplier replies</h3>${replies}<h3>4 · Rule proposals</h3>${props}`;
+}
+async function proposeBonus(id) {
+  if (busy) return;
+  const p = news.proposals.find((x) => x.id === id);
+  push({ role: "user", text: `Supplier reply → rule ${id}: ${p ? p.quote : ""}` });
+  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; });
+  setBusy("Checking the plan with this rule…");
+  try {
+    const ans = await call("POST", "/bonus/b/propose", { id });
+    setBusy(false);
+    push({ role: "bot", type: ans.type, text: ans.text || "" });
+  } catch (e) { setBusy(false); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
+  renderNews();
+  renderSide();
 }
 function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
 
@@ -617,6 +687,7 @@ const EXAMPLES = [
 document.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.approve) approve(Number(t.dataset.approve));
+  else if (t.dataset.bonus) proposeBonus(t.dataset.bonus);
   else if (t.dataset.propose) proposeFound(t.dataset.propose);
   else if (t.dataset.rejectfound) rejectFound(t.dataset.rejectfound);
   else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }
