@@ -1,6 +1,6 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 00:35 by Claude (for Taha)
+**Updated:** 2026-12-12 00:42 by Claude (for Taha)
 
 ## Now
 - Designing the parser (brainstorming): LLM extracts, code decides. Read contract v0.5 and `docs/RULE_MANUAL.md`.
@@ -13,9 +13,20 @@
 `Examples –, reworded –` (parser not started; the stub answers from fixtures).
 
 ## Blocked / Requests to the other roles
-- **Service (Iram):** try a solve when the parser returns a `proposal`, before answering. No plan → `decline`; no plan
-  only together with an active rule → `question` (contract §5 already describes this; please confirm the service does it
-  at `/message`, and keeps that plan for `/approve` so approval is instant).
+- **Service (Iram): solve before answering.** When `parse()` returns a `proposal`, the service tries a solve with all
+  active rules + the new one, before it replies to `/message`:
+
+  ```
+  parse → "proposal" → the service tries a solve with all rules + the new one
+     → no plan possible?  → change the answer to "decline" ("it doesn't fit because…")
+     → no plan only together with an active rule → "question" naming that rule (contract §5)
+     → plan found?        → send "proposal" and keep that plan ready for /approve
+  ```
+
+  It costs no extra time, because the solve has to happen anyway, just earlier: `/approve` then returns the kept plan
+  instantly. The parser can't know that a rule is impossible (ex-13: 90 days for every product doesn't fit the
+  warehouses) without the solver, so this catches the −0.5 cases. Contract §5 already describes the conflict part;
+  please confirm the service does all of it at `/message` (or tell me what to change).
 
 ## Contract change proposal
 **Optional `scope.selector`: remember how a scope was chosen, not only the ids.** (additive, for Iram to review)
