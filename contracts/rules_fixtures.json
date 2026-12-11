@@ -1,0 +1,1361 @@
+{
+ "_about": "Expected parser output per example turn. 'ops' is what parse() returns for a proposal; 'active_after' is the active rule ids after approval. Rule ids match the case files' R-numbers so tools/validate_fixtures.py can compare rule_to_checks() with the case's checks. Product ids: snacks 1-6, drinks 7-12, pantry 13-18, personal care 19-24, household 25-30.",
+ "cases": {
+  "ex-01": {
+   "turns": [
+    {
+     "say": "Keep 30 days of safety stock for all drinks.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each drink has at least 30 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 30
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    }
+   ]
+  },
+  "ex-02": {
+   "turns": [
+    {
+     "say": "Wiszelka Partners moves to a new factory. Do not order anything from them in weeks 4, 5 and 6.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "line_max",
+        "description": "No order goes to Wiszelka Partners in weeks 4 to 6.",
+        "scope": {
+         "suppliers": [
+          5
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          4,
+          5,
+          6
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    }
+   ]
+  },
+  "ex-03": {
+   "turns": [
+    {
+     "say": "We always want at least 500 units of Olive Oil 500 ml in each warehouse at the end of the week.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each warehouse has at least 500 units of Olive Oil 500 ml at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          17
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "units": 500
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    }
+   ]
+  },
+  "ex-04": {
+   "turns": [
+    {
+     "say": "Order from Brenkhof Produktion only every second week, starting in week 1, except for products with less than 10 days of stock.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "line_max",
+        "description": "No order line to Brenkhof Produktion in even weeks, unless the product has less than 10 days of stock at the start of that week.",
+        "scope": {
+         "suppliers": [
+          2
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": 10
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "'Only every second week starting in week 1' = allowed 1,3,5,...; store the complement (blocked weeks)."
+    }
+   ]
+  },
+  "ex-05": {
+   "turns": [
+    {
+     "say": "Snacks need 25 days of safety stock in Hamburg. In Munich, 15 days are enough.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each snack has at least 25 days of stock in Hamburg at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+         ],
+         "warehouses": [
+          1
+         ],
+         "weeks": null
+        },
+        "params": {
+         "days": 25
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "stock_min",
+        "description": "Each snack has at least 15 days of stock in Munich at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+         ],
+         "warehouses": [
+          2
+         ],
+         "weeks": null
+        },
+        "params": {
+         "days": 15
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2"
+     ]
+    },
+    {
+     "say": "One more thing: from week 8 on, snacks need 35 days in both warehouses. The values for the weeks before stay as they are.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R3",
+        "type": "stock_min",
+        "description": "From week 8 on, each snack has at least 35 days of stock in each warehouse.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+         ],
+         "warehouses": null,
+         "weeks": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+         ]
+        },
+        "params": {
+         "days": 35
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2",
+      "R3"
+     ],
+     "note": "R1/R2 stay active: overlapping minimums simply stack (the max wins)."
+    }
+   ]
+  },
+  "ex-06": {
+   "turns": [
+    {
+     "say": "In weeks 1 to 4, spend at most 90,000 euros on purchases in total. Drinks do not count for this limit.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "sum_limit",
+        "description": "The orders of weeks 1 to 4, without drinks, cost at most 90,000 euros in total.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+         ],
+         "warehouses": null,
+         "weeks": [
+          1,
+          2,
+          3,
+          4
+         ]
+        },
+        "params": {
+         "measure": "spend",
+         "op": "<=",
+         "value": 90000,
+         "penalty_per_unit": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    }
+   ]
+  },
+  "ex-07": {
+   "turns": [
+    {
+     "say": "Do not order from Castorella Alimentos in weeks 2 to 4.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "line_max",
+        "description": "No order goes to Castorella Alimentos in weeks 2 to 4.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          2,
+          3,
+          4
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    },
+    {
+     "say": "Change of plan: the Castorella closure is in weeks 6 to 8, not in weeks 2 to 4. Replace the old rule.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "remove",
+       "rule_id": "R1"
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "line_max",
+        "description": "No order goes to Castorella Alimentos in weeks 6 to 8.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          6,
+          7,
+          8
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R2"
+     ]
+    },
+    {
+     "say": "Castorella found a solution. Remove the closure rule completely.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "remove",
+       "rule_id": "R2"
+      }
+     ],
+     "active_after": []
+    }
+   ]
+  },
+  "ex-08": {
+   "turns": [
+    {
+     "say": "Please read this thread with Brenkhof and make sure the plan follows what they wrote.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "line_max",
+        "description": "No order goes to Brenkhof Produktion in weeks 4 and 5 (25 January to 7 February 2027).",
+        "scope": {
+         "suppliers": [
+          2
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          4,
+          5
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "Only the plant closure matters; prices unchanged, labels/invoice/trade fair are noise. 25 Jan = Monday of week 4, 7 Feb = Sunday of week 5."
+    }
+   ]
+  },
+  "ex-09": {
+   "turns": [
+    {
+     "say": "Attached is our new purchasing policy. Apply the stock rules from it.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each pantry product has at least 28 days (4 weeks) of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 28
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "Policy 4.2: 'four weeks of demand' = 28 days. Stock counts / write-offs (4.1, 4.3) are not planning rules."
+    }
+   ]
+  },
+  "ex-10": {
+   "turns": [
+    {
+     "say": "These are the notes of Monday's operations meeting. Please put the decision about Siamelle into the plan.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "multiple_of",
+        "description": "Each order line to Siamelle Naturals is a multiple of 600 units.",
+        "scope": {
+         "suppliers": [
+          4
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "multiple": 600
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "Item 5 (snack safety stock) is explicitly NOT decided: ignore it."
+    }
+   ]
+  },
+  "ex-11": {
+   "turns": [
+    {
+     "say": "Keep 45 days of safety stock for products from Thailand, and 20 days for all others.",
+     "expect": [
+      "question",
+      "data_gap"
+     ],
+     "cause": {
+      "kind": "missing_value",
+      "suppliers": [
+       3
+      ],
+      "field": "Supplier.Country"
+     },
+     "note": "Mekoralis Trading has no country, so 'from Thailand' cannot be resolved for its products. Text must name Mekoralis (or one of its affected products). Also ambiguous: a product with a Thai and a non-Thai supplier.",
+     "if_guessed": [
+      "R1",
+      "R2"
+     ]
+    },
+    {
+     "say": "Mekoralis Trading is in Vietnam. If a product has at least one supplier in Thailand, use 45 days.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "D1",
+        "type": "data_change",
+        "description": "Mekoralis Trading is in Vietnam.",
+        "scope": {
+         "suppliers": null,
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "changes": {
+          "attribute": [
+           {
+            "entity": "supplier",
+            "id": 3,
+            "field": "country",
+            "value": "Vietnam"
+           }
+          ]
+         }
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each product with at least one supplier in Thailand has at least 45 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          5,
+          6,
+          7,
+          13,
+          14,
+          15,
+          19,
+          20
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 45
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "stock_min",
+        "description": "Each other product has at least 20 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          4,
+          8,
+          9,
+          10,
+          11,
+          12,
+          16,
+          17,
+          18,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 20
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "D1",
+      "R1",
+      "R2"
+     ],
+     "answers_previous": true,
+     "also_ok": {
+      "expect": [
+       "question",
+       "data_gap"
+      ],
+      "mention_any": [
+       "TH",
+       "Siamelle"
+      ],
+      "note": "Siamelle's country is 'TH'. Asking is allowed; treating TH as Thailand directly is also correct."
+     }
+    }
+   ]
+  },
+  "ex-12": {
+   "turns": [
+    {
+     "say": "Keep 45 days of safety stock for all snacks.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each snack has at least 45 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 45
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    },
+    {
+     "say": "Never hold more than 30 days of stock of any product.",
+     "expect": [
+      "question"
+     ],
+     "cause": {
+      "kind": "conflict",
+      "rules": [
+       "R1"
+      ],
+      "products": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ]
+     },
+     "note": "A 30-day maximum for snacks contradicts the active 45-day snack minimum (R1). Text must contain '45' or 'snack'.",
+     "if_guessed": [
+      "R1",
+      "R2"
+     ]
+    },
+    {
+     "say": "Keep the snack rule. Apply the 30-day maximum to all other categories only.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "stock_max_on_arrival",
+        "description": "In a week in which a new order arrives, no product outside Snacks has more than 30 days of stock.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 30
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2"
+     ],
+     "answers_previous": true
+    }
+   ]
+  },
+  "ex-13": {
+   "turns": [
+    {
+     "say": "Keep 90 days of safety stock for every product.",
+     "expect": [
+      "decline",
+      "question"
+     ],
+     "cause": {
+      "kind": "impossible",
+      "reason": "capacity"
+     },
+     "note": "90 days of every product exceeds warehouse capacity (and the solver finds no plan). Decline and say why."
+    },
+    {
+     "say": "Then keep 25 days of safety stock for every product.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Each product has at least 25 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 25
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    }
+   ]
+  },
+  "ex-14": {
+   "turns": [
+    {
+     "say": "A poor coconut harvest limits Lotavana Foods to 3,000 units of coconut products this quarter. Buy the rest elsewhere, even at a higher price.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "sum_limit",
+        "description": "All orders of coconut products to Lotavana Foods in weeks 1 to 13 together have at most 3,000 units.",
+        "scope": {
+         "suppliers": [
+          1
+         ],
+         "products": [
+          1,
+          7,
+          14
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "measure": "quantity",
+         "op": "<=",
+         "value": 3000,
+         "penalty_per_unit": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "'Coconut products' is not a category: resolve by product name (Coconut Chips, Coconut Water, Coconut Milk)."
+    }
+   ]
+  },
+  "ex-15": {
+   "turns": [
+    {
+     "say": "We renovate the Hamburg warehouse in weeks 7 to 10. In these weeks, only 40% of its capacity is available.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "data_change",
+        "description": "In weeks 7 to 10, the Hamburg warehouse holds at most 40% of its capacity (34,400 units).",
+        "scope": {
+         "suppliers": null,
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "changes": {
+          "capacity": [
+           {
+            "warehouse": 1,
+            "week": 7,
+            "capacity": 34400
+           },
+           {
+            "warehouse": 1,
+            "week": 8,
+            "capacity": 34400
+           },
+           {
+            "warehouse": 1,
+            "week": 9,
+            "capacity": 34400
+           },
+           {
+            "warehouse": 1,
+            "week": 10,
+            "capacity": 34400
+           }
+          ]
+         }
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ],
+     "note": "Parser resolves the percentage to absolute units against the DB (86,000 x 0.4)."
+    }
+   ]
+  },
+  "ex-16": {
+   "turns": [
+    {
+     "say": "Keep 20 days of safety stock for Jasmine Rice 1 kg and Red Curry Paste 200 g.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Jasmine Rice 1 kg and Red Curry Paste 200 g have at least 20 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          13,
+          15
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 20
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1"
+     ]
+    },
+    {
+     "say": "Siamelle Naturals closes for a stock count. Do not order from them in weeks 3, 4 and 5.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "line_max",
+        "description": "No order goes to Siamelle Naturals in weeks 3 to 5.",
+        "scope": {
+         "suppliers": [
+          4
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          3,
+          4,
+          5
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2"
+     ]
+    },
+    {
+     "say": "Each order line to Wiszelka Partners must be a multiple of 100 units.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R3",
+        "type": "multiple_of",
+        "description": "Each order line to Wiszelka Partners is a multiple of 100 units.",
+        "scope": {
+         "suppliers": [
+          5
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "multiple": 100
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2",
+      "R3"
+     ]
+    },
+    {
+     "say": "In weeks 1 to 6, spend at most 110,000 euros on purchases. Personal Care products do not count for this limit.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R4",
+        "type": "sum_limit",
+        "description": "The orders of weeks 1 to 6, without Personal Care products, cost at most 110,000 euros in total.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+         ],
+         "warehouses": null,
+         "weeks": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+         ]
+        },
+        "params": {
+         "measure": "spend",
+         "op": "<=",
+         "value": 110000,
+         "penalty_per_unit": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+     ]
+    },
+    {
+     "say": "Replace the rule for Jasmine Rice and Red Curry Paste: 30 days in Hamburg. In Munich, these two products no longer have a safety stock rule.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "remove",
+       "rule_id": "R1"
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R5",
+        "type": "stock_min",
+        "description": "In Hamburg, Jasmine Rice 1 kg and Red Curry Paste 200 g have at least 30 days of stock at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          13,
+          15
+         ],
+         "warehouses": [
+          1
+         ],
+         "weeks": null
+        },
+        "params": {
+         "days": 30
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R2",
+      "R3",
+      "R4",
+      "R5"
+     ]
+    },
+    {
+     "say": "Order from Castorella Alimentos only in weeks 1, 3, 5, 7, 9 and 11, except for products with less than 5 days of stock.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R6",
+        "type": "line_max",
+        "description": "Order lines go to Castorella Alimentos only in weeks 1, 3, 5, 7, 9 and 11, unless the product has less than 5 days of stock at the start of the order week.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          13
+         ]
+        },
+        "params": {
+         "max_units": 0,
+         "unless_days_below": 5
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6"
+     ]
+    },
+    {
+     "say": "No Household product may have more than 28 days of stock in a week in which a new order of it arrives.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R7",
+        "type": "stock_max_on_arrival",
+        "description": "In a week in which a new order arrives, no household product has more than 28 days of stock.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "days": 28
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7"
+     ]
+    },
+    {
+     "say": "Lotavana Foods can deliver at most 5,000 units of Pantry products this quarter.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R8",
+        "type": "sum_limit",
+        "description": "All orders of pantry products to Lotavana Foods in weeks 1 to 13 together have at most 5,000 units.",
+        "scope": {
+         "suppliers": [
+          1
+         ],
+         "products": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "measure": "quantity",
+         "op": "<=",
+         "value": 5000,
+         "penalty_per_unit": null
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8"
+     ]
+    },
+    {
+     "say": "Siamelle finished the stock count early. Remove the closure rule.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "remove",
+       "rule_id": "R2"
+      }
+     ],
+     "active_after": [
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8"
+     ]
+    },
+    {
+     "say": "Keep at least 300 units of Ginger Shot 60 ml in Munich at the end of each week.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R9",
+        "type": "stock_min",
+        "description": "Munich has at least 300 units of Ginger Shot 60 ml at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          8
+         ],
+         "warehouses": [
+          2
+         ],
+         "weeks": null
+        },
+        "params": {
+         "units": 300
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9"
+     ]
+    }
+   ]
+  },
+  "ex-17": {
+   "turns": [
+    {
+     "say": "The warehouse team keeps this list of minimum stock levels. Apply the minimums that are approved.",
+     "expect": "proposal",
+     "ops": [
+      {
+       "op": "add",
+       "rule": {
+        "id": "R1",
+        "type": "stock_min",
+        "description": "Hamburg has at least 600 units of Oat Drink 1 l at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          10
+         ],
+         "warehouses": [
+          1
+         ],
+         "weeks": null
+        },
+        "params": {
+         "units": 600
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R2",
+        "type": "stock_min",
+        "description": "Munich has at least 400 units of Oat Drink 1 l at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          10
+         ],
+         "warehouses": [
+          2
+         ],
+         "weeks": null
+        },
+        "params": {
+         "units": 400
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "id": "R3",
+        "type": "stock_min",
+        "description": "Munich has at least 250 units of Toothpaste 75 ml at the end of each week.",
+        "scope": {
+         "suppliers": null,
+         "products": [
+          23
+         ],
+         "warehouses": [
+          2
+         ],
+         "weeks": null
+        },
+        "params": {
+         "units": 250
+        }
+       }
+      }
+     ],
+     "active_after": [
+      "R1",
+      "R2",
+      "R3"
+     ],
+     "note": "Only Status=approved rows; draft and cancelled rows are ignored."
+    }
+   ]
+  }
+ }
+}
