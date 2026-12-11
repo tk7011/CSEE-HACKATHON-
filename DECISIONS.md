@@ -27,3 +27,10 @@ Format: `YYYY-MM-DD HH:MM | who | decision | why`
 2026-12-11 | Iram | A month name uses the README month rule (April = no plan week); explicit closure dates use the overlap rule (1-30 April blocks week 13) | Both follow the README; dates are about days the supplier is closed
 2026-12-11 | Iram | Document value differs from the data: propose it if the planner says to use the document, else ask naming both values | An unneeded question scores 0; a silent overwrite is a guess
 2026-12-11 | Iram | jsonschema is a dev-only dependency of shared/tools/validate_conversations.py (skipped if missing); the service does not need it | Keeps the image unchanged
+2026-12-11 | Iram | CONTRACT.md v0.5 adopts the independent review's recommendations (docs/contract-review.md) | Each one follows the official docs; details below
+2026-12-11 | Iram | No plan with the active rules but one without them = conflict → question naming the active rules; no plan even alone → decline | INTERFACE.md §2: "question: … it conflicts with an active rule"; "decline: … the rule is impossible"
+2026-12-11 | Iram | A ">=" total counts only weeks in which an order of its selection can still arrive by week 13 | README: "Every order must arrive by week 13"; otherwise "order from X every week" is falsely impossible and a decline scores 0
+2026-12-11 | Iram | New rule type cost_max (total plan cost) | checker.py has a cost_max check; INTERFACE.md: the checker knows more check types than the examples use
+2026-12-11 | Iram | New relative kind lead_time_delta; supplier-wide lead times skip lanes whose lead time is missing | "Code does the arithmetic" (v0.3); README: never guess a missing value
+2026-12-11 | Iram | A new supplier not in the data → data_gap (order cost missing); unknown name → question; "only from X" where X doesn't sell it → question; stock total across warehouses → ask, then decline | README "Imperfect Data" and INTERFACE.md §2 answer types
+2026-12-11 | Iram | A supplier filter on stock_min / stock_max_on_arrival / lost_sales_max / stock_value_max is invalid; list the products | It was silently ignored, so the rule applied to every product

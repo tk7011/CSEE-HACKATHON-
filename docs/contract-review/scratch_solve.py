@@ -61,6 +61,8 @@ def add_check(m, data, c, tag):
     elif t == "stock_value_max":
         for w, wk, mx in c["items"]:
             cm.add(sum(round(u * S) * m.end_stock[int(p), w, wk] for p, u in c["unit_values"].items()) <= round(mx * S))
+    elif t == "cost_max":  # the planner's objective terms are the plan cost (penalty terms added above count too)
+        cm.add(sum(m.cost_terms) <= round(c["value"] * S))
     else:
         raise ValueError(t)
 
