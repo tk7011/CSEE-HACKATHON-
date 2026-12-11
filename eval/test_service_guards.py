@@ -40,6 +40,8 @@ FAKE_SOLVER = textwrap.dedent('''
         if mode == "nan":
             return {"status": "ok", "orders": [{"SupplierId": 1, "ProductId": 1, "WarehouseId": 1,
                     "OrderWeek": 1, "Quantity": float("nan")}], "cost": float("nan")}
+        if mode == "clash" and len(rules) > 1:
+            return {"status": "infeasible", "orders": [], "cost": None, "reason": "clash"}
         if mode == "infeasible":
             return {"status": "infeasible", "orders": [], "cost": None, "reason": "too much stock"}
         return {"status": "ok", "orders": [{"SupplierId": 1, "ProductId": 1, "WarehouseId": 1,
@@ -145,6 +147,23 @@ def main():
     server.handle_message(state, "Hamburg", [])
     check("files passed again with the answer", seen["files"] and seen["files"][0]["content"] == b"hello")
     check("pending passed back", seen["pending"] == {"original_text": "keep 20 days"})
+
+    # v0.5: infeasible only together with an active rule -> question naming it; impossible alone -> decline
+    state.reset()
+    fake.parse = fake_parser("solver:ok")
+    server.handle_message(state, "first", [])
+    server.handle_approve(state)
+    fake.parse = fake_parser("solver:clash")
+    answer = server.handle_message(state, "clashing", [])
+    check("clash -> question naming R1", answer["type"] == "question" and "R1" in answer["text"], str(answer))
+    check("clash: literal reading replaces R1", state.pending["literal_ops"][0] == {"op": "remove", "rule_id": "R1"})
+    state.reset()
+    answer = server.handle_message(state, "clashing alone", [])
+    check("clash with nothing active -> proposal", answer["type"] == "proposal", str(answer))
+    fake.parse = fake_parser("solver:infeasible")
+    server.handle_message(state, "x", [])
+    answer = server.handle_message(state, "impossible", [])
+    check("impossible alone -> decline", answer["type"] == "decline", str(answer))
 
     state.reset()
     check("reset clears", state.rules == [] and state.history == [] and state.next_id == 1 and state.plan == basic_plan)

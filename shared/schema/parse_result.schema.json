@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "ParseResult (CONTRACT.md v0.4)",
+ "title": "ParseResult (CONTRACT.md v0.5)",
  "$defs": {
   "scope": {
    "type": "object",
@@ -62,6 +62,84 @@
    ],
    "additionalProperties": false,
    "description": "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules)."
+  },
+  "scope_products": {
+   "type": "object",
+   "properties": {
+    "suppliers": {
+     "type": "null",
+     "description": "Always null for this rule type: list the products instead"
+    },
+    "products": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+     },
+     "minItems": 1
+    },
+    "warehouses": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+     },
+     "minItems": 1
+    },
+    "weeks": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 13
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "suppliers",
+    "products",
+    "warehouses",
+    "weeks"
+   ],
+   "additionalProperties": false,
+   "description": "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks."
+  },
+  "scope_none": {
+   "type": "object",
+   "properties": {
+    "suppliers": {
+     "type": "null"
+    },
+    "products": {
+     "type": "null"
+    },
+    "warehouses": {
+     "type": "null"
+    },
+    "weeks": {
+     "type": "null"
+    }
+   },
+   "required": [
+    "suppliers",
+    "products",
+    "warehouses",
+    "weeks"
+   ],
+   "additionalProperties": false,
+   "description": "cost_max is about the whole plan: all null."
   },
   "source": {
    "type": [
@@ -172,7 +250,7 @@
      "description": "One plain sentence with names, not ids"
     },
     "scope": {
-     "$ref": "#/$defs/scope"
+     "$ref": "#/$defs/scope_products"
     },
     "params": {
      "type": "object",
@@ -263,7 +341,7 @@
      "description": "One plain sentence with names, not ids"
     },
     "scope": {
-     "$ref": "#/$defs/scope"
+     "$ref": "#/$defs/scope_products"
     },
     "params": {
      "type": "object",
@@ -633,7 +711,7 @@
      "description": "One plain sentence with names, not ids"
     },
     "scope": {
-     "$ref": "#/$defs/scope"
+     "$ref": "#/$defs/scope_products"
     },
     "params": {
      "type": "object",
@@ -705,7 +783,7 @@
      "description": "One plain sentence with names, not ids"
     },
     "scope": {
-     "$ref": "#/$defs/scope"
+     "$ref": "#/$defs/scope_products"
     },
     "params": {
      "type": "object",
@@ -789,7 +867,8 @@
        ]
       },
       "amount": {
-       "type": "number"
+       "type": "number",
+       "exclusiveMinimum": 0
       },
       "above": {
        "type": [
@@ -805,6 +884,66 @@
       "above"
      ],
      "additionalProperties": false
+    },
+    "source": {
+     "$ref": "#/$defs/source"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "label",
+    "description",
+    "scope",
+    "params",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "rule_cost_max": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[A-Z]+[0-9]+$",
+     "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "cost_max"
+     ]
+    },
+    "label": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+    },
+    "description": {
+     "type": "string",
+     "description": "One plain sentence with names, not ids"
+    },
+    "scope": {
+     "$ref": "#/$defs/scope_none"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "max_cost": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "required": [
+      "max_cost"
+     ],
+     "additionalProperties": false,
+     "description": "v0.5: total cost of the whole plan in euros."
     },
     "source": {
      "$ref": "#/$defs/source"
@@ -1253,6 +1392,39 @@
           ],
           "additionalProperties": false
          }
+        },
+        "lead_time_delta": {
+         "type": [
+          "array",
+          "null"
+         ],
+         "items": {
+          "type": "object",
+          "properties": {
+           "supplier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+           },
+           "product": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "minimum": 1,
+            "maximum": 30
+           },
+           "weeks_delta": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "supplier",
+           "product",
+           "weeks_delta"
+          ],
+          "additionalProperties": false
+         }
         }
        },
        "required": [
@@ -1265,7 +1437,8 @@
         "attribute",
         "price_pct",
         "demand_pct",
-        "capacity_pct"
+        "capacity_pct",
+        "lead_time_delta"
        ],
        "additionalProperties": false,
        "description": "Kinds that do not change are null."
@@ -1319,6 +1492,9 @@
     },
     {
      "$ref": "#/$defs/rule_surcharge"
+    },
+    {
+     "$ref": "#/$defs/rule_cost_max"
     },
     {
      "$ref": "#/$defs/rule_data_change"

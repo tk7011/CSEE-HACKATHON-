@@ -1,10 +1,18 @@
 # CONTRACT.md: the interfaces between solver, parser and service
 
-**Version 0.4** (2026-12-11). Change only via the contract process in `AGENTS.md`.
+**Version 0.5** (2026-12-11). Change only via the contract process in `AGENTS.md`.
 Plain-language guide to every rule type, with example sentences and when to ask or decline: **`docs/RULE_MANUAL.md`**
 (written so the parser can also put it into its prompt). Why v0.3 looks like this: `docs/contract-v0.3/PROPOSAL.md`.
 
 **Changelog**
+- **v0.5**: closes the gaps of the independent review (`docs/contract-review.md`). Conflicts the solver finds become a
+  `question` (§3, §5: re-solve without the active rules); `>=` totals count only weeks in which an order can still
+  arrive; new type `cost_max` (checker check `cost_max`); new relative kind `lead_time_delta`; supplier-wide lead times
+  skip lanes whose lead time is missing; `rules.suspect_values()` finds data problems by generic tests;
+  `validate_rule` rejects unknown ids, empty lists, negative values, supplier filters on product-level types and
+  changes on missing lanes (the schema too); answers for new suppliers, unknown names, "only from X" where X doesn't sell
+  it, stock totals across warehouses and percentages of demand (RULE_MANUAL.md). All additive except: a supplier filter on
+  `stock_min`, `stock_max_on_arrival`, `lost_sales_max` or `stock_value_max` is now invalid (it was silently ignored).
 - **v0.4**: machine-checkable and conversation-complete. Formal JSON Schemas (`shared/schema/`, incl. an OpenAI strict
   structured-outputs schema and small per-type fallbacks), wire form vs stored form (`rules.normalize_rule`,
   `rules.to_wire`), rule `label` and `source` (provenance), ids never reused + `history` + undo (`rules.invert_ops`),
@@ -101,12 +109,13 @@ Every rule has the same envelope:
 | `stock_min` | one of `{"days": N}`, `{"units": N}`, `{"cover_weeks": N}`; optional `"at": "end"` (default) \| `"start"` | End-of-week stock ≥ N days (S×91 ≥ N×sum of 13 forecasts) or ≥ N units. Applies only from the **first week a new order can arrive** (1 + smallest lead time of the product) and only within `scope.weeks`. `cover_weeks`: ≥ the forecast of the next N weeks (no bound in week 13). `at: "start"`: start-of-week stock after deliveries. | `end_stock_min` / `start_stock_min` | ex-01, 03, 05, 09, 11, 12, 13, 16, 17 |
 | `stock_max_on_arrival` | `{"days": N}` or `{"units": N}` | In a week where a **new** order arrives, start-of-week stock after deliveries ≤ N days. Existing stock and open orders alone never break it. | `start_stock_max_on_arrival` | ex-12, 16 |
 | `line_max` | `{"max_units": 0, "unless_days_below": null \| N, "week_basis": "order" \| "arrival"}` | Each order line (supplier × product × warehouse × order week) in scope is ≤ `max_units`. `0` = do not order (closure, rhythm). With `unless_days_below: N` the cap does not apply when start-of-week stock in the order week is **below** N days. `week_basis: "arrival"`: `scope.weeks` are **delivery** weeks; the order week is arrival − lead time per lane (default `order`, the README rule). | `line_max` | ex-02, 04, 07, 08, 16 |
-| `sum_limit` | `{"measure": "quantity"\|"spend"\|"orders", "op": "<="\|">=", "value": X, "penalty_per_unit": null, "per": null \| [...]}` | Total over the order lines in scope, counted in the **order week**. Spend = qty × price of that week (after price changes), no order cost, no open orders. `orders` counts supplier × warehouse × week. With `penalty_per_unit` it is soft: each unit over the limit costs that many euros. `per`: one total **per group**, any of `supplier`, `product`, `warehouse`, `week`, `month` (not week and month together); e.g. `["week"]` = "per week", `["supplier","warehouse","week"]` = "per order". | `sum` (one per group) | ex-06, 14, 16 |
+| `sum_limit` | `{"measure": "quantity"\|"spend"\|"orders", "op": "<="\|">=", "value": X, "penalty_per_unit": null, "per": null \| [...]}` | Total over the order lines in scope, counted in the **order week**. Spend = qty × price of that week (after price changes), no order cost, no open orders. `orders` counts supplier × warehouse × week. With `penalty_per_unit` it is soft: each unit over the limit costs that many euros. `per`: one total **per group**, any of `supplier`, `product`, `warehouse`, `week`, `month` (not week and month together); e.g. `["week"]` = "per week", `["supplier","warehouse","week"]` = "per order". v0.5: a `>=` total counts only the weeks in which an order of its selection can still arrive by week 13 (README: "Every order must arrive by week 13"), so "order from Brenkhof every week" = weeks 1–11; `rule_to_checks` trims this, the parser writes the planner's weeks. | `sum` (one per group) | ex-06, 14, 16 |
 | `multiple_of` | `{"multiple": N}` | Each order line in scope is a multiple of N. | `multiple` | ex-10, 16 |
 | `order_size_min` | `{"min_units": N}` | Each order (supplier × warehouse × week) in scope has ≥ N units in total. | `order_size_min` | checker only |
 | `lost_sales_max` | `{"max_units": N}` or `{"max_share": 0..1}` | Lost sales of the products/warehouses/weeks in scope together ≤ N (share: of the forecast in scope, rounded down). Check `rules.min_lost_sales` first: some lost sales happen in every plan. | `lost_sales_max` | checker only |
-| `stock_value_max` | `{"max_value": €, "unit_value": "lowest_price"}` | End-of-week stock value of each warehouse in scope ≤ €, valued at each product's lowest purchase price. | `stock_value_max` | checker only |
+| `stock_value_max` | `{"max_value": €, "unit_value": "lowest_price"}` | End-of-week stock value of each warehouse in scope ≤ €, valued at each product's lowest purchase price (decision D2, **our assumption**: the README defines no stock value; base price, not a week price). | `stock_value_max` | checker only |
 | `surcharge` | `{"measure": "quantity"\|"spend"\|"orders", "amount": €, "above": 0}` | A rule that only adds a cost: each unit / euro of spend / order in scope above `above` costs `amount` euros (fees, customs, an order-cost rise). | `sum` with `penalty` (graded via the total cost) | checker only |
+| `cost_max` | `{"max_cost": €}`, scope all null | v0.5: the total cost of the whole plan (purchase + order + storage + shortage − remaining stock value + surcharges) ≤ €. | `cost_max` | checker only |
 | `data_change` | `{"changes": {...}}` | Changes a value in the data. All calculations use the changed value. No check of its own. | via `data_changes` | ex-15 (and ex-11 as a fix) |
 
 `data_change.changes` uses the checker's format exactly. Kinds:
@@ -132,11 +141,17 @@ v0.3 relative kinds (ours; the parser copies the planner's numbers, code does th
   "price_pct":    [{"supplier": 1, "product": 14, "pct": 6, "weeks": [5,6,7,8,9,10,11,12,13]}],
   "demand_pct":   [{"product": 23, "retailer": 5, "weeks": [6,7], "pct": 30}],
   "capacity_pct": [{"warehouse": 1, "weeks": [7,8,9,10], "pct": -60}],
-  "lead_time":    [{"supplier": 1, "product": null, "lead_time_weeks": 8}]
+  "lead_time":    [{"supplier": 1, "product": null, "lead_time_weeks": 8}],
+  "lead_time_delta": [{"supplier": 2, "product": null, "weeks_delta": 1}]
 }
 ```
 
-`product: null` (price_pct, lead_time, min_order_quantity) = every lane of the supplier. `demand_pct` takes a `warehouse`
+v0.5: `lead_time_delta` = "lead times grow / shrink by N weeks" (code adds it to each lane, never below 0). A supplier-wide
+`lead_time` or `lead_time_delta` **skips lanes whose lead time is missing** (Wiszelka / Body Lotion): filling it would be a
+guess. The proposal text says the lane was skipped; to fix that lane the planner names it (then a `lead_time` for that
+product).
+
+`product: null` (price_pct, lead_time, lead_time_delta, min_order_quantity) = every lane of the supplier. `demand_pct` takes a `warehouse`
 (null = both) or a `retailer` (changes only that retailer's share of its warehouse). `weeks` optional = all weeks.
 `rules.apply_rule_changes()` applies the rules one after the other (later wins), each against the data as changed by
 the earlier ones; `rules.absolute_changes()` gives the checker-format dict. Rounding: prices 6 decimals, demand whole
@@ -159,6 +174,7 @@ the week) cannot be graded, so no final-test proposal can need them: decline, ex
 | `lost_sales_max` | linear sum over the model's lost-sales variables |
 | `stock_value_max` | `sum(end_stock[p,w,wk] × unit_value[p]) <= max` per warehouse and week |
 | `surcharge` / soft `sum_limit` | new var `over >= total − value`, `over >= 0`; objective `+= penalty × over` |
+| `cost_max` | `sum(cost terms incl. surcharge penalties) <= max_cost` (same scale as the objective) |
 | `data_change` | apply to the data before `build_model()` (`rules.apply_rule_changes`) |
 
 The simplest correct path: call `rules.rule_to_checks(rule, data)` and turn each check item into a constraint. Then the solver enforces exactly what is graded.
@@ -171,7 +187,8 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
 ```
 
 - `history` (v0.4, optional): the approved proposals of this conversation, oldest first:
-  `[{"proposal": 3, "ops": [...]}]`, where each `remove` op also carries the removed rule (`"rule": {...}`).
+  `[{"proposal": 3, "ops": [...]}]`, where each `remove` op also carries the removed rule (`"rule": {...}`) and each
+  `add` op's rule carries the `id` the store gave it on approval (v0.5: `invert_ops` needs it).
   "Undo the last change" = `rules.invert_ops(history[-1])` (remove what it added, add back what it removed, old ids).
   Names like "the Castorella rule" or "the Hamburg cap" are matched against `label`, `description` and scope of the
   active rules; if two rules fit, ask.
@@ -237,8 +254,8 @@ missing value → `data_change` + original rule, scopes re-resolved; (4) changes
 | Rule is clear, data is complete, no conflict, a plan exists | `proposal` | most cases |
 | The rule needs a value that is missing or clearly wrong (null country, null lead time, price 195 € for a cleaner) | `data_gap` | ex-11 turn 0 (Mekoralis has no country) |
 | Two readings lead to different plans | `question` | ex-11 turn 0 is also accepted as a question |
-| The new rule contradicts an active rule (`rules.find_conflicts()`) | `question`, naming the active rule and its value | ex-12 turn 1 ("45 days of snacks") |
-| No plan can satisfy the rules (`rules.impossible_reason()`, or the solver says infeasible) | `decline`, saying why | ex-13 turn 0 (90 days > capacity) |
+| The new rule contradicts an active rule (`rules.find_conflicts()`, or the solver finds no plan with the active rules but one without them, §5) | `question`, naming the active rule and its value | ex-12 turn 1 ("45 days of snacks") |
+| No plan can satisfy the new rule even without the other rules (`rules.impossible_reason()`, or the solver says infeasible) | `decline`, saying why | ex-13 turn 0 (90 days > capacity) |
 | A rule we cannot express (no checker check fits: see `docs/RULE_MANUAL.md`, "Always decline") | `decline` | — |
 | The rule only acts after week 13 ("+10% from April") | `proposal` that changes nothing, saying so | — |
 
@@ -250,7 +267,9 @@ old value. Only "replace", "instead", "change … to", "no longer" remove a rule
 
 Do **not** ask when the rule is clear: an unnecessary question scores 0, a guessed wrong proposal scores −0.5. When in doubt between asking and a clear literal reading, use the literal reading.
 
-Known data problems the parser should catch when a rule touches them (README: "we do not list them"; this is what we found so far):
+Known data problems the parser should catch when a rule touches them (README: "we do not list them"; this is what we found so far).
+v0.5: `rules.suspect_values(data)` finds exactly these by generic tests (missing value, country code instead of a name,
+a price over 10× the cheapest other supplier, shelf life ≤ 0), so the parser can check any rule's ids against it:
 
 | Where | Problem |
 |---|---|
@@ -293,7 +312,16 @@ POST /message  -> r = parse(text, files, active, db, pending)
                   if r.type == "proposal":
                       candidate = apply(r.ops, active)
                       s = solve(candidate, db)              # solve NOW, not on approve
-                      if s.status != "ok": answer decline with s.reason
+                      if s.status == "infeasible":          # v0.5: conflict or impossible? (INTERFACE.md §2)
+                          alone = data_change rules of candidate + the rules r.ops adds
+                          if solve(alone, db, short budget).status == "ok":
+                              # possible alone, so it clashes with active rules: question naming them
+                              # (to name the culprits: re-solve with active rules dropped one at a time, cheapest first;
+                              #  if there are many, name them by type/scope). cause.kind = "conflict",
+                              # pending.options = [replace the clashing rule(s)], [keep them, apply the new rule elsewhere]
+                              answer question
+                          else: answer decline with s.reason (impossible on its own)
+                      elif s.status != "ok": answer decline with s.reason   (timeout)
                       else: store (candidate, s) as the pending proposal; answer r.type + r.text
                   else: store r.pending; answer r.type + r.text    (withdrawn: also drop the open proposal)
                   before answering: append any cause.mention word missing from r.text

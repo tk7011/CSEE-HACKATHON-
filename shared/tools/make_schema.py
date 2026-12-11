@@ -1,4 +1,4 @@
-"""Writes the formal JSON Schemas of the contract (CONTRACT.md v0.4) into shared/schema/.
+"""Writes the formal JSON Schemas of the contract (CONTRACT.md v0.5) into shared/schema/.
 
     python shared/tools/make_schema.py
 
@@ -65,6 +65,16 @@ SCOPE = obj({
     "suppliers": ids(SUPPLIER), "products": ids(PRODUCT), "warehouses": ids(WAREHOUSE), "weeks": ids(WEEK),
 }, "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules).")
 
+# v0.5: product-level rule types have no supplier filter (rules.py ignored it, so "safety stock for Lotavana's
+# products" silently meant every product). The key stays (strict mode needs every key) but must be null.
+SCOPE_PRODUCTS = obj({
+    "suppliers": {"type": "null", "description": "Always null for this rule type: list the products instead"},
+    "products": ids(PRODUCT), "warehouses": ids(WAREHOUSE), "weeks": ids(WEEK),
+}, "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks.")
+NO_SUPPLIER_SCOPE = ("stock_min", "stock_max_on_arrival", "lost_sales_max", "stock_value_max")
+SCOPE_NONE = obj({k: {"type": "null"} for k in ("suppliers", "products", "warehouses", "weeks")},
+                 "cost_max is about the whole plan: all null.")
+
 SOURCE = nullable(obj({
     "kind": {"type": "string", "enum": ["planner", "document", "suggestion_log", "supplier_reply", "news", "data_fix"]},
     "text": nullable(STR),
@@ -106,8 +116,10 @@ PARAMS = {
         "unit_value": nullable({"type": "string", "enum": ["lowest_price"]}),
     }),
     "surcharge": obj({
-        "measure": MEASURE, "amount": NUM, "above": nullable({"type": "number", "minimum": 0}),
+        "measure": MEASURE, "amount": {"type": "number", "exclusiveMinimum": 0},
+        "above": nullable({"type": "number", "minimum": 0}),
     }),
+    "cost_max": obj({"max_cost": {"type": "number", "exclusiveMinimum": 0}}, "v0.5: total cost of the whole plan in euros."),
     "data_change": obj({"changes": obj({
         "price": nullable({"type": "array", "items": obj({
             "supplier": SUPPLIER, "product": PRODUCT, "price": {"type": "number", "minimum": 0}, "weeks": nullable(WEEKS)})}),
@@ -131,8 +143,13 @@ PARAMS = {
             "weeks": nullable(WEEKS), "pct": {"type": "number", "minimum": -100}})}),
         "capacity_pct": nullable({"type": "array", "items": obj({
             "warehouse": WAREHOUSE, "weeks": nullable(WEEKS), "pct": {"type": "number", "minimum": -100}})}),
+        "lead_time_delta": nullable({"type": "array", "items": obj({
+            "supplier": SUPPLIER, "product": nullable(PRODUCT), "weeks_delta": INT})}),
     }, "Kinds that do not change are null.")}),
 }
+
+
+SCOPE_DEF = {t: "scope_products" if t in NO_SUPPLIER_SCOPE else "scope_none" if t == "cost_max" else "scope" for t in PARAMS}
 
 
 def rule_branch(t: str) -> dict:
@@ -142,13 +159,13 @@ def rule_branch(t: str) -> dict:
         "type": {"type": "string", "enum": [t]},
         "label": nullable({"type": "string", "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"}),
         "description": {"type": "string", "description": "One plain sentence with names, not ids"},
-        "scope": {"$ref": "#/$defs/scope"},
+        "scope": {"$ref": "#/$defs/" + SCOPE_DEF[t]},
         "params": PARAMS[t],
         "source": {"$ref": "#/$defs/source"},
     })
 
 
-DEFS = {"scope": SCOPE, "source": SOURCE, **{f"rule_{t}": rule_branch(t) for t in PARAMS}}
+DEFS = {"scope": SCOPE, "scope_products": SCOPE_PRODUCTS, "scope_none": SCOPE_NONE, "source": SOURCE, **{f"rule_{t}": rule_branch(t) for t in PARAMS}}
 RULE = {"anyOf": [{"$ref": f"#/$defs/rule_{t}"} for t in PARAMS]}
 
 OPS = {"type": "array", "items": {"anyOf": [
@@ -185,7 +202,7 @@ PARSE_RESULT = obj({
     })),
 })
 
-RANGE_KEYS = ("minimum", "maximum", "minItems", "pattern")
+RANGE_KEYS = ("minimum", "maximum", "exclusiveMinimum", "minItems", "pattern")
 
 
 def strip_ranges(s):
@@ -198,9 +215,9 @@ def strip_ranges(s):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    rule_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Rule (CONTRACT.md v0.4)",
+    rule_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Rule (CONTRACT.md v0.5)",
                 "$defs": DEFS, **RULE}
-    pr_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "ParseResult (CONTRACT.md v0.4)",
+    pr_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "ParseResult (CONTRACT.md v0.5)",
               "$defs": {**DEFS, "rule": RULE}, **PARSE_RESULT}
     openai_doc = {"name": "parse_result", "strict": True,
                   "schema": strip_ranges({"$defs": {**DEFS, "rule": RULE}, **PARSE_RESULT})}
@@ -209,7 +226,7 @@ def main():
     # two steps, first which rule types (plain enum), then the rules of one type with that type's small schema.
     for t in PARAMS:
         files.append((f"openai/rules_{t}.json", {"name": f"rules_{t}", "strict": True, "schema": strip_ranges(
-            {"$defs": {"scope": SCOPE, "source": SOURCE}, **obj({"rules": {"type": "array", "items": rule_branch(t)}})})}))
+            {"$defs": {SCOPE_DEF[t]: DEFS[SCOPE_DEF[t]], "source": SOURCE}, **obj({"rules": {"type": "array", "items": rule_branch(t)}})})}))
     os.makedirs(os.path.join(OUT, "openai"), exist_ok=True)
     for name, doc in files:
         with open(os.path.join(OUT, name), "w") as f:

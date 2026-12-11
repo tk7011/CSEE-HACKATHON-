@@ -342,11 +342,46 @@ def handle_message(state: State, text, files_in) -> dict:
         traceback.print_exc()
         return {"type": "decline", "text": f"I cannot apply this rule: {error}"}
     solution = run_solve(state, candidate, MESSAGE_BUDGET_S - (time.monotonic() - started))
+    if solution.get("status") == "infeasible":
+        clash = conflict_question(state, text, files, candidate, recorded, started)
+        if clash is not None:
+            return clash
     if solution.get("status") != "ok":
         reason = solution.get("reason") or "the solver found no plan"
         return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
     state.proposal = {"rules": candidate, "solution": solution, "ops": recorded, "next_id": next_id}
     return {"type": "proposal", "text": reply_text}
+
+
+CONFLICT_SOLVE_CAP_S = float(os.environ.get("CONFLICT_SOLVE_CAP_S", "60"))
+
+
+def conflict_question(state: State, text: str, files: list, candidate: list[dict], recorded: list[dict], started: float):
+    """CONTRACT.md v0.5 section 5: the candidate is infeasible. Is the new rule impossible on its own
+    (-> decline, the caller's default) or does it clash with active rules (-> question naming them)?
+    Re-solve with only the data changes and the new rules, with a short cap so the whole call stays
+    within MESSAGE_BUDGET_S. Returns the question, or None for a decline."""
+    added = [op["rule"] for op in recorded if op["op"] == "add"]
+    alone = [r for r in candidate if r["type"] == "data_change" and r not in added] + added
+    others = [r for r in candidate if r not in alone]
+    if not others:
+        return None  # nothing else was active: the rule is impossible on its own
+    left = MESSAGE_BUDGET_S - (time.monotonic() - started)
+    if left < 25:
+        return None  # no time to find out: a decline is still a valid answer
+    check = run_solve(state, alone, min(CONFLICT_SOLVE_CAP_S + SOLVE_GRACE_S + 10, left))
+    if check.get("status") != "ok":
+        return None  # impossible alone too (or unknown in time): decline
+    names = "; ".join(f"{r['id']} ({r.get('description') or r['type']})" for r in others)
+    replace_ops = [{"op": "remove", "rule_id": r["id"]} for r in others] + [
+        {"op": "add", "rule": {k: v for k, v in r.items() if k != "id"}} for r in added]
+    state.pending = {"original_text": text, "question": "conflict",
+                     "options": [{"label": "replace the active rule(s)", "ops": replace_ops}],
+                     "literal_ops": replace_ops, "questions_asked": 1}
+    state.pending_files = files
+    return {"type": "question",
+            "text": (f"This rule is possible on its own, but not together with the active rule(s) {names}. "
+                     f"Should the new rule replace them, or should I keep them and drop the new rule?")}
 
 
 def explain(state: State, candidate: list[dict], solution: dict) -> str:

@@ -21,7 +21,9 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 > differs, the service solves it at startup (~55 s in Docker, 4 CPUs) and `/health` stays 503 meanwhile.
 > `/message` has a 270 s budget: `parse()` gets 110 s, `solve()` runs in a separate process (`service/solve_worker.py`),
 > gets `time_limit_s` ≤ 120 s and is killed 30 s after it; a timeout, crash, out-of-memory or broken plan becomes a
-> `decline`. Knobs: `MESSAGE_BUDGET_S`, `PARSE_TIMEOUT_S`, `SOLVE_TIME_LIMIT_S`.
+> `decline`. On `infeasible`, a second solve (data changes + the new rule only, capped at 60 s and inside the same
+> budget) tells a clash with active rules (question naming them) from an impossible rule (decline), as CONTRACT v0.5 says.
+> Knobs: `MESSAGE_BUDGET_S`, `PARSE_TIMEOUT_S`, `SOLVE_TIME_LIMIT_S`, `CONFLICT_SOLVE_CAP_S`.
 > Checks: `python eval/test_service_guards.py` (fake hanging/crashing parse and solve) and
 > `python eval/smoke_test.py --url … --db …` (odd input, `/reset` restores the file byte for byte).
 

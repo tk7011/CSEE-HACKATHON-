@@ -4,7 +4,7 @@ How a planner's sentence becomes a rule, in plain language. One section per rule
 the JSON they become, the edge cases, and when to ask or decline instead.
 
 - **For people:** read it to see what the system can and can't do, and why.
-- **For the parser:** the whole file can go into the LLM prompt as reference. Everything here follows `CONTRACT.md` v0.4,
+- **For the parser:** the whole file can go into the LLM prompt as reference. Everything here follows `CONTRACT.md` v0.5,
   which is the source of truth. `shared/rules.py` `validate_rule()` checks the JSON, and `shared/schema/` has it as a
   formal JSON Schema (the OpenAI structured-outputs version is `shared/schema/parse_result.openai.json`).
 - **Worked examples:** `shared/conversation_fixtures.json` (questions, data gaps, declines, follow-ups, batches, undo)
@@ -50,6 +50,9 @@ doesn't name ("coconut products"): resolve it from the product names, and ask if
 - **scope:** each key is `null` (meaning all) or a list of ids. The filters combine with AND: `suppliers:[2], products:[14]`
   means "Coconut Milk from Brenkhof". Resolve every name, category and country to ids yourself.
 - **Exclusions** ("drinks don't count") become explicit lists of what *does* count.
+- **"Products from Siamelle"** in a stock, lost-sales or stock-value rule = the products Siamelle offers, listed in
+  `products` (look them up in `Supplier_Product`). These types have no supplier filter: `validate_rule` rejects one.
+  In an order rule (closure, cap, total, pack size) `suppliers` is right: it limits the order lines of that supplier.
 - **description:** one plain sentence for the planner, with names, not ids.
 - **One rule per graded statement.** "25 days in Hamburg, 15 in Munich" is two rules.
 
@@ -58,7 +61,8 @@ doesn't name ("coconut products"): resolve it from the product names, and ask if
 | Planner says | Means |
 |---|---|
 | "N days of stock" | `days: N`. Code converts to units per product and warehouse: S × 91 ≥ N × (sum of 13 weekly forecasts). Never convert it yourself. |
-| "N weeks of stock" | `days: 7N` |
+| "N weeks of stock", "N weeks of cover", "N weeks of supply" | `days: 7N` (the README's days of stock; the forecast average, not the coming weeks) |
+| "X% of (average) weekly demand" as a stock level | `days: 7 × X/100` (10% → `days: 0.7`) |
 | "next week's demand", "the coming N weeks' forecast" | `cover_weeks: N`. This is **not** 7 days, because days use the 13-week average. |
 | "this quarter", "until end of March", no time given | `weeks: null` (weeks 1–13) |
 | "January" / "February" / "March" | weeks 1–4 / 5–8 / 9–13. A week belongs to the month of its Monday. |
@@ -69,6 +73,8 @@ doesn't name ("coconut products"): resolve it from the product names, and ask if
 | "from 1 February" (orders) | weeks 5–13 (`rules.week_of_date`) |
 | "less than N days of stock" (a condition) | start-of-week stock after deliveries < N days (`unless_days_below: N`) |
 | a percentage of a data value ("40% of capacity", "+6%") | a relative data change (section 3.8). Never multiply it out yourself. |
+| "lead time one week longer", "two weeks faster" | `lead_time_delta` (section 3.8). Never add it up yourself. |
+| "every week" for a `>=` rule ("order from Brenkhof every week") | `weeks: null` with `per: ["week"]`; code counts only the weeks an order can still arrive by week 13 |
 
 An order **counts in the week it is placed**, not the week it arrives, for every rule about orders, quantities or spend.
 Spend = quantity × price of the order week, with no order cost and no open orders.
@@ -88,13 +94,28 @@ Work through these in order:
    A gap that the rule does not touch does not matter: then propose.
 2. **Conflict**: the rule **cannot hold together with** an active rule → `question`, naming the active rule and its
    value ("the active 45-day snack minimum"). A rule that is merely stricter or looser than an active one is **not** a
-   conflict: propose it, keep both, and say which binds.
+   conflict: propose it, keep both, and say which binds. Conflicts you can't see from the rules (a ban that leaves a
+   product with no supplier while a minimum needs it) are caught by the service: when the solver finds no plan, it
+   solves again without the active rules, and if that works it answers `question` naming them (CONTRACT.md §5).
 3. **Impossible on its own** (`rules.impossible_reason`, or the solver finds no plan): `decline`, saying why. When a
    possible variant exists ("from week 7 on"), you may ask instead.
 4. **Unclear**: two readings give different plans → `question` that offers both readings (`pending.options`).
    If the rule has one clear literal reading, **use it**. An unnecessary question scores 0, and a wrong guess scores −0.5.
 5. **Not expressible** (section 4) → `decline`, saying what we can't model.
 6. Otherwise → `proposal`.
+
+Names and suppliers that don't fit the data (v0.5):
+- **A name with no match** (`rules.resolve_name` returns nothing: "Nordvik is closed in weeks 2–3") → `question` naming
+  it: "I don't know a supplier called Nordvik. Did you mean …?" (list the suppliers). Never drop the rule silently.
+- **"Only from X" when X doesn't sell the product** ("Body Lotion only from Mekoralis") → `question` naming both
+  ("Mekoralis Trading doesn't supply Body Lotion 250 ml in our data"). Banning the others would leave no supplier.
+- **A new supplier that isn't in the data** ("Fernhagen now offers Olive Oil at 4.10 €") → `data_gap`: a supplier needs
+  a row with an order cost, and the checker can't add suppliers. Name the supplier and the missing order cost. A new
+  product from a **known** supplier is a `lane` data change (3.8): ask for price, lead time or minimum if one is missing.
+- **A rule that touches a suspect value** (`rules.suspect_values`): `data_gap`, as in step 1. A supplier-wide change
+  ("all Castorella prices +8%") touches every lane of the supplier: scaling the 195 € Surface Cleaner price changes
+  nothing that matters (that lane is never cheapest), so propose it and mention the suspect price in the text. A
+  supplier-wide lead time skips the lane with no lead time (code does this); say so in the text.
 
 Special messages:
 - **Several rules at once** (a CSV list, "three things: …"): one proposal with one `add` per rule. Leave out rows the
@@ -142,6 +163,8 @@ Edge cases:
 - Very high minimums can exceed warehouse capacity (90 days for every product does) → `decline` and give the numbers.
 - "Keep at least 10,000 units of snacks in total" (a sum over products) has no check → ask "per product?";
   if they mean in total, decline.
+- The same across warehouses: "800 units of Shampoo across both warehouses" → ask "800 in each warehouse?";
+  if they mean the two together, decline (no check adds stock across warehouses).
 
 ### 3.2 `stock_max_on_arrival`: maximum stock
 
@@ -283,6 +306,7 @@ relative kinds when they give a change. Code does the arithmetic.
 | Castorella's Surface Cleaner really costs 1.95 €. | `{"price":[{"supplier":6,"product":27,"price":1.95}]}` |
 | Wiszelka's lead time for Body Lotion is 3 weeks. | `{"lead_time":[{"supplier":5,"product":21,"lead_time_weeks":3}]}` |
 | All Lotavana lead times go up to 8 weeks. | `{"lead_time":[{"supplier":1,"product":null,"lead_time_weeks":8}]}` |
+| Brenkhof's lead times grow by one week (strike). | `{"lead_time_delta":[{"supplier":2,"product":null,"weeks_delta":1}]}` |
 | The minimum order of Jasmine Rice from Lotavana is now 1,000. | `{"min_order_quantity":[{"supplier":1,"product":13,"min_order_quantity":1000}]}` |
 | Mekoralis now offers Coconut Water: 1.58 €, minimum 1,000, 5 weeks. | `{"lane":[{"supplier":3,"product":7,"price":1.58,"lead_time_weeks":5,"min_order_quantity":1000}]}` |
 | Koopelio runs a promotion: +30% Toothpaste in weeks 6–7. | `{"demand_pct":[{"product":23,"retailer":5,"weeks":[6,7],"pct":30}]}` |
@@ -294,6 +318,20 @@ Edge cases:
   a pack size and a closure. Propose each as its own rule.
 - A change that only starts after week 13 ("+10% from April") → propose it, and say the plan doesn't change.
 - A value set earlier is overwritten: later wins. Name the old value in the text.
+
+### 3.9 `cost_max`: a cap on the total cost of the plan (v0.5)
+
+The total cost of the whole plan, as the checker computes it (purchase + order + storage + shortage − remaining
+stock value + surcharges), is at most € X. Scope is always all null.
+
+| Planner says | JSON |
+|---|---|
+| The quarter's plan must not cost more than 280,000 €. | `{"type":"cost_max","scope":{},"params":{"max_cost":280000}}` |
+
+Edge cases:
+- A budget on **purchases** ("spend at most …") is `sum_limit` on `spend`, not this. Use `cost_max` only when the
+  planner means the total cost of the plan.
+- A cap below the cheapest possible plan has no plan → `decline`, naming the cheapest cost the solver found.
 
 ---
 
@@ -311,6 +349,7 @@ proposal, so decline it and say what we can't model:
 - transfers between warehouses, or closing a warehouse and serving its retailers from the other
 - a quantity limit counted by **arrival** week across suppliers with different lead times ("Munich can receive at most
   15,000 units a week")
+- a stock total across both warehouses, once it's clear they mean the total (3.1)
 
 A **preference without a number** ("prefer Brenkhof over Wiszelka") → `question`: "how much more per unit may Brenkhof
 cost?" The answer becomes a `surcharge` on Wiszelka.
@@ -333,6 +372,7 @@ same thing. The patterns:
 | `lost_sales_max` | "Lost sales of drinks are at most 2% of the forecast in total." |
 | `stock_value_max` | "The stock in Hamburg is worth at most 120,000 euros at the end of each week." |
 | `surcharge` | "Each order to Lotavana Foods costs 150 euros extra." |
+| `cost_max` | "The whole plan costs at most 280,000 euros." |
 | `data_change` | "Data change: Hamburg holds at most 34,400 units in weeks 7 to 10." / "… Coconut Milk 400 ml from Lotavana Foods costs 6% more from week 5 on." |
 
 - **Proposal:** restate the rule with names and numbers: who, what, which weeks, the threshold, and anything the code

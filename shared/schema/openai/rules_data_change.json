@@ -508,6 +508,35 @@
             ],
             "additionalProperties": false
            }
+          },
+          "lead_time_delta": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "weeks_delta": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "weeks_delta"
+            ],
+            "additionalProperties": false
+           }
           }
          },
          "required": [
@@ -520,7 +549,8 @@
           "attribute",
           "price_pct",
           "demand_pct",
-          "capacity_pct"
+          "capacity_pct",
+          "lead_time_delta"
          ],
          "additionalProperties": false,
          "description": "Kinds that do not change are null."

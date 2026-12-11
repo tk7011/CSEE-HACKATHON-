@@ -74,17 +74,19 @@ RULE_TYPES = {
     "data_change",          # changes a value in the data (price, lead time, MOQ, capacity, demand, lane, attribute, relative kinds)
     "stock_value_max",      # v0.3: stock value of a warehouse per week <= euros -> stock_value_max
     "surcharge",            # v0.3: a rule that only adds a cost -> sum with penalty (graded through the total cost)
+    "cost_max",             # v0.5: the total cost of the plan <= euros -> cost_max (checker.py check type)
 }
 PER_KEYS = ("supplier", "product", "warehouse", "week", "month")  # v0.3: sum_limit.params.per
-RELATIVE_KINDS = ("price_pct", "demand_pct", "capacity_pct")       # v0.3: computed by absolute_changes()
+RELATIVE_KINDS = ("price_pct", "demand_pct", "capacity_pct", "lead_time_delta")  # computed by absolute_changes() (v0.3, v0.5)
 
 SCOPE_KEYS = ("suppliers", "products", "warehouses", "weeks")
 
 
 # ---------------------------------------------------------------- validation
 
-def validate_rule(rule: dict) -> list[str]:
-    """Problems of one rule ([] = valid). Accepts the stored form and the LLM's wire form (nulls)."""
+def validate_rule(rule: dict, data: dict | None = None) -> list[str]:
+    """Problems of one rule ([] = valid). Accepts the stored form and the LLM's wire form (nulls).
+    `data` (optional, from load_data) also checks that changed lanes exist."""
     if rule.get("type") in RULE_TYPES:
         rule = normalize_rule(rule)
     p = []
@@ -145,9 +147,67 @@ def validate_rule(rule: dict) -> list[str]:
             p.append("params.measure must be quantity|spend|orders")
         if not isinstance(prm.get("amount"), (int, float)):
             p.append("params.amount required (euros per unit / per euro of spend / per order)")
+    elif t == "cost_max":
+        if not isinstance(prm.get("max_cost"), (int, float)) or prm.get("max_cost", 0) <= 0:
+            p.append("params.max_cost (euros > 0) required")
+        if any(v is not None for v in scope.values()):
+            p.append("cost_max is about the whole plan: every scope key must be null")
     elif t == "data_change":
         if not isinstance(prm.get("changes"), dict):
             p.append("params.changes (checker data_changes format) required")
+        else:
+            p += _change_problems(prm["changes"], data)
+    p += _range_problems(rule, data)
+    return p
+
+
+# Ids and weeks the data has (the same ranges as shared/schema/rule.schema.json). Out-of-range values used to pass
+# validate_rule and then either crash checker.py (week 14 -> KeyError) or silently select nothing.
+_ID_RANGE = {"suppliers": range(1, 7), "products": range(1, 31), "warehouses": range(1, 3), "weeks": range(1, 14)}
+# Types whose checks are per product / warehouse: rule_to_checks ignores scope.suppliers for them, so a supplier
+# filter ("safety stock for Lotavana's products") silently became "every product". The parser must list the products.
+_NO_SUPPLIER_SCOPE = ("stock_min", "stock_max_on_arrival", "lost_sales_max", "stock_value_max")
+_NON_NEGATIVE = {"days", "units", "cover_weeks", "max_units", "value", "min_units", "max_value", "above", "multiple", "max_cost"}
+
+
+def _range_problems(rule: dict, data: dict | None) -> list[str]:
+    p, scope, prm = [], rule.get("scope", {}), rule.get("params", {})
+    for key, allowed in _ID_RANGE.items():
+        ids = scope.get(key)
+        if isinstance(ids, list):
+            if not ids:
+                p.append(f"scope.{key} is an empty list (use null for all; an empty list selects nothing)")
+            bad = [i for i in ids if isinstance(i, int) and i not in allowed]
+            if bad:
+                p.append(f"scope.{key} has unknown ids {bad}")
+    if rule.get("type") in _NO_SUPPLIER_SCOPE and scope.get("suppliers") is not None:
+        p.append(f"scope.suppliers is ignored by {rule['type']}: list the products instead (e.g. the products the supplier offers)")
+    for k, v in prm.items():
+        if k in _NON_NEGATIVE and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
+            p.append(f"params.{k} must be a number >= 0")
+    if rule.get("type") == "surcharge" and isinstance(prm.get("amount"), (int, float)) and prm["amount"] <= 0:
+        p.append("params.amount must be > 0 (a negative surcharge rewards buying more without limit)")
+    return p
+
+
+def _change_problems(changes: dict, data: dict | None) -> list[str]:
+    """Unknown change kinds or fields were dropped silently by to_wire / ignored by the checker. With `data`,
+    also catch a price / lead time / MOQ change on a lane that does not exist (checker.apply_changes -> KeyError)."""
+    p = []
+    for kind, items in changes.items():
+        if kind not in CHANGE_KEYS:
+            p.append(f"params.changes: unknown kind {kind!r} (known: {', '.join(CHANGE_KINDS)})")
+            continue
+        if items is None:
+            continue
+        for item in items:
+            extra = set(item) - set(CHANGE_KEYS[kind])
+            if extra:
+                p.append(f"params.changes.{kind}: unknown fields {sorted(extra)}")
+            if data is not None and kind in ("price", "price_pct", "lead_time", "min_order_quantity", "lead_time_delta") \
+                    and item.get("product") is not None and (item.get("supplier"), item["product"]) not in data["lanes"]:
+                p.append(f"params.changes.{kind}: supplier {item.get('supplier')} does not deliver product "
+                         f"{item['product']} (use the 'lane' kind to add a new pair)")
     return p
 
 
@@ -192,9 +252,20 @@ def to_absolute(changes: dict, data: dict) -> dict:
     out = {k: list(v) for k, v in changes.items() if k not in RELATIVE_KINDS}
     for kind in ("lead_time", "min_order_quantity"):
         if kind in out:
+            # v0.5: a supplier-wide lead time ("product": null) skips lanes whose lead time is missing. Setting it
+            # would fill a data gap nobody asked about (README: never guess); the planner names that lane to fix it.
             out[kind] = [dict(c, product=p) for c in out[kind]
                          for p in ([c["product"]] if c.get("product") is not None
-                                   else [pp for (s, pp) in sorted(data["lanes"]) if s == c["supplier"]])]
+                                   else [pp for (s, pp) in sorted(data["lanes"]) if s == c["supplier"]
+                                         and not (kind == "lead_time" and data["lanes"][s, pp]["lead_time_weeks"] is None)])]
+    for c in changes.get("lead_time_delta", []):
+        # v0.5: "Brenkhof's lead times grow by one week" -> weeks_delta: 1. Lanes without a lead time are skipped
+        # (a delta of a missing value is still missing: data_gap if the planner means that lane).
+        for (s, p), lane in sorted(data["lanes"].items()):
+            if s != c["supplier"] or (c.get("product") is not None and p != c["product"]) or lane["lead_time_weeks"] is None:
+                continue
+            out.setdefault("lead_time", []).append({"supplier": s, "product": p,
+                                                    "lead_time_weeks": max(0, lane["lead_time_weeks"] + c["weeks_delta"])})
     for c in changes.get("price_pct", []):
         for (s, p), lane in sorted(data["lanes"].items()):
             if s != c["supplier"] or (c.get("product") is not None and p != c["product"]):
@@ -311,6 +382,16 @@ def _groups(scope: dict, per: list[str], data: dict) -> list[dict]:
     return filters
 
 
+def _orderable_weeks(f: dict, data: dict) -> list[int]:
+    """Order weeks of the filter in which at least one lane of its suppliers x products can deliver by week 13."""
+    last = data["weeks"][-1]
+    lts = [lane["lead_time_weeks"] for (s, p), lane in data["lanes"].items()
+           if lane["lead_time_weeks"] is not None
+           and (f.get("suppliers") is None or s in f["suppliers"]) and (f.get("products") is None or p in f["products"])]
+    weeks = f.get("weeks") if f.get("weeks") is not None else data["weeks"]
+    return [wk for wk in weeks if lts and wk + min(lts) <= last]
+
+
 # ---------------------------------------------------------------- rule -> checker checks
 
 def rule_to_checks(rule: dict, data: dict) -> list[dict]:
@@ -376,8 +457,18 @@ def rule_to_checks(rule: dict, data: dict) -> list[dict]:
 
     if t == "sum_limit":
         # per (v0.3): one total per group, e.g. ["week"] = "at most 1,500 units per week".
+        groups = _groups(s, prm.get("per") or [], data)
+        if prm["op"] == ">=":
+            # v0.5: a ">=" total only counts weeks in which an order of the selection can still arrive by week 13
+            # (README: "Every order must arrive by week 13"). "Order from Brenkhof every week" then means weeks 1-11,
+            # not an impossible rule. A group with no such week is dropped. Lines in the dropped weeks cannot exist,
+            # so "<=" totals need no trimming.
+            groups = [dict(f, weeks=wk) for f in groups for wk in [_orderable_weeks(f, data)] if wk]
         return [{"type": "sum", "measure": prm["measure"], **f, "op": prm["op"], "value": prm["value"],
-                 "penalty": prm.get("penalty_per_unit")} for f in _groups(s, prm.get("per") or [], data)]
+                 "penalty": prm.get("penalty_per_unit")} for f in groups]
+    if t == "cost_max":
+        # v0.5: "the plan may cost at most X". checker.py compares it with the total cost (incl. penalties).
+        return [{"type": "cost_max", "value": prm["max_cost"]}]
     if t == "surcharge":
         # A rule that only adds a cost: "sum <= above", each unit over costs `amount`. The checker adds
         # gap x penalty to the total cost (INTERFACE.md: such rules get a cost_max check); the solver adds the same term.
@@ -456,6 +547,8 @@ def _sum_conflicts(new_rule: dict, active_rules: list[dict], data: dict) -> list
         out = {}
         for c in rule_to_checks(rule, data):
             if c.get("penalty") is None:
+                # Compare on the weeks in which an order can actually arrive (">=" totals are trimmed to them, v0.5).
+                c = dict(c, weeks=_orderable_weeks(c, data))
                 key = (c["measure"],) + tuple(tuple(c[k]) if c[k] is not None else None for k in SCOPE_KEYS)
                 out[key] = (c["op"], c["value"])
         return out
@@ -485,6 +578,37 @@ def min_lost_sales(data: dict, products=None, warehouses=None, weeks=None) -> in
                 if first is None or wk < first:
                     total += sim["lost_sales"][p, w, wk]
     return total
+
+
+def suspect_values(data: dict, db_path: str | None = None) -> list[dict]:
+    """v0.5: values that look missing or wrong, found by generic tests (not a hard-coded list), so the parser
+    can answer data_gap when a rule touches one (README "Imperfect Data": say so, never guess).
+    Each item: {"entity", "id", "field", "value", "why"}; a lane's id is [supplier, product].
+
+    Tests: a missing (NULL) value; a country that is not a full name (2-3 letter code); a price more than 10x
+    the cheapest other supplier of the same product; a shelf life of 0 days or less."""
+    out = []
+    for (s, p), lane in sorted(data["lanes"].items()):
+        for field in ("price", "lead_time_weeks", "min_order_quantity"):
+            if lane[field] is None:
+                out.append({"entity": "lane", "id": [s, p], "field": field, "value": None, "why": "missing"})
+        others = [ln["price"] for (s2, p2), ln in data["lanes"].items() if p2 == p and s2 != s and ln["price"]]
+        if lane["price"] and others and lane["price"] > 10 * min(others):
+            out.append({"entity": "lane", "id": [s, p], "field": "price", "value": lane["price"],
+                        "why": f"more than 10x the cheapest other supplier ({min(others):g})"})
+    con = sqlite3.connect(f"file:{db_path or DEFAULT_DB}?mode=ro", uri=True)
+    for sid, country in con.execute("SELECT Id, Country FROM Supplier"):
+        if country is None or not str(country).strip():
+            out.append({"entity": "supplier", "id": [sid], "field": "country", "value": country, "why": "missing"})
+        elif len(str(country).strip()) <= 3:
+            out.append({"entity": "supplier", "id": [sid], "field": "country", "value": country,
+                        "why": "a code, not a country name"})
+    for pid, shelf in con.execute("SELECT Id, ShelfLifeDays FROM Product"):
+        if shelf is None or shelf <= 0:
+            out.append({"entity": "product", "id": [pid], "field": "shelf_life_days", "value": shelf,
+                        "why": "missing" if shelf is None else "0 days or less"})
+    con.close()
+    return out
 
 
 def impossible_reason(rules: list[dict], data: dict) -> str | None:
@@ -542,6 +666,7 @@ PARAM_KEYS = {
     "lost_sales_max": ("max_units", "max_share"),
     "stock_value_max": ("max_value", "unit_value"),
     "surcharge": ("measure", "amount", "above"),
+    "cost_max": ("max_cost",),
     "data_change": ("changes",),
 }
 CHANGE_KINDS = ("price", "lead_time", "min_order_quantity", "capacity", "demand", "lane", "attribute") + RELATIVE_KINDS
@@ -556,8 +681,9 @@ CHANGE_KEYS = {
     "price_pct": ("supplier", "product", "pct", "weeks"),
     "demand_pct": ("product", "warehouse", "retailer", "weeks", "pct"),
     "capacity_pct": ("warehouse", "weeks", "pct"),
+    "lead_time_delta": ("supplier", "product", "weeks_delta"),
 }
-_KEEP_NULL = {("lead_time", "product"), ("min_order_quantity", "product")}  # null = every lane of the supplier
+_KEEP_NULL = {("lead_time", "product"), ("min_order_quantity", "product"), ("lead_time_delta", "product")}  # null = every lane of the supplier
 
 
 def normalize_rule(rule: dict) -> dict:
@@ -761,6 +887,8 @@ def describe(rule: dict) -> str:
         return f"Lost sales of {_products_phrase(s['products'], True)}{where}{_weeks_phrase(s['weeks'])} are at most {lim} in total."
     if t == "stock_value_max":
         return f"The stock{where or ' in each warehouse'} is worth at most {prm['max_value']:,.0f} euros at the end of each week{_weeks_phrase(s['weeks'])}."
+    if t == "cost_max":
+        return f"The whole plan costs at most {prm['max_cost']:,.0f} euros."
     if t == "data_change":
         return "Data change: " + "; ".join(_describe_change(k, c) for k, items in _merge_weeks(prm["changes"]).items() for c in items) + "."
     return t
@@ -791,6 +919,8 @@ def _describe_change(kind: str, c: dict) -> str:
         return f"{lane()} costs {abs(c['pct']):g}% {'more' if c['pct'] >= 0 else 'less'}{weeks}"
     if kind == "lead_time":
         return f"{lane()} has a lead time of {c['lead_time_weeks']} weeks"
+    if kind == "lead_time_delta":
+        return f"{lane()} has a lead time {abs(c['weeks_delta'])} week{'s' if abs(c['weeks_delta']) != 1 else ''} {'longer' if c['weeks_delta'] >= 0 else 'shorter'}"
     if kind == "min_order_quantity":
         return f"{lane()} has a minimum order quantity of {c['min_order_quantity']:,}"
     if kind == "lane":
