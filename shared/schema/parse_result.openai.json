@@ -1,0 +1,1765 @@
+{
+ "name": "parse_result",
+ "strict": true,
+ "schema": {
+  "$defs": {
+   "scope": {
+    "type": "object",
+    "properties": {
+     "suppliers": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "products": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "warehouses": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "weeks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "suppliers",
+     "products",
+     "warehouses",
+     "weeks"
+    ],
+    "additionalProperties": false,
+    "description": "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules)."
+   },
+   "scope_products": {
+    "type": "object",
+    "properties": {
+     "suppliers": {
+      "type": "null",
+      "description": "Always null for this rule type: list the products instead"
+     },
+     "products": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "warehouses": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "weeks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "suppliers",
+     "products",
+     "warehouses",
+     "weeks"
+    ],
+    "additionalProperties": false,
+    "description": "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks."
+   },
+   "scope_none": {
+    "type": "object",
+    "properties": {
+     "suppliers": {
+      "type": "null"
+     },
+     "products": {
+      "type": "null"
+     },
+     "warehouses": {
+      "type": "null"
+     },
+     "weeks": {
+      "type": "null"
+     }
+    },
+    "required": [
+     "suppliers",
+     "products",
+     "warehouses",
+     "weeks"
+    ],
+    "additionalProperties": false,
+    "description": "cost_max is about the whole plan: all null."
+   },
+   "source": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "planner",
+       "document",
+       "suggestion_log",
+       "supplier_reply",
+       "news",
+       "data_fix"
+      ]
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "quote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The sentence(s) of the message or file the rule comes from"
+     },
+     "evidence": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "rows_for": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rows_against": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "note": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "rows_for",
+       "rows_against",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "Bonus A: how many log rows support / contradict a mined rule"
+     }
+    },
+    "required": [
+     "kind",
+     "text",
+     "file",
+     "quote",
+     "evidence"
+    ],
+    "additionalProperties": false,
+    "description": "Where the rule came from. Display and audit only; never changes the plan."
+   },
+   "rule_stock_min": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "stock_min"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope_products"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "days": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "units": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "cover_weeks": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "end",
+         "start",
+         null
+        ]
+       }
+      },
+      "required": [
+       "days",
+       "units",
+       "cover_weeks",
+       "at"
+      ],
+      "additionalProperties": false,
+      "description": "Exactly one of days / units / cover_weeks."
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_stock_max_on_arrival": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "stock_max_on_arrival"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope_products"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "days": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "units": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "days",
+       "units"
+      ],
+      "additionalProperties": false,
+      "description": "Exactly one of days / units."
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_line_max": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "line_max"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "max_units": {
+        "type": "integer"
+       },
+       "unless_days_below": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "week_basis": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "order",
+         "arrival",
+         null
+        ]
+       }
+      },
+      "required": [
+       "max_units",
+       "unless_days_below",
+       "week_basis"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_sum_limit": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "sum_limit"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "measure": {
+        "type": "string",
+        "enum": [
+         "quantity",
+         "spend",
+         "orders"
+        ]
+       },
+       "op": {
+        "type": "string",
+        "enum": [
+         "<=",
+         ">="
+        ]
+       },
+       "value": {
+        "type": "number"
+       },
+       "penalty_per_unit": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "per": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string",
+         "enum": [
+          "supplier",
+          "product",
+          "warehouse",
+          "week",
+          "month"
+         ]
+        }
+       }
+      },
+      "required": [
+       "measure",
+       "op",
+       "value",
+       "penalty_per_unit",
+       "per"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_multiple_of": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "multiple_of"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "multiple": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "multiple"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_order_size_min": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "order_size_min"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "min_units": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "min_units"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_lost_sales_max": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "lost_sales_max"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope_products"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "max_units": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "max_share": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "max_units",
+       "max_share"
+      ],
+      "additionalProperties": false,
+      "description": "Exactly one of max_units / max_share."
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_stock_value_max": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "stock_value_max"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope_products"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "max_value": {
+        "type": "number"
+       },
+       "unit_value": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "lowest_price",
+         null
+        ]
+       }
+      },
+      "required": [
+       "max_value",
+       "unit_value"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_surcharge": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "surcharge"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "measure": {
+        "type": "string",
+        "enum": [
+         "quantity",
+         "spend",
+         "orders"
+        ]
+       },
+       "amount": {
+        "type": "number"
+       },
+       "above": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "measure",
+       "amount",
+       "above"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_cost_max": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "cost_max"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope_none"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "max_cost": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "max_cost"
+      ],
+      "additionalProperties": false,
+      "description": "v0.5: total cost of the whole plan in euros."
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule_data_change": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "data_change"
+      ]
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+     },
+     "description": {
+      "type": "string",
+      "description": "One plain sentence with names, not ids"
+     },
+     "scope": {
+      "$ref": "#/$defs/scope"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "changes": {
+        "type": "object",
+        "properties": {
+         "price": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": "integer"
+            },
+            "price": {
+             "type": "number"
+            },
+            "weeks": {
+             "type": [
+              "array",
+              "null"
+             ],
+             "items": {
+              "type": "integer"
+             }
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "price",
+            "weeks"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "lead_time": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "lead_time_weeks": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "lead_time_weeks"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "min_order_quantity": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "min_order_quantity": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "min_order_quantity"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "capacity": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "warehouse": {
+             "type": "integer"
+            },
+            "week": {
+             "type": "integer"
+            },
+            "capacity": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "warehouse",
+            "week",
+            "capacity"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "demand": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "product": {
+             "type": "integer"
+            },
+            "warehouse": {
+             "type": "integer"
+            },
+            "week": {
+             "type": "integer"
+            },
+            "quantity": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "product",
+            "warehouse",
+            "week",
+            "quantity"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "lane": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": "integer"
+            },
+            "price": {
+             "type": "number"
+            },
+            "lead_time_weeks": {
+             "type": "integer"
+            },
+            "min_order_quantity": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "price",
+            "lead_time_weeks",
+            "min_order_quantity"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "attribute": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "entity": {
+             "type": "string",
+             "enum": [
+              "supplier",
+              "product",
+              "warehouse"
+             ]
+            },
+            "id": {
+             "type": "integer"
+            },
+            "field": {
+             "type": "string"
+            },
+            "value": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "entity",
+            "id",
+            "field",
+            "value"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "price_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "pct": {
+             "type": "number"
+            },
+            "weeks": {
+             "type": [
+              "array",
+              "null"
+             ],
+             "items": {
+              "type": "integer"
+             }
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "pct",
+            "weeks"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "demand_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "product": {
+             "type": "integer"
+            },
+            "warehouse": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "retailer": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "weeks": {
+             "type": [
+              "array",
+              "null"
+             ],
+             "items": {
+              "type": "integer"
+             }
+            },
+            "pct": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "product",
+            "warehouse",
+            "retailer",
+            "weeks",
+            "pct"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "capacity_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "warehouse": {
+             "type": "integer"
+            },
+            "weeks": {
+             "type": [
+              "array",
+              "null"
+             ],
+             "items": {
+              "type": "integer"
+             }
+            },
+            "pct": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "warehouse",
+            "weeks",
+            "pct"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "lead_time_delta": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": "object",
+           "properties": {
+            "supplier": {
+             "type": "integer"
+            },
+            "product": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "weeks_delta": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "supplier",
+            "product",
+            "weeks_delta"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "price",
+         "lead_time",
+         "min_order_quantity",
+         "capacity",
+         "demand",
+         "lane",
+         "attribute",
+         "price_pct",
+         "demand_pct",
+         "capacity_pct",
+         "lead_time_delta"
+        ],
+        "additionalProperties": false,
+        "description": "Kinds that do not change are null."
+       }
+      },
+      "required": [
+       "changes"
+      ],
+      "additionalProperties": false
+     },
+     "source": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "label",
+     "description",
+     "scope",
+     "params",
+     "source"
+    ],
+    "additionalProperties": false
+   },
+   "rule": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/rule_stock_min"
+     },
+     {
+      "$ref": "#/$defs/rule_stock_max_on_arrival"
+     },
+     {
+      "$ref": "#/$defs/rule_line_max"
+     },
+     {
+      "$ref": "#/$defs/rule_sum_limit"
+     },
+     {
+      "$ref": "#/$defs/rule_multiple_of"
+     },
+     {
+      "$ref": "#/$defs/rule_order_size_min"
+     },
+     {
+      "$ref": "#/$defs/rule_lost_sales_max"
+     },
+     {
+      "$ref": "#/$defs/rule_stock_value_max"
+     },
+     {
+      "$ref": "#/$defs/rule_surcharge"
+     },
+     {
+      "$ref": "#/$defs/rule_cost_max"
+     },
+     {
+      "$ref": "#/$defs/rule_data_change"
+     }
+    ]
+   }
+  },
+  "type": "object",
+  "properties": {
+   "type": {
+    "type": "string",
+    "enum": [
+     "proposal",
+     "question",
+     "data_gap",
+     "decline"
+    ]
+   },
+   "text": {
+    "type": "string",
+    "description": "For the planner. In question/data_gap/decline it names the cause."
+   },
+   "ops": {
+    "type": "array",
+    "items": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "op": {
+         "type": "string",
+         "enum": [
+          "add"
+         ]
+        },
+        "rule": {
+         "$ref": "#/$defs/rule"
+        }
+       },
+       "required": [
+        "op",
+        "rule"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "op": {
+         "type": "string",
+         "enum": [
+          "remove"
+         ]
+        },
+        "rule_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "op",
+        "rule_id"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    }
+   },
+   "cause": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "conflict",
+       "ambiguous",
+       "missing_value",
+       "wrong_value",
+       "impossible",
+       "unsupported",
+       "out_of_horizon",
+       "withdrawn",
+       "document_vs_data"
+      ]
+     },
+     "rules": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "suppliers": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "products": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "field": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "mention": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names and values the text must contain, spelled as in the data"
+     }
+    },
+    "required": [
+     "kind",
+     "rules",
+     "suppliers",
+     "products",
+     "field",
+     "mention"
+    ],
+    "additionalProperties": false
+   },
+   "pending": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "original_text": {
+      "type": "string"
+     },
+     "files": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "question": {
+      "type": "string"
+     },
+     "options": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "ops": {
+         "type": "array",
+         "items": {
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "op": {
+              "type": "string",
+              "enum": [
+               "add"
+              ]
+             },
+             "rule": {
+              "$ref": "#/$defs/rule"
+             }
+            },
+            "required": [
+             "op",
+             "rule"
+            ],
+            "additionalProperties": false
+           },
+           {
+            "type": "object",
+            "properties": {
+             "op": {
+              "type": "string",
+              "enum": [
+               "remove"
+              ]
+             },
+             "rule_id": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "op",
+             "rule_id"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         }
+        }
+       },
+       "required": [
+        "label",
+        "ops"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "literal_ops": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "anyOf": [
+        {
+         "type": "object",
+         "properties": {
+          "op": {
+           "type": "string",
+           "enum": [
+            "add"
+           ]
+          },
+          "rule": {
+           "$ref": "#/$defs/rule"
+          }
+         },
+         "required": [
+          "op",
+          "rule"
+         ],
+         "additionalProperties": false
+        },
+        {
+         "type": "object",
+         "properties": {
+          "op": {
+           "type": "string",
+           "enum": [
+            "remove"
+           ]
+          },
+          "rule_id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "op",
+          "rule_id"
+         ],
+         "additionalProperties": false
+        }
+       ]
+      }
+     },
+     "draft_ops": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "anyOf": [
+        {
+         "type": "object",
+         "properties": {
+          "op": {
+           "type": "string",
+           "enum": [
+            "add"
+           ]
+          },
+          "rule": {
+           "$ref": "#/$defs/rule"
+          }
+         },
+         "required": [
+          "op",
+          "rule"
+         ],
+         "additionalProperties": false
+        },
+        {
+         "type": "object",
+         "properties": {
+          "op": {
+           "type": "string",
+           "enum": [
+            "remove"
+           ]
+          },
+          "rule_id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "op",
+          "rule_id"
+         ],
+         "additionalProperties": false
+        }
+       ]
+      }
+     },
+     "missing": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "object",
+       "properties": {
+        "entity": {
+         "type": "string",
+         "enum": [
+          "supplier",
+          "product",
+          "lane",
+          "warehouse"
+         ]
+        },
+        "id": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "description": "[id], or [supplier, product] for a lane"
+        },
+        "field": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "entity",
+        "id",
+        "field"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "questions_asked": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "original_text",
+     "files",
+     "question",
+     "options",
+     "literal_ops",
+     "draft_ops",
+     "missing",
+     "questions_asked"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "required": [
+   "type",
+   "text",
+   "ops",
+   "cause",
+   "pending"
+  ],
+  "additionalProperties": false
+ }
+}

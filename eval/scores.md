@@ -3,3 +3,5 @@
 | Date | Commit | Examples score | Reworded score | Docker? | Notes |
 |---|---|---|---|---|---|
 | 2026-12-11 | first commit | 3.7% (1.0 of 33 points; only ex-13 turn 1) | – | no (laptop, 4 cores) | Stubs: parse declines all, solve = basic plan. All calls answered, none failed. Startup (basic plan) took ~4.5 min |
+| 2026-12-11 | contract v0.2 (PR 1) | 11.1% (ex-12 and ex-13 questions/declines right; nothing else proposed) | – | no (cloud, 4 cores) | Stub parser answers the fixtures' questions/declines; proposals off by default. With PARSER_STUB_PROPOSALS=1 the stub solver ignores the rules: 0.0%, no failed calls. Startup ~4 min |
+| 2026-12-11 | service hardening (this branch) | 11.1% (unchanged, stubs) | – | yes (`--cpus=4 --memory=6g`, `-v folder:/data`, `--max-minutes 120`) | `/health` 200 after 0.9 s (was ~1–4 min). 0 failed calls. With `PARSER_STUB_PROPOSALS=1`: 0.0% as before, all 33 turns ran, first solve 55 s in Docker, whole run 56 s. Smoke + guard tests pass |

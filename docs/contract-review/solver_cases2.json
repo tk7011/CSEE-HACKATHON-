@@ -1,0 +1,2 @@
+{"ext_stock_value_hamburg_110k": [{"type":"stock_value_max","scope":{"warehouses":[1]},"params":{"max_value":110000,"unit_value":"lowest_price"}}],
+ "ext_brenkhof_every_week_1_11": [{"type":"sum_limit","scope":{"suppliers":[2],"weeks":[1,2,3,4,5,6,7,8,9,10,11]},"params":{"measure":"orders","op":">=","value":1,"per":["week"]}}]}

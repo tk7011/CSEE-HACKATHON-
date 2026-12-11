@@ -9,6 +9,7 @@ COPY . .
 # The final test sets these two variables and mounts the database folder.
 ENV DB_PATH=/app/data/db.sqlite
 ENV PORT=8000
+ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 
 CMD ["python", "service/server.py"]

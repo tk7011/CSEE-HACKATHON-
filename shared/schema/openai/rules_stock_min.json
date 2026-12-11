@@ -1,0 +1,229 @@
+{
+ "name": "rules_stock_min",
+ "strict": true,
+ "schema": {
+  "$defs": {
+   "scope_products": {
+    "type": "object",
+    "properties": {
+     "suppliers": {
+      "type": "null",
+      "description": "Always null for this rule type: list the products instead"
+     },
+     "products": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "warehouses": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "weeks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "suppliers",
+     "products",
+     "warehouses",
+     "weeks"
+    ],
+    "additionalProperties": false,
+    "description": "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks."
+   },
+   "source": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "planner",
+       "document",
+       "suggestion_log",
+       "supplier_reply",
+       "news",
+       "data_fix"
+      ]
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "quote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The sentence(s) of the message or file the rule comes from"
+     },
+     "evidence": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "rows_for": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rows_against": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "note": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "rows_for",
+       "rows_against",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "Bonus A: how many log rows support / contradict a mined rule"
+     }
+    },
+    "required": [
+     "kind",
+     "text",
+     "file",
+     "quote",
+     "evidence"
+    ],
+    "additionalProperties": false,
+    "description": "Where the rule came from. Display and audit only; never changes the plan."
+   }
+  },
+  "type": "object",
+  "properties": {
+   "rules": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "stock_min"
+       ]
+      },
+      "label": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+      },
+      "description": {
+       "type": "string",
+       "description": "One plain sentence with names, not ids"
+      },
+      "scope": {
+       "$ref": "#/$defs/scope_products"
+      },
+      "params": {
+       "type": "object",
+       "properties": {
+        "days": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "units": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "cover_weeks": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "at": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "enum": [
+          "end",
+          "start",
+          null
+         ]
+        }
+       },
+       "required": [
+        "days",
+        "units",
+        "cover_weeks",
+        "at"
+       ],
+       "additionalProperties": false,
+       "description": "Exactly one of days / units / cover_weeks."
+      },
+      "source": {
+       "$ref": "#/$defs/source"
+      }
+     },
+     "required": [
+      "id",
+      "type",
+      "label",
+      "description",
+      "scope",
+      "params",
+      "source"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "rules"
+  ],
+  "additionalProperties": false
+ }
+}

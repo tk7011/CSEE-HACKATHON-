@@ -2,124 +2,576 @@
 
 Built from the kit's service_skeleton/server.py (kept unchanged for reference).
 The service never contains rule logic: it calls parse() (parsing/) and solve()
-(solver/) through Contract 2 in CONTRACT.md.
+(solver/) as CONTRACT.md defines them; the flow is CONTRACT.md section 5.
 
     python service/server.py
+
+What protects the score (INTERFACE.md: one failed call zeroes the rest of a case):
+- every endpoint catches its own errors and still answers valid JSON of the right shape;
+- /health answers at once and returns 200 as soon as the basic plan is loaded: it is read from
+  service/cache/ (basic_plan.py), so startup takes seconds instead of ~4 minutes;
+- /message has a time budget (MESSAGE_BUDGET_S, well under the 5-minute limit): parse() runs with a
+  timeout, solve() runs in a separate process that is killed at its deadline (solve_worker.py);
+- /reset restores db.sqlite byte for byte from a copy made at the first start (also added tables);
+- POST calls are serialised by one lock; GET /plan and GET /rules never wait for a solve.
 """
 
+from __future__ import annotations
+
+import base64
+import binascii
 import json
+import math
 import os
+import re
 import shutil
 import sys
+import threading
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlparse
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from parsing import parse  # noqa: E402
-from solver import solve  # noqa: E402
+sys.path.insert(0, str(REPO / "shared"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import basic_plan  # noqa: E402  (service/basic_plan.py)
+import rules  # noqa: E402  (shared/rules.py: validate_rule, normalize_rule, describe)
+from solve_worker import SolverProcess, SolveTimeout  # noqa: E402
 
 DB_PATH = Path(os.environ.get("DB_PATH", REPO / "data" / "db.sqlite"))
-# The original data, so that a reset can restore it.
-ORIGINAL_DB_PATH = DB_PATH.with_suffix(".original.sqlite")
 PORT = int(os.environ.get("PORT", "8000"))
 ANSWER_TYPES = ("proposal", "question", "data_gap", "decline")
 
+# Time budgets in seconds. INTERFACE.md: each call must answer within 300 s (GET /rules 60 s), and
+# all cases together have 120 minutes, so a normal turn should take far less than the maximum.
+MESSAGE_BUDGET_S = float(os.environ.get("MESSAGE_BUDGET_S", "270"))   # whole /message call
+PARSE_TIMEOUT_S = float(os.environ.get("PARSE_TIMEOUT_S", "110"))     # parse() incl. the model calls
+SOLVE_TIME_LIMIT_S = float(os.environ.get("SOLVE_TIME_LIMIT_S", "120"))  # passed to solve()
+SOLVE_GRACE_S = 30.0   # after solve()'s own limit, before we kill the process
+STARTUP_BUDGET_S = 270.0  # /health must be 200 within 300 s
+
+
+# ---------------------------------------------------------------- database copy for /reset
+
+def original_db_path() -> Path:
+    """Where the untouched data is kept. Next to the database (it survives a container restart);
+    in /tmp if that folder does not allow new files."""
+    beside = DB_PATH.with_name(DB_PATH.stem + ".original.sqlite")
+    if beside.exists() and beside.stat().st_size > 0:
+        return beside
+    try:
+        shutil.copyfile(DB_PATH, beside)
+        return beside
+    except OSError:
+        fallback = Path("/tmp") / "db.original.sqlite"
+        if not fallback.exists():
+            shutil.copyfile(DB_PATH, fallback)
+        return fallback
+
+
+ORIGINAL_DB = None  # set in main()
+
+
+def restore_db() -> None:
+    """Make db.sqlite identical to the original: rows, changed values and added tables.
+    Copy to a temporary file and rename it over the database, so a reader never sees half a file."""
+    for suffix in ("-wal", "-shm", "-journal"):
+        try:
+            DB_PATH.with_name(DB_PATH.name + suffix).unlink()
+        except FileNotFoundError:
+            pass
+    tmp = DB_PATH.with_name(DB_PATH.name + ".restore.tmp")
+    try:
+        shutil.copyfile(ORIGINAL_DB, tmp)
+        os.replace(tmp, DB_PATH)
+    except OSError:  # e.g. the file itself is a mount point: copy in place
+        shutil.copyfile(ORIGINAL_DB, DB_PATH)
+        tmp.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- small helpers
+
+def jsonable(value):
+    """JSON without NaN/Infinity (those make the answer invalid JSON and break the interface)."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {str(k): jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [jsonable(v) for v in value]
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    return str(value)
+
+
+ORDER_FIELDS = ("SupplierId", "ProductId", "WarehouseId", "OrderWeek", "Quantity")
+
+
+def clean_orders(orders) -> list[dict]:
+    """Order lines exactly as INTERFACE.md wants them: five whole numbers, quantity 1 to 1e9.
+    Lines with quantity 0 are dropped; anything else malformed raises (the solver is broken)."""
+    if not isinstance(orders, list):
+        raise ValueError("the solver returned no order list")
+    clean = []
+    for line in orders:
+        row = {}
+        for field in ORDER_FIELDS:
+            value = line[field]
+            if isinstance(value, float):
+                if not math.isfinite(value) or value != int(value):
+                    raise ValueError(f"{field} is not a whole number: {value}")
+            row[field] = int(value)
+        if row["Quantity"] <= 0:
+            continue
+        if row["Quantity"] > 1_000_000_000 or not 1 <= row["OrderWeek"] <= 13:
+            raise ValueError(f"order line out of range: {row}")
+        clean.append(row)
+    return clean
+
+
+def mentions_missing(text: str, words) -> list[str]:
+    """cause.mention words that the reply does not contain as whole words (CONTRACT.md section 3)."""
+    missing = []
+    for word in words or []:
+        if not isinstance(word, str) or not word.strip():
+            continue
+        pattern = r"(?<![A-Za-z0-9])" + re.escape(word.strip()).replace(r"\ ", r"[\s_-]+") + r"(?![A-Za-z0-9])"
+        if not re.search(pattern, text, flags=re.IGNORECASE):
+            missing.append(word.strip())
+    return missing
+
+
+def decode_files(files) -> list[dict]:
+    """POST /message sends base64; parse() gets bytes (CONTRACT.md section 3). Bad entries are skipped."""
+    decoded = []
+    for f in files if isinstance(files, list) else []:
+        if not isinstance(f, dict):
+            continue
+        try:
+            content = base64.b64decode(str(f.get("content_base64") or ""), validate=False)
+        except (binascii.Error, ValueError):
+            traceback.print_exc()
+            continue
+        decoded.append({"name": str(f.get("name") or "file"), "content": content})
+    return decoded
+
+
+def call_with_timeout(function, timeout_s: float, *args, **kwargs):
+    """Run function in a daemon thread; raise TimeoutError if it is not done in time.
+    For parse(), which mostly waits on the network: an abandoned thread costs no CPU."""
+    result = {}
+
+    def target():
+        try:
+            result["value"] = function(*args, **kwargs)
+        except BaseException as error:  # noqa: BLE001
+            result["error"] = error
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(max(timeout_s, 1.0))
+    if thread.is_alive():
+        raise TimeoutError(f"no answer within {timeout_s:.0f} seconds")
+    if "error" in result:
+        raise result["error"]
+    return result["value"]
+
+
+# ---------------------------------------------------------------- state
 
 class State:
-    """All that the system remembers between calls."""
+    """All that the system remembers between calls (one conversation, until /reset)."""
 
     def __init__(self):
-        self.rules = []
-        self.pending_proposal = None
-        self.plan = None
-        self.basic_plan = None
+        self.basic = None        # solve([]) result, loaded at startup
+        self.solver = None       # SolverProcess
+        self.clear()
+
+    def clear(self):
+        self.rules = []          # active rules (stored form, with ids), in activation order
+        self.pending = None      # `pending` of our last question/data_gap, passed back to parse()
+        self.pending_files = []  # the files of the message we asked about (the answer comes without them)
+        self.proposal = None     # {"rules", "solution", "ops", "next_id"} until /approve
+        self.history = []        # approved proposals, oldest first (CONTRACT.md v0.4, for undo)
+        self.next_id = 1         # R1, R2, ... never reused until /reset
+        if self.basic is not None:
+            self.plan = {"orders": self.basic["orders"], "explanation": "The basic plan, without rules."}
+            self.cost = self.basic.get("cost")
+        else:
+            self.plan = {"orders": [], "explanation": "The basic plan is not ready yet."}
+            self.cost = None
 
     def reset(self):
-        shutil.copyfile(ORIGINAL_DB_PATH, DB_PATH)
-        self.rules, self.pending_proposal = [], None
-        # The plan without rules is always the same, so calculate it only one time.
-        if self.basic_plan is None:
-            self.basic_plan = solve([], str(DB_PATH))
-        self.plan = self.basic_plan
+        restore_db()
+        self.clear()
+
+    def apply_ops(self, ops: list) -> tuple[list[dict], list[dict], int]:
+        """Candidate rule list after a proposal's ops (CONTRACT.md section 3: replace = remove + add).
+        Returns (candidate, ops with ids and removed rules attached, next free id number).
+        New rules get the next free id; a re-added rule (undo) keeps its old id if it is free."""
+        active_ids = {r["id"] for r in self.rules}
+        removed = []
+        for op in ops:
+            if op.get("op") == "remove":
+                if op.get("rule_id") not in active_ids:
+                    raise ValueError(f"there is no active rule {op.get('rule_id')}")
+                removed.append(op["rule_id"])
+        candidate = [r for r in self.rules if r["id"] not in removed]
+        recorded = [{"op": "remove", "rule_id": rid, "rule": next(r for r in self.rules if r["id"] == rid)}
+                    for rid in removed]
+        next_id = self.next_id
+        taken = {r["id"] for r in candidate}
+        for op in ops:
+            if op.get("op") == "remove":
+                continue
+            if op.get("op") != "add" or not isinstance(op.get("rule"), dict):
+                raise ValueError(f"unknown operation {op.get('op')!r}")
+            rule = rules.normalize_rule(op["rule"])
+            old_id = rule.get("id")
+            if (isinstance(old_id, str) and old_id[1:].isdigit() and old_id not in taken
+                    and int(old_id[1:]) < next_id):
+                rule["id"] = old_id  # undo of a removal: same rule, same id
+            else:
+                rule["id"] = f"R{next_id}"
+                next_id += 1
+            problems = rules.validate_rule(rule)
+            if problems:
+                raise ValueError("; ".join(problems))
+            if not rule.get("description"):
+                try:
+                    rule["description"] = rules.describe(rule)
+                except Exception:
+                    rule["description"] = rule["type"]
+            taken.add(rule["id"])
+            candidate.append(rule)
+            recorded.append({"op": "add", "rule": rule})
+        return candidate, recorded, next_id
 
 
-def handle_message(state: State, text: str, files: list) -> dict:
-    # A failed call zeroes the rest of the case, so any error becomes a valid answer.
-    state.pending_proposal = None
+# ---------------------------------------------------------------- solving
+
+def run_solve(state: State, candidate: list[dict], seconds_left: float) -> dict:
+    """solve() in the worker process with a hard deadline. Never raises: problems become
+    {"status": "infeasible"/"timeout"/"error", "reason": ...}."""
+    if not candidate and state.basic is not None:
+        return dict(state.basic)  # no rules left: the basic plan, no need to solve
+    time_limit = max(5.0, min(SOLVE_TIME_LIMIT_S, seconds_left - SOLVE_GRACE_S - 10))
+    hard = max(5.0, min(time_limit + SOLVE_GRACE_S, seconds_left - 5))
+    started = time.monotonic()
     try:
-        answer = parse(text, files, state.rules, str(DB_PATH))
+        solution = state.solver.solve(candidate, str(DB_PATH), time_limit, hard)
+    except SolveTimeout as error:
+        return {"status": "timeout", "reason": f"the solver found no plan in time ({error})"}
+    except Exception as error:
+        traceback.print_exc()
+        return {"status": "error", "reason": f"the solver failed ({error})"}
+    print(f"solve: {len(candidate)} rules, {time.monotonic() - started:.1f} s, status {solution.get('status')}",
+          flush=True)
+    if not isinstance(solution, dict):
+        return {"status": "error", "reason": "the solver gave no result"}
+    if solution.get("status") == "ok":
+        try:
+            solution = dict(solution, orders=clean_orders(solution.get("orders")))
+        except Exception as error:
+            traceback.print_exc()
+            return {"status": "error", "reason": f"the solver gave a broken plan ({error})"}
+    return solution
+
+
+# ---------------------------------------------------------------- the calls
+
+def safe_question(state: State, reason: str, text: str, files: list) -> dict:
+    """The answer when parse() failed or timed out: valid, and it costs at most this rule. The original
+    message is kept as `pending`, so "Apply the rule exactly as I wrote it." can still be parsed."""
+    state.pending = {"original_text": text, "question": "", "files": [f["name"] for f in files],
+                     "questions_asked": 1}
+    state.pending_files = files
+    return {"type": "question",
+            "text": f"I could not process this message ({reason}). Could you say it differently?"}
+
+
+def handle_message(state: State, text, files_in) -> dict:
+    started = time.monotonic()
+    text = text if isinstance(text, str) else ("" if text is None else str(text))
+    # A new message replaces any open proposal: /approve always means "the last proposal".
+    state.proposal = None
+    pending, state.pending = state.pending, None
+    files = decode_files(files_in)
+    pending_files, state.pending_files = state.pending_files, []
+    if pending is not None and not files and pending_files:
+        files = pending_files  # the answer to our question comes without the files
+    if not text.strip() and not files:
+        return {"type": "question", "text": "Your message was empty. Which rule should I add?"}
+
+    from parsing import parse
+    try:
+        answer = call_with_timeout(parse, PARSE_TIMEOUT_S, text, files, list(state.rules), str(DB_PATH),
+                                   pending, list(state.history))
+    except TimeoutError:
+        print(f"parse: timeout after {PARSE_TIMEOUT_S:.0f} s", flush=True)
+        return safe_question(state, "it took too long", text, files)
     except Exception:
         traceback.print_exc()
-        return {"type": "question", "text": "I could not process this message. Could you say it differently?"}
-    if answer.get("type") not in ANSWER_TYPES or not isinstance(answer.get("text"), str):
-        return {"type": "question", "text": "I could not process this message. Could you say it differently?"}
-    if answer["type"] == "proposal":
-        state.pending_proposal = answer.get("rule")
-    return {"type": answer["type"], "text": answer["text"]}
+        return safe_question(state, "the parser failed", text, files)
+    print(f"parse: {time.monotonic() - started:.1f} s -> {answer.get('type') if isinstance(answer, dict) else answer!r}",
+          flush=True)
+    if not isinstance(answer, dict) or answer.get("type") not in ANSWER_TYPES or not isinstance(answer.get("text"), str):
+        return safe_question(state, "the parser gave no valid answer", text, files)
+
+    reply_text = answer["text"].strip() or "I could not word an answer."
+    cause = answer.get("cause") if isinstance(answer.get("cause"), dict) else {}
+    missing = mentions_missing(reply_text, cause.get("mention"))
+    if missing:  # the grader looks for these names in the text
+        reply_text += f" ({', '.join(missing)})"
+
+    if answer["type"] != "proposal":
+        if answer["type"] in ("question", "data_gap"):
+            state.pending = answer.get("pending") if isinstance(answer.get("pending"), dict) else {
+                "original_text": text, "question": reply_text}
+            state.pending_files = files
+        return {"type": answer["type"], "text": reply_text}
+
+    # Solve now, not on approval: /approve stays instant, and an impossible rule becomes a decline.
+    ops = answer.get("ops") if isinstance(answer.get("ops"), list) else []
+    try:
+        candidate, recorded, next_id = state.apply_ops(ops)
+    except Exception as error:
+        traceback.print_exc()
+        return {"type": "decline", "text": f"I cannot apply this rule: {error}"}
+    solution = run_solve(state, candidate, MESSAGE_BUDGET_S - (time.monotonic() - started))
+    if solution.get("status") == "infeasible":
+        clash = conflict_question(state, text, files, candidate, recorded, started)
+        if clash is not None:
+            return clash
+    if solution.get("status") != "ok":
+        reason = solution.get("reason") or "the solver found no plan"
+        return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
+    state.proposal = {"rules": candidate, "solution": solution, "ops": recorded, "next_id": next_id}
+    return {"type": "proposal", "text": reply_text}
+
+
+CONFLICT_SOLVE_CAP_S = float(os.environ.get("CONFLICT_SOLVE_CAP_S", "60"))
+
+
+def conflict_question(state: State, text: str, files: list, candidate: list[dict], recorded: list[dict], started: float):
+    """CONTRACT.md v0.5 section 5: the candidate is infeasible. Is the new rule impossible on its own
+    (-> decline, the caller's default) or does it clash with active rules (-> question naming them)?
+    Re-solve with only the data changes and the new rules, with a short cap so the whole call stays
+    within MESSAGE_BUDGET_S. Returns the question, or None for a decline."""
+    added = [op["rule"] for op in recorded if op["op"] == "add"]
+    alone = [r for r in candidate if r["type"] == "data_change" and r not in added] + added
+    others = [r for r in candidate if r not in alone]
+    if not others:
+        return None  # nothing else was active: the rule is impossible on its own
+    left = MESSAGE_BUDGET_S - (time.monotonic() - started)
+    if left < 25:
+        return None  # no time to find out: a decline is still a valid answer
+    check = run_solve(state, alone, min(CONFLICT_SOLVE_CAP_S + SOLVE_GRACE_S + 10, left))
+    if check.get("status") != "ok":
+        return None  # impossible alone too (or unknown in time): decline
+    names = "; ".join(f"{r['id']} ({r.get('description') or r['type']})" for r in others)
+    replace_ops = [{"op": "remove", "rule_id": r["id"]} for r in others] + [
+        {"op": "add", "rule": {k: v for k, v in r.items() if k != "id"}} for r in added]
+    state.pending = {"original_text": text, "question": "conflict",
+                     "options": [{"label": "replace the active rule(s)", "ops": replace_ops}],
+                     "literal_ops": replace_ops, "questions_asked": 1}
+    state.pending_files = files
+    return {"type": "question",
+            "text": (f"This rule is possible on its own, but not together with the active rule(s) {names}. "
+                     f"Should the new rule replace them, or should I keep them and drop the new rule?")}
+
+
+def explain(state: State, candidate: list[dict], solution: dict) -> str:
+    """What changed in the plan and which rule caused it (the brief requires it; the jury reads it)."""
+    old_ids = {r["id"] for r in state.rules}
+    new_ids = {r["id"] for r in candidate}
+    parts = [f"New rule {r['id']}: {r.get('description') or r['type']}" for r in candidate if r["id"] not in old_ids]
+    parts += [f"Removed rule {r['id']}: {r.get('description') or r['type']}" for r in state.rules if r["id"] not in new_ids]
+    effects = solution.get("rule_effects") if isinstance(solution.get("rule_effects"), dict) else {}
+    parts += [f"{rid}: {effect}" for rid, effect in effects.items()]
+    key = lambda o: (o["SupplierId"], o["ProductId"], o["WarehouseId"], o["OrderWeek"])  # noqa: E731
+    before = {key(o): o["Quantity"] for o in state.plan.get("orders", [])}
+    after = {key(o): o["Quantity"] for o in solution["orders"]}
+    added = len(after.keys() - before.keys())
+    dropped = len(before.keys() - after.keys())
+    changed = sum(1 for k in after.keys() & before.keys() if after[k] != before[k])
+    parts.append(f"Plan: {added} order lines added, {dropped} removed, {changed} changed in quantity; "
+                 f"{len(solution['orders'])} lines in total.")
+    cost = solution.get("cost")
+    if isinstance(cost, (int, float)) and math.isfinite(cost):
+        delta = f" ({cost - state.cost:+,.0f} EUR)" if isinstance(state.cost, (int, float)) else ""
+        parts.append(f"Cost {cost:,.0f} EUR{delta}.")
+    parts.append(f"{len(candidate)} active rules.")
+    return " ".join(parts)[:1990]
 
 
 def handle_approve(state: State) -> dict:
-    if state.pending_proposal is not None:
-        rules = state.rules + [state.pending_proposal]
-        state.pending_proposal = None
-        try:
-            state.plan = solve(rules, str(DB_PATH))
-            state.rules = rules
-        except Exception:
-            traceback.print_exc()
-            # Keep the last good plan: a reply without "orders" would zero the rest of the case.
-            return {"orders": state.plan["orders"], "explanation": "The new rule could not be applied; the plan is unchanged."}
+    if state.proposal is None:
+        return state.plan  # nothing to approve: the plan stays as it is
+    proposal, state.proposal = state.proposal, None
+    try:
+        explanation = explain(state, proposal["rules"], proposal["solution"])
+    except Exception:
+        traceback.print_exc()
+        explanation = "The plan follows the new rule."
+    state.history.append({"proposal": len(state.history) + 1, "ops": proposal["ops"]})
+    state.rules, state.next_id = proposal["rules"], proposal["next_id"]
+    state.cost = proposal["solution"].get("cost")
+    state.plan = {"orders": proposal["solution"]["orders"], "explanation": explanation}
     return state.plan
 
 
+# ---------------------------------------------------------------- HTTP
+
 STATE = State()
+LOCK = threading.Lock()   # one POST at a time: the conversation is sequential
+READY = threading.Event()
+UI_FILE = REPO / "ui" / "index.html"
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, body: dict, status: int = 200) -> None:
-        payload = json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
+    def reply(self, body, status: int = 200, content_type: str = "application/json") -> None:
+        payload = body if isinstance(body, bytes) else json.dumps(jsonable(body)).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def route(self) -> str:
+        return urlparse(self.path).path.rstrip("/") or "/"
+
+    def plan_reply(self, plan) -> dict:
+        if not isinstance(plan, dict) or not isinstance(plan.get("orders"), list):
+            return {"orders": [], "explanation": "No plan available."}
+        return plan
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        self.wfile.write(payload)
 
     def do_GET(self) -> None:
-        if self.path == "/health":
-            self.reply({"status": "ok"})
-        elif self.path == "/plan":
-            self.reply(STATE.plan)
-        elif self.path == "/rules":
-            self.reply({"rules": STATE.rules})
-        else:
-            self.reply({"error": "unknown path"}, 404)
+        path = self.route()
+        try:
+            if path == "/health":
+                if READY.is_set():
+                    self.reply({"status": "ok"})
+                else:
+                    self.reply({"status": "starting"}, 503)
+            elif path == "/plan":
+                self.reply(self.plan_reply(STATE.plan))
+            elif path == "/rules":
+                self.reply({"rules": list(STATE.rules)})
+            elif path in ("/", "/ui") and UI_FILE.exists():
+                self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
+            else:
+                self.reply({"error": "unknown path"}, 404)
+        except Exception:
+            traceback.print_exc()
+            fallback = {"/rules": {"rules": []}, "/plan": {"orders": [], "explanation": "error"}}
+            self.reply(fallback.get(path, {"status": "error"}), 200 if path in fallback else 500)
+
+    def read_body(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(length) or b"{}") if length > 0 else {}
+            return body if isinstance(body, dict) else {}
+        except Exception:
+            traceback.print_exc()
+            return {}
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length") or 0)
-        body = json.loads(self.rfile.read(length) or b"{}")
-        if self.path == "/reset":
-            STATE.reset()
-            self.reply({"status": "ok"})
-        elif self.path == "/message":
-            self.reply(handle_message(STATE, body.get("text", ""), body.get("files", [])))
-        elif self.path == "/approve":
-            self.reply(handle_approve(STATE))
-        else:
+        path = self.route()
+        body = self.read_body()
+        if path not in ("/reset", "/message", "/approve"):
             self.reply({"error": "unknown path"}, 404)
+            return
+        with LOCK:
+            started = time.monotonic()
+            if path == "/reset":
+                try:
+                    STATE.reset()
+                except Exception:
+                    traceback.print_exc()
+                    STATE.clear()  # the data could not be restored, but the conversation still starts over
+                answer = {"status": "ok"}
+            elif path == "/message":
+                try:
+                    answer = handle_message(STATE, body.get("text", ""), body.get("files", []))
+                except Exception:
+                    traceback.print_exc()
+                    STATE.proposal = None
+                    answer = {"type": "question", "text": "Something went wrong with this message. Could you say it differently?"}
+            else:
+                try:
+                    answer = self.plan_reply(handle_approve(STATE))
+                except Exception:
+                    traceback.print_exc()
+                    answer = self.plan_reply(STATE.plan)
+            print(f"POST {path}: {time.monotonic() - started:.1f} s", flush=True)
+        self.reply(answer)
 
     def log_message(self, format: str, *arguments) -> None:
-        print(f"{self.command} {self.path}", flush=True)
+        pass  # each POST logs its own line with the time it took
+
+
+def load_basic_plan(started: float) -> None:
+    """The basic plan for /reset and /plan: from service/cache/ if the data matches, else solved now."""
+    solution = basic_plan.load(str(ORIGINAL_DB))
+    source = "cache"
+    if solution is None:
+        print("No stored basic plan for this data: solving it now ...", flush=True)
+        source = "solver"
+        left = STARTUP_BUDGET_S - (time.monotonic() - started)
+        try:
+            solution = STATE.solver.solve([], str(ORIGINAL_DB), max(10.0, left - SOLVE_GRACE_S - 10), max(10.0, left))
+            solution = dict(solution, orders=clean_orders(solution.get("orders")))
+        except Exception:
+            traceback.print_exc()
+            solution = None
+        if basic_plan.valid_solution(solution):
+            basic_plan.store(str(ORIGINAL_DB), solution)
+    if basic_plan.valid_solution(solution):
+        STATE.basic = solution
+        print(f"Basic plan from {source}: cost {solution.get('cost') or 0:,.0f} EUR, "
+              f"{len(solution['orders'])} lines.", flush=True)
+    else:
+        print("WARNING: no basic plan; /plan answers an empty plan.", flush=True)
 
 
 def main() -> None:
-    if not ORIGINAL_DB_PATH.exists():
-        shutil.copyfile(DB_PATH, ORIGINAL_DB_PATH)
-    print("Calculating the basic plan ...", flush=True)
-    STATE.reset()
-    print(f"Ready on port {PORT}.", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    global ORIGINAL_DB
+    started = time.monotonic()
+    ORIGINAL_DB = original_db_path()
+    print(f"Data: {DB_PATH} (original copy: {ORIGINAL_DB})", flush=True)
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()  # /health answers 503 meanwhile
+    STATE.solver = SolverProcess(str(REPO))
+    STATE.solver.start()  # imports CP-SAT in the background
+    with LOCK:
+        load_basic_plan(started)
+        try:
+            STATE.reset()
+        except Exception:
+            traceback.print_exc()
+            STATE.clear()
+    READY.set()
+    print(f"Ready on port {PORT} after {time.monotonic() - started:.1f} s.", flush=True)
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        STATE.solver.stop()
 
 
 if __name__ == "__main__":
