@@ -1,0 +1,13 @@
+{
+ "base": [],
+ "core_stock_min_drinks30": [{"type":"stock_min","scope":{"products":[7,8,9,10,11,12]},"params":{"days":30}}],
+ "core_line_max_rhythm_unless": [{"type":"line_max","scope":{"suppliers":[2],"weeks":[2,4,6,8,10,12]},"params":{"max_units":0,"unless_days_below":10}}],
+ "ext_order_size_min_lotavana4000": [{"type":"order_size_min","scope":{"suppliers":[1]},"params":{"min_units":4000}}],
+ "ext_surcharge_lotavana150": [{"type":"surcharge","scope":{"suppliers":[1]},"params":{"measure":"orders","amount":150}}],
+ "ext_sum_per_month_mekoralis": [{"type":"sum_limit","scope":{"suppliers":[3],"products":[1]},"params":{"measure":"quantity","op":"<=","value":2500,"per":["month"]}}],
+ "ext_stock_value_hamburg": [{"type":"stock_value_max","scope":{"warehouses":[1]},"params":{"max_value":90000,"unit_value":"lowest_price"}}],
+ "ext_cover_weeks_ginger": [{"type":"stock_min","scope":{"products":[8]},"params":{"cover_weeks":2}}],
+ "ext_arrival_ban_munich9": [{"type":"line_max","scope":{"warehouses":[2],"weeks":[9]},"params":{"max_units":0,"week_basis":"arrival"}}],
+ "ext_lost_share_drinks": [{"type":"lost_sales_max","scope":{"products":[7,8,9,10,11,12]},"params":{"max_share":0.005}}],
+ "ext_brenkhof_every_week_null_weeks": [{"type":"sum_limit","scope":{"suppliers":[2]},"params":{"measure":"orders","op":">=","value":1,"per":["week"]}}]
+}

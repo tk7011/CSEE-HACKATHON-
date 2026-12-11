@@ -1,1 +1,1 @@
-from .parse import parse  # noqa: F401  (the Parser's half of Contract 2, see CONTRACT.md)
+from .parse import parse  # noqa: F401  (section 3 of CONTRACT.md)

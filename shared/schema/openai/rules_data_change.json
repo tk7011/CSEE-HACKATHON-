@@ -1,0 +1,556 @@
+{
+ "name": "rules_data_change",
+ "strict": true,
+ "schema": {
+  "$defs": {
+   "scope": {
+    "type": "object",
+    "properties": {
+     "suppliers": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "products": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "warehouses": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     },
+     "weeks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "required": [
+     "suppliers",
+     "products",
+     "warehouses",
+     "weeks"
+    ],
+    "additionalProperties": false,
+    "description": "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules)."
+   },
+   "source": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "planner",
+       "document",
+       "suggestion_log",
+       "supplier_reply",
+       "news",
+       "data_fix"
+      ]
+     },
+     "text": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "file": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "quote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The sentence(s) of the message or file the rule comes from"
+     },
+     "evidence": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "rows_for": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "rows_against": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "note": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "rows_for",
+       "rows_against",
+       "note"
+      ],
+      "additionalProperties": false,
+      "description": "Bonus A: how many log rows support / contradict a mined rule"
+     }
+    },
+    "required": [
+     "kind",
+     "text",
+     "file",
+     "quote",
+     "evidence"
+    ],
+    "additionalProperties": false,
+    "description": "Where the rule came from. Display and audit only; never changes the plan."
+   }
+  },
+  "type": "object",
+  "properties": {
+   "rules": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Given by the rule store on approval (R1, R2, ...); null in a new rule"
+      },
+      "type": {
+       "type": "string",
+       "enum": [
+        "data_change"
+       ]
+      },
+      "label": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Short name for the planner, e.g. 'Castorella closure weeks 6-8'"
+      },
+      "description": {
+       "type": "string",
+       "description": "One plain sentence with names, not ids"
+      },
+      "scope": {
+       "$ref": "#/$defs/scope"
+      },
+      "params": {
+       "type": "object",
+       "properties": {
+        "changes": {
+         "type": "object",
+         "properties": {
+          "price": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": "integer"
+             },
+             "price": {
+              "type": "number"
+             },
+             "weeks": {
+              "type": [
+               "array",
+               "null"
+              ],
+              "items": {
+               "type": "integer"
+              }
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "price",
+             "weeks"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "lead_time": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "lead_time_weeks": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "lead_time_weeks"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "min_order_quantity": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "min_order_quantity": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "min_order_quantity"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "capacity": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "warehouse": {
+              "type": "integer"
+             },
+             "week": {
+              "type": "integer"
+             },
+             "capacity": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "warehouse",
+             "week",
+             "capacity"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "demand": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "product": {
+              "type": "integer"
+             },
+             "warehouse": {
+              "type": "integer"
+             },
+             "week": {
+              "type": "integer"
+             },
+             "quantity": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "product",
+             "warehouse",
+             "week",
+             "quantity"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "lane": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": "integer"
+             },
+             "price": {
+              "type": "number"
+             },
+             "lead_time_weeks": {
+              "type": "integer"
+             },
+             "min_order_quantity": {
+              "type": "integer"
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "price",
+             "lead_time_weeks",
+             "min_order_quantity"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "attribute": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "entity": {
+              "type": "string",
+              "enum": [
+               "supplier",
+               "product",
+               "warehouse"
+              ]
+             },
+             "id": {
+              "type": "integer"
+             },
+             "field": {
+              "type": "string"
+             },
+             "value": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "entity",
+             "id",
+             "field",
+             "value"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "price_pct": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "supplier": {
+              "type": "integer"
+             },
+             "product": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "pct": {
+              "type": "number"
+             },
+             "weeks": {
+              "type": [
+               "array",
+               "null"
+              ],
+              "items": {
+               "type": "integer"
+              }
+             }
+            },
+            "required": [
+             "supplier",
+             "product",
+             "pct",
+             "weeks"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "demand_pct": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "product": {
+              "type": "integer"
+             },
+             "warehouse": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "retailer": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "weeks": {
+              "type": [
+               "array",
+               "null"
+              ],
+              "items": {
+               "type": "integer"
+              }
+             },
+             "pct": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "product",
+             "warehouse",
+             "retailer",
+             "weeks",
+             "pct"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "capacity_pct": {
+           "type": [
+            "array",
+            "null"
+           ],
+           "items": {
+            "type": "object",
+            "properties": {
+             "warehouse": {
+              "type": "integer"
+             },
+             "weeks": {
+              "type": [
+               "array",
+               "null"
+              ],
+              "items": {
+               "type": "integer"
+              }
+             },
+             "pct": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "warehouse",
+             "weeks",
+             "pct"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "price",
+          "lead_time",
+          "min_order_quantity",
+          "capacity",
+          "demand",
+          "lane",
+          "attribute",
+          "price_pct",
+          "demand_pct",
+          "capacity_pct"
+         ],
+         "additionalProperties": false,
+         "description": "Kinds that do not change are null."
+        }
+       },
+       "required": [
+        "changes"
+       ],
+       "additionalProperties": false
+      },
+      "source": {
+       "$ref": "#/$defs/source"
+      }
+     },
+     "required": [
+      "id",
+      "type",
+      "label",
+      "description",
+      "scope",
+      "params",
+      "source"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "required": [
+   "rules"
+  ],
+  "additionalProperties": false
+ }
+}

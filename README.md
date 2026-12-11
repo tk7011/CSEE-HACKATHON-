@@ -21,7 +21,7 @@ Docker, with the final test's limits: `docker build -t team . && docker run -p 8
 | What | Where |
 |---|---|
 | Rules for humans and AI agents (read first) | `AGENTS.md` |
-| Interfaces between the parts (rule JSON, `parse`, `solve`) | `CONTRACT.md`, `shared/` |
+| Interfaces between the parts (rule JSON, `parse`, `solve`) | `CONTRACT.md`, `shared/` (helpers, fixtures; check them with `python shared/tools/validate_fixtures.py`) |
 | Service (the six calls) | `service/server.py` |
 | Rule understanding (LLM) | `parsing/` |
 | Rules → constraints | `solver/`, `planner/` |

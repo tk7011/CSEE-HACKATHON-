@@ -1,0 +1,1747 @@
+{
+ "_about": "Conversation fixtures, CONTRACT.md v0.4. Source: shared/tools/make_conversation_fixtures.py. Check: python shared/tools/validate_conversations.py",
+ "scenarios": [
+  {
+   "id": "cv-01",
+   "topic": "data_gap: missing lead time (Wiszelka x Body Lotion)",
+   "say": "Buy Body Lotion only from Wiszelka Partners, Brenkhof is too expensive.",
+   "result": {
+    "type": "data_gap",
+    "text": "Wiszelka Partners has no lead time for Body Lotion 250 ml in our data, so I can't plan orders there. What is the lead time in weeks?",
+    "ops": [],
+    "cause": {
+     "kind": "missing_value",
+     "rules": null,
+     "suppliers": [
+      5
+     ],
+     "products": [
+      21
+     ],
+     "field": "Supplier_Product.LeadTimeWeeks",
+     "mention": [
+      "Wiszelka",
+      "Body Lotion",
+      "lead time"
+     ]
+    },
+    "pending": {
+     "original_text": "Buy Body Lotion only from Wiszelka Partners, Brenkhof is too expensive.",
+     "files": null,
+     "question": "What is Wiszelka's lead time for Body Lotion 250 ml?",
+     "options": null,
+     "literal_ops": null,
+     "draft_ops": [
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order of Body Lotion 250 ml to Brenkhof Produktion in any week.",
+        "scope": {
+         "suppliers": [
+          2
+         ],
+         "products": [
+          21
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "max_units": 0
+        }
+       }
+      }
+     ],
+     "missing": [
+      {
+       "entity": "lane",
+       "id": [
+        5,
+        21
+       ],
+       "field": "lead_time_weeks"
+      }
+     ],
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-02",
+   "topic": "follow-up: the planner gives the missing value -> data_change + original rule",
+   "pending_from": "cv-01",
+   "say": "Their lead time for Body Lotion is 3 weeks.",
+   "result": {
+    "type": "proposal",
+    "text": "I understood: Wiszelka Partners delivers Body Lotion 250 ml in 3 weeks, and no Body Lotion is ordered from Brenkhof Produktion. Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "data_change",
+       "description": "Wiszelka Partners delivers Body Lotion 250 ml in 3 weeks.",
+       "scope": {
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": null
+       },
+       "params": {
+        "changes": {
+         "lead_time": [
+          {
+           "supplier": 5,
+           "product": 21,
+           "lead_time_weeks": 3
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "op": "add",
+      "rule": {
+       "type": "line_max",
+       "description": "No order of Body Lotion 250 ml to Brenkhof Produktion in any week.",
+       "scope": {
+        "suppliers": [
+         2
+        ],
+        "products": [
+         21
+        ],
+        "warehouses": null,
+        "weeks": null
+       },
+       "params": {
+        "max_units": 0
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-03",
+   "topic": "data_gap: wrong price (Castorella x Surface Cleaner 195 EUR)",
+   "say": "From now on, buy all Surface Cleaner from Castorella.",
+   "result": {
+    "type": "data_gap",
+    "text": "Castorella Alimentos lists Surface Cleaner 750 ml at 195.00 euros per unit, while Wiszelka charges 1.70 euros. That price looks wrong. What is the correct price?",
+    "ops": [],
+    "cause": {
+     "kind": "wrong_value",
+     "rules": null,
+     "suppliers": [
+      6
+     ],
+     "products": [
+      27
+     ],
+     "field": "Supplier_Product.Price",
+     "mention": [
+      "Castorella",
+      "Surface Cleaner",
+      "price"
+     ]
+    },
+    "pending": {
+     "original_text": "From now on, buy all Surface Cleaner from Castorella.",
+     "files": null,
+     "question": "What is Castorella's correct price for Surface Cleaner 750 ml?",
+     "options": null,
+     "literal_ops": null,
+     "draft_ops": [
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order of Surface Cleaner 750 ml to Wiszelka Partners in any week.",
+        "scope": {
+         "suppliers": [
+          5
+         ],
+         "products": [
+          27
+         ],
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "max_units": 0
+        }
+       }
+      }
+     ],
+     "missing": [
+      {
+       "entity": "lane",
+       "id": [
+        6,
+        27
+       ],
+       "field": "price"
+      }
+     ],
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-04",
+   "topic": "data_gap: shelf life 0 (Kitchen Roll)",
+   "say": "No household product may have more stock than a quarter of its shelf life when a delivery comes in.",
+   "result": {
+    "type": "data_gap",
+    "text": "Kitchen Roll 4-pack has a shelf life of 0 days in our data, so a quarter of its shelf life would forbid any stock. What is its real shelf life?",
+    "ops": [],
+    "cause": {
+     "kind": "wrong_value",
+     "rules": null,
+     "suppliers": null,
+     "products": [
+      29
+     ],
+     "field": "Product.ShelfLifeDays",
+     "mention": [
+      "Kitchen Roll",
+      "shelf life"
+     ]
+    },
+    "pending": {
+     "original_text": "No household product may have more stock than a quarter of its shelf life when a delivery comes in.",
+     "files": null,
+     "question": "What is the shelf life of Kitchen Roll 4-pack?",
+     "options": null,
+     "literal_ops": null,
+     "draft_ops": null,
+     "missing": [
+      {
+       "entity": "product",
+       "id": [
+        29
+       ],
+       "field": "shelf_life_days"
+      }
+     ],
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-05",
+   "topic": "data_gap: missing country (Mekoralis)",
+   "say": "Stop ordering from suppliers outside the EU.",
+   "result": {
+    "type": "data_gap",
+    "text": "Mekoralis Trading has no country in our data, so I can't tell whether it is in the EU. Where is Mekoralis based? Siamelle Naturals is listed as \"TH\", which I read as Thailand.",
+    "ops": [],
+    "cause": {
+     "kind": "missing_value",
+     "rules": null,
+     "suppliers": [
+      3
+     ],
+     "products": null,
+     "field": "Supplier.Country",
+     "mention": [
+      "Mekoralis",
+      "country"
+     ]
+    },
+    "pending": {
+     "original_text": "Stop ordering from suppliers outside the EU.",
+     "files": null,
+     "question": "Where is Mekoralis Trading based?",
+     "options": null,
+     "literal_ops": null,
+     "draft_ops": null,
+     "missing": [
+      {
+       "entity": "supplier",
+       "id": [
+        3
+       ],
+       "field": "country"
+      }
+     ],
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-06",
+   "topic": "question: >= total conflicts with an active <= total",
+   "active": [
+    {
+     "type": "sum_limit",
+     "description": "Orders to Wiszelka Partners have at most 5,000 units in total.",
+     "scope": {
+      "suppliers": [
+       5
+      ],
+      "products": null,
+      "warehouses": null,
+      "weeks": null
+     },
+     "params": {
+      "measure": "quantity",
+      "op": "<=",
+      "value": 5000
+     },
+     "id": "R1"
+    }
+   ],
+   "say": "We committed to buying at least 8,000 units from Wiszelka this quarter.",
+   "new_rule": {
+    "type": "sum_limit",
+    "description": "Orders to Wiszelka Partners have at least 8,000 units in total.",
+    "scope": {
+     "suppliers": [
+      5
+     ],
+     "products": null,
+     "warehouses": null,
+     "weeks": null
+    },
+    "params": {
+     "measure": "quantity",
+     "op": ">=",
+     "value": 8000
+    }
+   },
+   "result": {
+    "type": "question",
+    "text": "The active rule R1 allows at most 5,000 units from Wiszelka Partners, so at least 8,000 units can't hold as well. Should the 8,000-unit commitment replace R1?",
+    "ops": [],
+    "cause": {
+     "kind": "conflict",
+     "rules": [
+      "R1"
+     ],
+     "suppliers": [
+      5
+     ],
+     "products": null,
+     "field": null,
+     "mention": [
+      "R1",
+      "5,000",
+      "Wiszelka"
+     ]
+    },
+    "pending": {
+     "original_text": "We committed to buying at least 8,000 units from Wiszelka this quarter.",
+     "files": null,
+     "question": "Replace R1 (at most 5,000 units) with the 8,000-unit commitment?",
+     "options": [
+      {
+       "label": "replace R1",
+       "ops": [
+        {
+         "op": "remove",
+         "rule_id": "R1"
+        },
+        {
+         "op": "add",
+         "rule": {
+          "type": "sum_limit",
+          "description": "Orders to Wiszelka Partners have at least 8,000 units in total.",
+          "scope": {
+           "suppliers": [
+            5
+           ],
+           "products": null,
+           "warehouses": null,
+           "weeks": null
+          },
+          "params": {
+           "measure": "quantity",
+           "op": ">=",
+           "value": 8000
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "literal_ops": null,
+     "draft_ops": null,
+     "missing": null,
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-07",
+   "topic": "question: maximum below an active minimum (offers two readings)",
+   "active": [
+    {
+     "type": "stock_min",
+     "description": "Each drink has at least 40 days of stock at the end of each week.",
+     "scope": {
+      "suppliers": null,
+      "products": [
+       7,
+       8,
+       9,
+       10,
+       11,
+       12
+      ],
+      "warehouses": null,
+      "weeks": null
+     },
+     "params": {
+      "days": 40
+     },
+     "id": "R1"
+    }
+   ],
+   "say": "Keep every product under 25 days of stock.",
+   "new_rule": {
+    "type": "stock_max_on_arrival",
+    "description": "In a week in which a new order arrives, each product has at most 25 days of stock.",
+    "scope": {
+     "suppliers": null,
+     "products": null,
+     "warehouses": null,
+     "weeks": null
+    },
+    "params": {
+     "days": 25
+    }
+   },
+   "result": {
+    "type": "question",
+    "text": "The active rule R1 keeps at least 40 days of stock for drinks, so a 25-day maximum can't hold for drinks. Should the maximum leave out drinks, or replace the 40-day drinks rule?",
+    "ops": [],
+    "cause": {
+     "kind": "conflict",
+     "rules": [
+      "R1"
+     ],
+     "suppliers": null,
+     "products": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "field": null,
+     "mention": [
+      "40 days",
+      "drinks"
+     ]
+    },
+    "pending": {
+     "original_text": "Keep every product under 25 days of stock.",
+     "files": null,
+     "question": "Leave out drinks, or replace R1?",
+     "options": [
+      {
+       "label": "leave out drinks",
+       "ops": [
+        {
+         "op": "add",
+         "rule": {
+          "type": "stock_max_on_arrival",
+          "description": "In a week in which a new order arrives, each product except Drinks has at most 25 days of stock.",
+          "scope": {
+           "suppliers": null,
+           "products": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+           ],
+           "warehouses": null,
+           "weeks": null
+          },
+          "params": {
+           "days": 25
+          }
+         }
+        }
+       ]
+      },
+      {
+       "label": "replace R1",
+       "ops": [
+        {
+         "op": "remove",
+         "rule_id": "R1"
+        },
+        {
+         "op": "add",
+         "rule": {
+          "type": "stock_max_on_arrival",
+          "description": "In a week in which a new order arrives, each product has at most 25 days of stock.",
+          "scope": {
+           "suppliers": null,
+           "products": null,
+           "warehouses": null,
+           "weeks": null
+          },
+          "params": {
+           "days": 25
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "literal_ops": null,
+     "draft_ops": null,
+     "missing": null,
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-08",
+   "topic": "follow-up: the planner picks an option",
+   "active": [
+    {
+     "type": "stock_min",
+     "description": "Each drink has at least 40 days of stock at the end of each week.",
+     "scope": {
+      "suppliers": null,
+      "products": [
+       7,
+       8,
+       9,
+       10,
+       11,
+       12
+      ],
+      "warehouses": null,
+      "weeks": null
+     },
+     "params": {
+      "days": 40
+     },
+     "id": "R1"
+    }
+   ],
+   "pending_from": "cv-07",
+   "say": "Leave the drinks out of it.",
+   "result": {
+    "type": "proposal",
+    "text": "I understood: in a week in which a new order arrives, each product except Drinks has at most 25 days of stock. The 40-day drinks rule R1 stays. Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "stock_max_on_arrival",
+       "description": "In a week in which a new order arrives, each product except Drinks has at most 25 days of stock.",
+       "scope": {
+        "suppliers": null,
+        "products": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         13,
+         14,
+         15,
+         16,
+         17,
+         18,
+         19,
+         20,
+         21,
+         22,
+         23,
+         24,
+         25,
+         26,
+         27,
+         28,
+         29,
+         30
+        ],
+        "warehouses": null,
+        "weeks": null
+       },
+       "params": {
+        "days": 25
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-09",
+   "topic": "question: two readings (which week does the rhythm start?)",
+   "say": "Order from Mekoralis only every other week.",
+   "result": {
+    "type": "question",
+    "text": "Should the orders to Mekoralis Trading go out in the odd weeks (1, 3, 5, ...) or in the even weeks (2, 4, 6, ...)?",
+    "ops": [],
+    "cause": {
+     "kind": "ambiguous",
+     "rules": null,
+     "suppliers": [
+      3
+     ],
+     "products": null,
+     "field": null,
+     "mention": [
+      "Mekoralis",
+      "week"
+     ]
+    },
+    "pending": {
+     "original_text": "Order from Mekoralis only every other week.",
+     "files": null,
+     "question": "Odd or even weeks?",
+     "options": [
+      {
+       "label": "odd weeks",
+       "ops": [
+        {
+         "op": "add",
+         "rule": {
+          "type": "line_max",
+          "description": "No order to Mekoralis Trading in weeks 2, 4, 6, 8, 10 and 12.",
+          "scope": {
+           "suppliers": [
+            3
+           ],
+           "products": null,
+           "warehouses": null,
+           "weeks": [
+            2,
+            4,
+            6,
+            8,
+            10,
+            12
+           ]
+          },
+          "params": {
+           "max_units": 0
+          }
+         }
+        }
+       ]
+      },
+      {
+       "label": "even weeks",
+       "ops": [
+        {
+         "op": "add",
+         "rule": {
+          "type": "line_max",
+          "description": "No order to Mekoralis Trading in weeks 1, 3, 5, 7, 9, 11 and 13.",
+          "scope": {
+           "suppliers": [
+            3
+           ],
+           "products": null,
+           "warehouses": null,
+           "weeks": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13
+           ]
+          },
+          "params": {
+           "max_units": 0
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "literal_ops": [
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order to Mekoralis Trading in weeks 2, 4, 6, 8, 10 and 12.",
+        "scope": {
+         "suppliers": [
+          3
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12
+         ]
+        },
+        "params": {
+         "max_units": 0
+        }
+       }
+      }
+     ],
+     "draft_ops": null,
+     "missing": null,
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-10",
+   "topic": "follow-up: 'Apply the rule exactly as I wrote it.' -> literal_ops, never ask again",
+   "pending_from": "cv-09",
+   "say": "Apply the rule exactly as I wrote it.",
+   "result": {
+    "type": "proposal",
+    "text": "I understood: orders to Mekoralis Trading go out every other week, starting in week 1 (no order in weeks 2, 4, 6, 8, 10 and 12). Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "line_max",
+       "description": "No order to Mekoralis Trading in weeks 2, 4, 6, 8, 10 and 12.",
+       "scope": {
+        "suppliers": [
+         3
+        ],
+        "products": null,
+        "warehouses": null,
+        "weeks": [
+         2,
+         4,
+         6,
+         8,
+         10,
+         12
+        ]
+       },
+       "params": {
+        "max_units": 0
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-11",
+   "topic": "question (D5): unavoidable lost sales",
+   "say": "We can't afford to lose any sales of Conditioner in Hamburg.",
+   "new_rule": {
+    "type": "lost_sales_max",
+    "description": "Lost sales of Conditioner 300 ml in Hamburg are at most 0 units in total.",
+    "scope": {
+     "suppliers": null,
+     "products": [
+      20
+     ],
+     "warehouses": [
+      1
+     ],
+     "weeks": null
+    },
+    "params": {
+     "max_units": 0
+    }
+   },
+   "impossible": true,
+   "result": {
+    "type": "question",
+    "text": "Conditioner 300 ml in Hamburg loses 1,585 units of sales before week 7 in every plan, because no new order can arrive earlier. Should the rule apply from week 7 on?",
+    "ops": [],
+    "cause": {
+     "kind": "impossible",
+     "rules": null,
+     "suppliers": null,
+     "products": [
+      20
+     ],
+     "field": null,
+     "mention": [
+      "Conditioner",
+      "Hamburg",
+      "week 7"
+     ]
+    },
+    "pending": {
+     "original_text": "We can't afford to lose any sales of Conditioner in Hamburg.",
+     "files": null,
+     "question": "Apply from week 7 on?",
+     "options": [
+      {
+       "label": "from week 7",
+       "ops": [
+        {
+         "op": "add",
+         "rule": {
+          "type": "lost_sales_max",
+          "description": "Lost sales of Conditioner 300 ml in Hamburg from week 7 on are at most 0 units in total.",
+          "scope": {
+           "suppliers": null,
+           "products": [
+            20
+           ],
+           "warehouses": [
+            1
+           ],
+           "weeks": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+           ]
+          },
+          "params": {
+           "max_units": 0
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "literal_ops": null,
+     "draft_ops": null,
+     "missing": null,
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-12",
+   "topic": "decline: no checker check can express a share between suppliers",
+   "say": "At least 30% of our Coconut Milk must come from Brenkhof.",
+   "result": {
+    "type": "decline",
+    "text": "I can't model a share between suppliers: rules can limit or require quantities, but not a percentage of Coconut Milk 400 ml from Brenkhof Produktion. I can set a minimum number of units from Brenkhof instead.",
+    "ops": [],
+    "cause": {
+     "kind": "unsupported",
+     "rules": null,
+     "suppliers": [
+      2
+     ],
+     "products": [
+      14
+     ],
+     "field": null,
+     "mention": [
+      "Coconut Milk",
+      "Brenkhof"
+     ]
+    },
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-13",
+   "topic": "decline: impossible on its own (capacity)",
+   "say": "Keep 100 days of stock of everything.",
+   "new_rule": {
+    "type": "stock_min",
+    "description": "Each product has at least 100 days of stock at the end of each week.",
+    "scope": {
+     "suppliers": null,
+     "products": null,
+     "warehouses": null,
+     "weeks": null
+    },
+    "params": {
+     "days": 100
+    }
+   },
+   "impossible": true,
+   "result": {
+    "type": "decline",
+    "text": "100 days of stock for every product needs more space than Hamburg's capacity of 86,000 units, so no plan can meet it.",
+    "ops": [],
+    "cause": {
+     "kind": "impossible",
+     "rules": null,
+     "suppliers": null,
+     "products": null,
+     "field": null,
+     "mention": [
+      "capacity",
+      "Hamburg"
+     ]
+    },
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-14",
+   "topic": "withdrawn: the planner drops the open proposal",
+   "proposal_open": true,
+   "say": "Never mind, forget that last rule.",
+   "result": {
+    "type": "decline",
+    "text": "OK, I dropped the proposal. Nothing changed in the plan.",
+    "ops": [],
+    "cause": {
+     "kind": "withdrawn",
+     "rules": null,
+     "suppliers": null,
+     "products": null,
+     "field": null,
+     "mention": []
+    },
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-15",
+   "topic": "batch: a CSV list -> one proposal with one rule per approved row",
+   "say": "Here is the minimum stock list from the warehouses. Apply what is approved.",
+   "files": [
+    {
+     "name": "minimums.csv",
+     "content": "Product,Warehouse,Minimum units,Status\nGinger Shot 60 ml,Munich,350,approved\nHand Soap 300 ml,Hamburg,500,approved\nDish Soap 500 ml,Munich,700,draft\nSeaweed Snack 40 g,Hamburg,300,approved\n"
+    }
+   ],
+   "result": {
+    "type": "proposal",
+    "text": "I understood three minimums from the approved rows: Ginger Shot 60 ml in Munich 350 units, Hand Soap 300 ml in Hamburg 500 units, Seaweed Snack 40 g in Hamburg 300 units. The draft row for Dish Soap is left out. Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "stock_min",
+       "description": "Ginger Shot 60 ml in Munich has at least 350 units at the end of each week.",
+       "scope": {
+        "suppliers": null,
+        "products": [
+         8
+        ],
+        "warehouses": [
+         2
+        ],
+        "weeks": null
+       },
+       "params": {
+        "units": 350
+       }
+      }
+     },
+     {
+      "op": "add",
+      "rule": {
+       "type": "stock_min",
+       "description": "Hand Soap 300 ml in Hamburg has at least 500 units at the end of each week.",
+       "scope": {
+        "suppliers": null,
+        "products": [
+         22
+        ],
+        "warehouses": [
+         1
+        ],
+        "weeks": null
+       },
+       "params": {
+        "units": 500
+       }
+      }
+     },
+     {
+      "op": "add",
+      "rule": {
+       "type": "stock_min",
+       "description": "Seaweed Snack 40 g in Hamburg has at least 300 units at the end of each week.",
+       "scope": {
+        "suppliers": null,
+        "products": [
+         6
+        ],
+        "warehouses": [
+         1
+        ],
+        "weeks": null
+       },
+       "params": {
+        "units": 300
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-16",
+   "topic": "batch with one gap: ask about the gap, hold the clear rules in draft_ops",
+   "say": "Three things: Siamelle ships in pallets of 600 now, Castorella is closed in week 3, and buy all Surface Cleaner from Castorella.",
+   "result": {
+    "type": "data_gap",
+    "text": "Two of the three are clear (Siamelle pallets of 600, Castorella closed in week 3). For the third: Castorella Alimentos lists Surface Cleaner 750 ml at 195.00 euros per unit, which looks wrong. What is the correct price?",
+    "ops": [],
+    "cause": {
+     "kind": "wrong_value",
+     "rules": null,
+     "suppliers": [
+      6
+     ],
+     "products": [
+      27
+     ],
+     "field": "Supplier_Product.Price",
+     "mention": [
+      "Castorella",
+      "Surface Cleaner",
+      "price"
+     ]
+    },
+    "pending": {
+     "original_text": "Three things: Siamelle ships in pallets of 600 now, Castorella is closed in week 3, and buy all Surface Cleaner from Castorella.",
+     "files": null,
+     "question": "What is Castorella's correct price for Surface Cleaner 750 ml?",
+     "options": null,
+     "literal_ops": null,
+     "draft_ops": [
+      {
+       "op": "add",
+       "rule": {
+        "type": "multiple_of",
+        "description": "Each order line to Siamelle Naturals is a multiple of 600 units.",
+        "scope": {
+         "suppliers": [
+          4
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": null
+        },
+        "params": {
+         "multiple": 600
+        }
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order to Castorella Alimentos in week 3.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          3
+         ]
+        },
+        "params": {
+         "max_units": 0
+        }
+       }
+      }
+     ],
+     "missing": [
+      {
+       "entity": "lane",
+       "id": [
+        6,
+        27
+       ],
+       "field": "price"
+      }
+     ],
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-17",
+   "topic": "question: a document contradicts the database in passing",
+   "say": "Castorella wrote to us, see attached. Please put their closure into the plan.",
+   "files": [
+    {
+     "name": "castorella.eml",
+     "content": "From: Lucía Ferrán <lucia.ferran@castorella.example>\nSubject: Q1 update\n\nDear team,\nour filling line is serviced in the week of 18 January, so we cannot take orders that week.\nAs agreed, our price for Olive Oil 500 ml stays at 4.20 euros per unit for all of Q1.\nBest wishes, Lucía\n"
+    }
+   ],
+   "contradiction": {
+    "supplier": 6,
+    "product": 17,
+    "field": "price",
+    "document": 4.2
+   },
+   "result": {
+    "type": "question",
+    "text": "I'll block Castorella Alimentos in week 3 as they wrote. Their email also says Olive Oil 500 ml costs 4.20 euros, but our data says 4.60 euros. Should I plan with 4.20 euros too?",
+    "ops": [],
+    "cause": {
+     "kind": "document_vs_data",
+     "rules": null,
+     "suppliers": [
+      6
+     ],
+     "products": [
+      17
+     ],
+     "field": "Supplier_Product.Price",
+     "mention": [
+      "Olive Oil",
+      "4.20",
+      "4.60"
+     ]
+    },
+    "pending": {
+     "original_text": "Castorella wrote to us, see attached. Please put their closure into the plan.",
+     "files": [
+      "castorella.eml"
+     ],
+     "question": "Use 4.20 euros for Castorella's Olive Oil 500 ml?",
+     "options": [
+      {
+       "label": "use 4.20",
+       "ops": [
+        {
+         "op": "add",
+         "rule": {
+          "type": "data_change",
+          "description": "Castorella Alimentos sells Olive Oil 500 ml at 4.20 euros.",
+          "scope": {
+           "suppliers": null,
+           "products": null,
+           "warehouses": null,
+           "weeks": null
+          },
+          "params": {
+           "changes": {
+            "price": [
+             {
+              "supplier": 6,
+              "product": 17,
+              "price": 4.2
+             }
+            ]
+           }
+          },
+          "source": {
+           "kind": "document",
+           "text": null,
+           "file": "castorella.eml",
+           "quote": "our price for Olive Oil 500 ml stays at 4.20 euros per unit",
+           "evidence": null
+          }
+         }
+        }
+       ]
+      },
+      {
+       "label": "keep 4.60",
+       "ops": []
+      }
+     ],
+     "literal_ops": null,
+     "draft_ops": [
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order to Castorella Alimentos in week 3.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          3
+         ]
+        },
+        "params": {
+         "max_units": 0
+        },
+        "source": {
+         "kind": "document",
+         "text": null,
+         "file": "castorella.eml",
+         "quote": "our filling line is serviced in the week of 18 January",
+         "evidence": null
+        }
+       }
+      }
+     ],
+     "missing": null,
+     "questions_asked": 1
+    }
+   }
+  },
+  {
+   "id": "cv-22",
+   "topic": "proposal: the planner tells us to use the document's value",
+   "say": "Please plan with the price in Castorella's attached confirmation.",
+   "files": [
+    {
+     "name": "castorella.eml",
+     "content": "From: Lucía Ferrán <lucia.ferran@castorella.example>\nSubject: Q1 update\n\nDear team,\nour filling line is serviced in the week of 18 January, so we cannot take orders that week.\nAs agreed, our price for Olive Oil 500 ml stays at 4.20 euros per unit for all of Q1.\nBest wishes, Lucía\n"
+    }
+   ],
+   "contradiction": {
+    "supplier": 6,
+    "product": 17,
+    "field": "price",
+    "document": 4.2
+   },
+   "result": {
+    "type": "proposal",
+    "text": "I understood: Castorella Alimentos sells Olive Oil 500 ml at 4.20 euros (our data said 4.60 euros). Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "data_change",
+       "description": "Castorella Alimentos sells Olive Oil 500 ml at 4.20 euros.",
+       "scope": {
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": null
+       },
+       "params": {
+        "changes": {
+         "price": [
+          {
+           "supplier": 6,
+           "product": 17,
+           "price": 4.2
+          }
+         ]
+        }
+       },
+       "source": {
+        "kind": "document",
+        "text": null,
+        "file": "castorella.eml",
+        "quote": "our price for Olive Oil 500 ml stays at 4.20 euros per unit",
+        "evidence": null
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-18",
+   "topic": "remove by label",
+   "active": [
+    {
+     "type": "sum_limit",
+     "description": "Orders for Hamburg cost at most 60,000 euros in total.",
+     "scope": {
+      "suppliers": null,
+      "products": null,
+      "warehouses": [
+       1
+      ],
+      "weeks": null
+     },
+     "params": {
+      "measure": "spend",
+      "op": "<=",
+      "value": 60000
+     },
+     "id": "R1",
+     "label": "Hamburg spend cap"
+    },
+    {
+     "type": "line_max",
+     "description": "No order to Castorella Alimentos in week 3.",
+     "scope": {
+      "suppliers": [
+       6
+      ],
+      "products": null,
+      "warehouses": null,
+      "weeks": [
+       3
+      ]
+     },
+     "params": {
+      "max_units": 0
+     },
+     "id": "R2",
+     "label": "Castorella closure week 3"
+    }
+   ],
+   "say": "Drop the Hamburg spend cap.",
+   "result": {
+    "type": "proposal",
+    "text": "I understood: remove R1 (Hamburg spend cap). Approve to activate.",
+    "ops": [
+     {
+      "op": "remove",
+      "rule_id": "R1"
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-19",
+   "topic": "undo the last change = rules.invert_ops(history[-1])",
+   "active": [
+    {
+     "type": "line_max",
+     "description": "No order to Castorella Alimentos in week 5.",
+     "scope": {
+      "suppliers": [
+       6
+      ],
+      "products": null,
+      "warehouses": null,
+      "weeks": [
+       5
+      ]
+     },
+     "params": {
+      "max_units": 0
+     },
+     "id": "R3",
+     "label": "Castorella closure week 5"
+    }
+   ],
+   "history": [
+    {
+     "proposal": 2,
+     "ops": [
+      {
+       "op": "remove",
+       "rule_id": "R2",
+       "rule": {
+        "type": "line_max",
+        "description": "No order to Castorella Alimentos in week 3.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          3
+         ]
+        },
+        "params": {
+         "max_units": 0
+        },
+        "id": "R2",
+        "label": "Castorella closure week 3"
+       }
+      },
+      {
+       "op": "add",
+       "rule": {
+        "type": "line_max",
+        "description": "No order to Castorella Alimentos in week 5.",
+        "scope": {
+         "suppliers": [
+          6
+         ],
+         "products": null,
+         "warehouses": null,
+         "weeks": [
+          5
+         ]
+        },
+        "params": {
+         "max_units": 0
+        },
+        "id": "R3",
+        "label": "Castorella closure week 5"
+       }
+      }
+     ]
+    }
+   ],
+   "say": "Undo the last change.",
+   "result": {
+    "type": "proposal",
+    "text": "I understood: undo the last change. R3 (Castorella closure week 5) is removed and R2 (Castorella closure week 3) comes back. Approve to activate.",
+    "ops": [
+     {
+      "op": "remove",
+      "rule_id": "R3"
+     },
+     {
+      "op": "add",
+      "rule": {
+       "type": "line_max",
+       "description": "No order to Castorella Alimentos in week 3.",
+       "scope": {
+        "suppliers": [
+         6
+        ],
+        "products": null,
+        "warehouses": null,
+        "weeks": [
+         3
+        ]
+       },
+       "params": {
+        "max_units": 0
+       },
+       "id": "R2",
+       "label": "Castorella closure week 3"
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-20",
+   "topic": "D7: a stricter rule is not a conflict",
+   "active": [
+    {
+     "type": "stock_min",
+     "description": "Each drink has at least 40 days of stock at the end of each week.",
+     "scope": {
+      "suppliers": null,
+      "products": [
+       7,
+       8,
+       9,
+       10,
+       11,
+       12
+      ],
+      "warehouses": null,
+      "weeks": null
+     },
+     "params": {
+      "days": 40
+     },
+     "id": "R1"
+    }
+   ],
+   "say": "Ginger Shot needs 60 days of stock.",
+   "new_rule": {
+    "type": "stock_min",
+    "description": "Ginger Shot 60 ml has at least 60 days of stock at the end of each week.",
+    "scope": {
+     "suppliers": null,
+     "products": [
+      8
+     ],
+     "warehouses": null,
+     "weeks": null
+    },
+    "params": {
+     "days": 60
+    }
+   },
+   "result": {
+    "type": "proposal",
+    "text": "I understood: Ginger Shot 60 ml has at least 60 days of stock at the end of each week. The 40-day drinks rule R1 stays; for Ginger Shot the 60 days bind. Approve to activate.",
+    "ops": [
+     {
+      "op": "add",
+      "rule": {
+       "type": "stock_min",
+       "description": "Ginger Shot 60 ml has at least 60 days of stock at the end of each week.",
+       "scope": {
+        "suppliers": null,
+        "products": [
+         8
+        ],
+        "warehouses": null,
+        "weeks": null
+       },
+       "params": {
+        "days": 60
+       }
+      }
+     }
+    ],
+    "cause": null,
+    "pending": null
+   }
+  },
+  {
+   "id": "cv-21",
+   "topic": "D8: a rule that only acts after week 13",
+   "say": "From April, Castorella raises its olive oil price by 10%.",
+   "result": {
+    "type": "proposal",
+    "text": "Noted: the price rise starts in April, after the plan ends in week 13 (29 March), so the plan does not change. Approve to confirm.",
+    "ops": [],
+    "cause": {
+     "kind": "out_of_horizon",
+     "rules": null,
+     "suppliers": null,
+     "products": null,
+     "field": null,
+     "mention": [
+      "April"
+     ]
+    },
+    "pending": null
+   }
+  }
+ ],
+ "dates": [
+  {
+   "text": "25 January to 7 February",
+   "first": "2027-01-25",
+   "last": "2027-02-07",
+   "weeks": [
+    4,
+    5
+   ]
+  },
+  {
+   "text": "the first half of February",
+   "first": "2027-02-01",
+   "last": "2027-02-14",
+   "weeks": [
+    5,
+    6
+   ]
+  },
+  {
+   "text": "15 to 28 February",
+   "first": "2027-02-15",
+   "last": "2027-02-28",
+   "weeks": [
+    7,
+    8
+   ]
+  },
+  {
+   "text": "Wednesday 13 to Friday 15 January",
+   "first": "2027-01-13",
+   "last": "2027-01-15",
+   "weeks": [
+    2
+   ]
+  },
+  {
+   "text": "Christmas until 6 January",
+   "first": "2026-12-24",
+   "last": "2027-01-06",
+   "weeks": [
+    1
+   ]
+  },
+  {
+   "text": "March",
+   "first": "2027-03-01",
+   "last": "2027-03-31",
+   "weeks": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "text": "from 22 March on",
+   "first": "2027-03-22",
+   "last": "2027-12-31",
+   "weeks": [
+    12,
+    13
+   ]
+  },
+  {
+   "text": "closed 1 to 30 April",
+   "first": "2027-04-01",
+   "last": "2027-04-30",
+   "weeks": [
+    13
+   ]
+  }
+ ],
+ "week_of": [
+  {
+   "text": "1 February",
+   "date": "2027-02-01",
+   "week": 5
+  },
+  {
+   "text": "4 January",
+   "date": "2027-01-04",
+   "week": 1
+  },
+  {
+   "text": "Sunday 10 January",
+   "date": "2027-01-10",
+   "week": 1
+  },
+  {
+   "text": "29 March",
+   "date": "2027-03-29",
+   "week": 13
+  }
+ ],
+ "months": [
+  {
+   "text": "January",
+   "weeks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "text": "February",
+   "weeks": [
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "text": "March",
+   "weeks": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "text": "April",
+   "weeks": []
+  }
+ ],
+ "names": [
+  {
+   "text": "Munich",
+   "kind": "warehouse",
+   "id": 2,
+   "exact": true
+  },
+  {
+   "text": "München",
+   "kind": "warehouse",
+   "id": 2,
+   "exact": true
+  },
+  {
+   "text": "Munchen",
+   "kind": "warehouse",
+   "id": 2,
+   "exact": true
+  },
+  {
+   "text": "HH",
+   "kind": "warehouse",
+   "id": 1,
+   "exact": true
+  },
+  {
+   "text": "oat drink",
+   "kind": "product",
+   "id": 10,
+   "exact": true
+  },
+  {
+   "text": "Olive Oil 500ml",
+   "kind": "product",
+   "id": 17,
+   "exact": true
+  },
+  {
+   "text": "SNK-004",
+   "kind": "product",
+   "id": 4,
+   "exact": true
+  },
+  {
+   "text": "toiletries",
+   "kind": "category",
+   "id": "Personal Care",
+   "exact": true
+  },
+  {
+   "text": "beverages",
+   "kind": "category",
+   "id": "Drinks",
+   "exact": true
+  },
+  {
+   "text": "Lotavana",
+   "kind": "supplier",
+   "id": 1,
+   "exact": true
+  },
+  {
+   "text": "Lotavanna",
+   "kind": "supplier",
+   "id": 1,
+   "exact": false
+  },
+  {
+   "text": "Castorela Alimentos",
+   "kind": "supplier",
+   "id": 6,
+   "exact": false
+  },
+  {
+   "text": "Ginger Shots",
+   "kind": "product",
+   "id": 8,
+   "exact": false
+  },
+  {
+   "text": "Koopelio",
+   "kind": "retailer",
+   "id": 5,
+   "exact": true
+  }
+ ]
+}

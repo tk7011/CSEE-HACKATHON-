@@ -56,7 +56,7 @@ Read this whole file before doing anything.
 | `solver/**`, `planner/**` (the kit allows changing the planner), `docs/SOLVER.md`, `status/solver.md` | Solver's agent |
 | `parsing/**`, `docs/PARSER.md`, `status/parser.md` | Parser's agent |
 | `service/**`, `ui/**`, `eval/**`, `Dockerfile`, `.dockerignore`, `README.md`, `bonus_work/**`, `docs/SERVICE.md`, `status/service.md` | Service's agent |
-| `shared/**` (rule schema, fixtures), `CONTRACT.md` | **shared**: change only via the contract process below |
+| `shared/**` (`rules.py` helpers + rule validation, fixtures, tools), `CONTRACT.md` | **shared**: change only via the contract process below |
 | `KIT_README.md`, `INTERFACE.md`, `challenge.pdf`, `data/`, `examples/`, `tests/`, `bonus/`, `service_skeleton/` | the organisers' kit: **read only, never edit** |
 | `docs/**` (others), `DECISIONS.md` | anyone, append-only for DECISIONS |
 
@@ -99,7 +99,7 @@ docker build -t team . && docker run -p 8000:8000 --cpus=4 --memory=6g -e OPENAI
 
 ## Code rules
 
-- **Rules are data.** Every rule the service accepts is stored as JSON matching `shared/rule_schema.json` and applied
+- **Rules are data.** Every rule the service accepts is stored as JSON that passes `shared/rules.py` `validate_rule()` (CONTRACT.md section 2) and applied
   by code written beforehand. No rule may need a code change.
 - **Never guess missing data.** A rule that depends on a missing or wrong value returns `data_gap`, naming the value.
 - **Never crash a call.** Every endpoint catches its own errors and still returns a valid answer type.
