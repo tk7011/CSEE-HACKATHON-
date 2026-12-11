@@ -1,13 +1,14 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 00:42 by Claude (for Taha)
+**Updated:** 2026-12-12 01:00 by Claude (for Taha)
 
 ## Now
 - Designing the parser (brainstorming): LLM extracts, code decides. Read contract v0.5 and `docs/RULE_MANUAL.md`.
 
 ## Done (since last update)
 - `docs/parser/scoring.md`: where the parser wins and loses points.
-- `docs/parser/io.md`: parser inputs and outputs (to update to contract v0.5: `pending`, `history`, `ops`).
+- `docs/parser/io.md`: parser inputs and outputs, updated to contract v0.5.
+- DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
 `Examples –, reworded –` (parser not started; the stub answers from fixtures).
@@ -27,6 +28,18 @@
   instantly. The parser can't know that a rule is impossible (ex-13: 90 days for every product doesn't fit the
   warehouses) without the solver, so this catches the −0.5 cases. Contract §5 already describes the conflict part;
   please confirm the service does all of it at `/message` (or tell me what to change).
+
+- **Service (Iram): rewordings that change more than words.** The final test rewords every rule, and the parser must
+  understand meaning, not phrasing. `shared/reword_fixtures.json` has 3 rewordings per turn, mostly synonyms
+  ("beverage", "cover"). For the parser eval, please add rewordings that also change the *structure*, for example:
+  - other units: "4 weeks of stock" for 28 days; "a month" for weeks 1–4; dates instead of week numbers
+    ("25 Jan to 7 Feb") and the other way round
+  - scope said differently: "everything we buy from Lotavana" instead of naming products; "both sites" for warehouses;
+    a product by SKU or a short name ("the olive oil")
+  - other sentence shapes: the exception first ("Unless stock is below 10 days, …"), negations ("never more than"),
+    two rules in one sentence, the rule split over two sentences, small talk around it
+  - real-life noise: typos in names ("Brenkof", "Germay"), lower case, abbreviations ("HH" for Hamburg)
+  Keep the expected output the same as the original turn, so scores stay comparable.
 
 ## Contract change proposal
 **Optional `scope.selector`: remember how a scope was chosen, not only the ids.** (additive, for Iram to review)
@@ -51,5 +64,5 @@
   selector resolves to exactly the ids in `scope` (catches LLM mistakes). Nothing else changes; every v0.5 rule stays valid.
 
 ## Next
-1. Update `docs/parser/io.md` to contract v0.5.
-2. Agree the parser design with Taha, then build in slices: level 1–2 rules → documents → gaps/conflicts → replace/remove.
+1. Agree the parser design with Taha, then build in slices: level 1–2 rules → documents → gaps/conflicts → replace/remove.
+2. Bonus tracks: later, after the core works.
