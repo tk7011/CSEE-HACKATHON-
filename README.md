@@ -34,7 +34,9 @@ python eval/smoke_test.py --url http://localhost:8000 --db data/db.sqlite   # od
 - **The service is hardened** (`service/`): `/health` answers in under 1 s from a cached basic plan, every `/message`
   finishes within 270 s, the solver runs in a process that can be killed, and `/reset` restores the data byte for byte.
 - **Parser and solver are still stubs** (`parsing/parse.py`, `solver/solve.py`): score 11.1% (stubs), 0 failed calls.
-- **Next:** real parser (Taha) and solver, chat UI (`ui/`, in progress), reworded-case runs, bonus A, presentation.
+- **Bonus A is built** (`bonus_work/track_a/`): 4 unwritten rules found in the suggestion log, 2 proposed for weeks 1-13,
+  approved or rejected in the chat UI's "Found in the log" tab. Findings: `bonus_work/track_a/FINDINGS.md`.
+- **Next:** real parser (Taha) and solver, reworded-case runs, bonus B, presentation.
 
 ## Where things are
 
@@ -43,6 +45,7 @@ python eval/smoke_test.py --url http://localhost:8000 --db data/db.sqlite   # od
 | Rules for humans and AI agents (read first) | `AGENTS.md` |
 | Interfaces between the parts (rule JSON, `parse`, `solve`) | `CONTRACT.md` (v0.5), `shared/` (helpers, JSON Schemas, fixtures, rewordings, tools) |
 | Every rule type in plain language, with when to ask or decline (also for the parser prompt) | `docs/RULE_MANUAL.md` |
+| Bonus A: rules found in the suggestion log (miner, tests, findings for the demo) | `bonus_work/track_a/` (`FINDINGS.md`) |
 | Independent review of the contract (blind rules, red-team findings) | `docs/contract-review.md` |
 | How the team and its agents work together | `docs/WORKFLOW.md`, role docs `docs/SOLVER.md`, `docs/PARSER.md`, `docs/SERVICE.md` |
 | Service (the six calls) | `service/server.py` (+ `solve_worker.py`, `basic_plan.py`, `cache/`) |

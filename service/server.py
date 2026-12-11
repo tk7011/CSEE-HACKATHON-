@@ -197,6 +197,8 @@ class State:
         self.proposal = None     # {"rules", "solution", "ops", "next_id"} until /approve
         self.history = []        # approved proposals, oldest first (CONTRACT.md v0.4, for undo)
         self.next_id = 1         # R1, R2, ... never reused until /reset
+        self.discovery_rules = {}   # bonus A: found rule id (D1, ...) -> active rule id, once approved
+        self.discovery_rejected = set()  # found rules the planner rejected (until /reset)
         if self.basic is not None:
             self.cost = self.basic.get("cost")
             self.plan = {"orders": self.basic["orders"], "explanation": "The basic plan, without rules.",
@@ -335,8 +337,14 @@ def handle_message(state: State, text, files_in) -> dict:
             state.pending_files = files
         return {"type": answer["type"], "text": reply_text}
 
-    # Solve now, not on approval: /approve stays instant, and an impossible rule becomes a decline.
     ops = answer.get("ops") if isinstance(answer.get("ops"), list) else []
+    return propose_ops(state, ops, reply_text, text, files, started)
+
+
+def propose_ops(state: State, ops: list, reply_text: str, text: str, files: list, started: float,
+                discovery: str | None = None) -> dict:
+    """Solve now, not on approval: /approve stays instant, and an impossible rule becomes a decline.
+    Shared by /message and /discoveries/propose (bonus A); `discovery` remembers which found rule it is."""
     try:
         candidate, recorded, next_id = state.apply_ops(ops)
     except Exception as error:
@@ -350,7 +358,8 @@ def handle_message(state: State, text, files_in) -> dict:
     if solution.get("status") != "ok":
         reason = solution.get("reason") or "the solver found no plan"
         return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
-    state.proposal = {"rules": candidate, "solution": solution, "ops": recorded, "next_id": next_id}
+    state.proposal = {"rules": candidate, "solution": solution, "ops": recorded, "next_id": next_id,
+                      "discovery": discovery}
     return {"type": "proposal", "text": reply_text}
 
 
@@ -419,10 +428,83 @@ def handle_approve(state: State) -> dict:
         traceback.print_exc()
         explanation = "The plan follows the new rule."
     state.history.append({"proposal": len(state.history) + 1, "ops": proposal["ops"]})
+    if proposal.get("discovery"):  # bonus A: the planner approved a rule found in the suggestion log
+        added = [op["rule"]["id"] for op in proposal["ops"] if op.get("op") == "add"]
+        if added:
+            state.discovery_rules[proposal["discovery"]] = added[0]
     state.rules, state.next_id = proposal["rules"], proposal["next_id"]
     state.cost = proposal["solution"].get("cost")
     state.plan = {"orders": proposal["solution"]["orders"], "explanation": explanation, "cost": state.cost}
     return state.plan
+
+
+# ---------------------------------------------------------------- bonus A: rules found in the suggestion log
+# Not part of INTERFACE.md (the final test never calls these); used by the chat UI's "Found rules" tab.
+# A found rule only becomes active through the normal flow: propose (solve) -> the planner's /approve.
+
+DISCOVERY_CACHE = REPO / "bonus_work" / "track_a" / "discoveries.json"
+_discoveries = None
+
+
+def load_discoveries() -> dict:
+    """Mine the log once (bonus_work/track_a/mine.py, < 1 s). Falls back to the stored result when the kit's
+    log is not in the image (the kit is removed before publishing), and to an empty result on any error."""
+    global _discoveries
+    if _discoveries is None:
+        try:
+            sys.path.insert(0, str(REPO / "bonus_work" / "track_a"))
+            import mine
+            if Path(mine.LOG_PATH).exists():
+                db = ORIGINAL_DB if ORIGINAL_DB and Path(ORIGINAL_DB).exists() else DB_PATH
+                _discoveries = mine.mine(mine.LOG_PATH, db)
+            else:
+                _discoveries = json.loads(DISCOVERY_CACHE.read_text())
+        except Exception:
+            traceback.print_exc()
+            _discoveries = {"findings": [], "one_offs": [], "error": "the suggestion log could not be read"}
+    return _discoveries
+
+
+def discovery_status(state: State, f: dict) -> str:
+    if f.get("kind") != "rule":
+        return "outside_horizon"
+    rule_id = state.discovery_rules.get(f["id"])
+    if rule_id and any(r["id"] == rule_id for r in state.rules):
+        return "approved"
+    if state.proposal is not None and state.proposal.get("discovery") == f["id"]:
+        return "proposed"
+    return "rejected" if f["id"] in state.discovery_rejected else "open"
+
+
+def discoveries_view(state: State) -> dict:
+    data = load_discoveries()
+    findings = [dict(f, status=discovery_status(state, f), active_rule=state.discovery_rules.get(f["id"]))
+                for f in data.get("findings", [])]
+    return dict(data, findings=findings)
+
+
+def handle_discovery(state: State, action: str, body: dict) -> dict:
+    """POST /discoveries/propose {"id": "D1"}: solve with the found rule and hold it as the open proposal
+    (same answer shape as /message); the planner then approves it with /approve.
+    POST /discoveries/reject {"id": "D1"}: the planner says it is not a rule; nothing changes in the plan."""
+    started = time.monotonic()
+    found = {f["id"]: f for f in load_discoveries().get("findings", [])}.get(str(body.get("id")))
+    if found is None or not found.get("rule"):
+        return {"type": "decline", "text": "There is no found rule with this id that applies to weeks 1-13."}
+    if action == "reject":
+        state.discovery_rejected.add(found["id"])
+        if state.proposal is not None and state.proposal.get("discovery") == found["id"]:
+            state.proposal = None
+        return {"type": "decline", "text": f"Rejected: {found['title']}. It stays inactive; you can still propose it later."}
+    if discovery_status(state, found) == "approved":
+        return {"type": "decline", "text": f"{found['title']} is already active as {state.discovery_rules[found['id']]}."}
+    state.discovery_rejected.discard(found["id"])
+    state.proposal, state.pending, state.pending_files = None, None, []  # like a new message
+    rule = {k: v for k, v in found["rule"].items() if k != "id"}
+    text = (f"Found in the suggestion log: {found['title']} ({found['support']} among the log's rows, "
+            f"seen in {', '.join(map(str, found['years']))}). Proposed rule: {rule.get('description')} "
+            f"Approve to activate it and re-plan.")
+    return propose_ops(state, [{"op": "add", "rule": rule}], text[:1990], text, [], started, discovery=found["id"])
 
 
 # ---------------------------------------------------------------- HTTP
@@ -476,13 +558,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"rules": list(STATE.rules)})
             elif path in ("/", "/ui") and UI_FILE.exists():
                 self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
+            elif path == "/discoveries":
+                self.reply(discoveries_view(STATE))
             elif path == "/ui/names.json" and NAMES_FILE.exists():
                 self.reply(NAMES_FILE.read_bytes())
             else:
                 self.reply({"error": "unknown path"}, 404)
         except Exception:
             traceback.print_exc()
-            fallback = {"/rules": {"rules": []}, "/plan": {"orders": [], "explanation": "error"}}
+            fallback = {"/rules": {"rules": []}, "/plan": {"orders": [], "explanation": "error"},
+                        "/discoveries": {"findings": [], "one_offs": []}}
             self.reply(fallback.get(path, {"status": "error"}), 200 if path in fallback else 500)
 
     def read_body(self) -> dict:
@@ -497,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = self.route()
         body = self.read_body()
-        if path not in ("/reset", "/message", "/approve"):
+        if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject"):
             self.reply({"error": "unknown path"}, 404)
             return
         with LOCK:
@@ -516,6 +601,12 @@ class Handler(BaseHTTPRequestHandler):
                     traceback.print_exc()
                     STATE.proposal = None
                     answer = {"type": "question", "text": "Something went wrong with this message. Could you say it differently?"}
+            elif path.startswith("/discoveries/"):
+                try:
+                    answer = handle_discovery(STATE, path.rsplit("/", 1)[1], body)
+                except Exception:
+                    traceback.print_exc()
+                    answer = {"type": "decline", "text": "Something went wrong with this found rule."}
             else:
                 try:
                     answer = self.plan_reply(handle_approve(STATE))

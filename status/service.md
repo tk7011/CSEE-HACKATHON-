@@ -1,12 +1,16 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-11 23:58 (CET) by Claude Code
+**Updated:** 2026-12-12 00:40 (CET) by Claude Code
 
 ## Now
+- Bonus A built (branch `claude/project-thread-0jkkjf`): miner, endpoints, UI tab, `bonus_work/track_a/FINDINGS.md`.
 - Chat UI at `GET /` (`ui/index.html`, PR 8). Next: eval score log.
 - Docs brought up to date with today's merged work (contract v0.5, service hardening).
 
 ## Done (today)
+- Bonus A: 4 patterns in the suggestion log (Mekoralis multiples of 500: 90/0; Wiszelka closed week 7: 9/0; drinks +16%
+  May-July and Castorella closed in August: outside weeks 1-13, shown not proposed); 7 comment groups classed as
+  one-time decisions. Propose → normal proposal → Approve; never auto-activated. `python bonus_work/track_a/test_mine.py`.
 - Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
   plan grid (product × supplier/warehouse × week, changes vs previous plan highlighted), cost/lines/units deltas,
   active rules with their JSON, two-click reset. Service adds `cost` to the plan JSON and serves `/ui/names.json`.
@@ -36,5 +40,5 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 ## Next
 1. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
    once the real parser lands; log scores in `eval/scores.md`.
-2. Bonus A, presentation.
+2. Bonus B, presentation. (`bonus_work/track_a/discoveries.json` copies kit rows: include it in the kit-removal check.)
 3. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).

@@ -7,7 +7,8 @@
 <!--
   Demo chat UI for the planner. One file, no build step, no external requests:
   it only uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules)
-  plus /ui/names.json (product, supplier and warehouse names from shared/names.json).
+  plus /ui/names.json (product, supplier and warehouse names from shared/names.json)
+  and, for bonus track A, /discoveries (rules found in the suggestion log; propose or reject each).
 -->
 <style>
   :root {
@@ -133,6 +134,24 @@
   details { margin-top: 7px; } summary { color: var(--muted); font-size: 12px; cursor: pointer; }
   pre { background: var(--soft); border-radius: 8px; padding: 8px 10px; font-size: 12px; overflow: auto; margin: 6px 0 0; }
   .none { color: var(--muted); text-align: center; padding: 40px 10px; line-height: 1.5; }
+
+  /* ---------- found rules (bonus A) ---------- */
+  .intro { color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+  .found .meter { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); margin-top: 8px; max-width: 320px; }
+  .found .meter i { display: block; } .found .meter .for { background: #12b76a; } .found .meter .against { background: #f04438; }
+  .found .ev { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .found .note { margin-top: 6px; line-height: 1.45; color: var(--ink); }
+  .found .effect { margin-top: 6px; font-size: 13px; }
+  .found .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .found .tags span { font-size: 12px; background: var(--soft); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
+  .found .actions { margin-top: 9px; display: flex; gap: 8px; align-items: center; }
+  .st { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; }
+  .st.open { background: var(--accent-soft); color: var(--accent); } .st.proposed { background: var(--question-bg); color: var(--question); }
+  .st.approved { background: var(--ok-bg); color: var(--ok); } .st.rejected { background: var(--decline-bg); color: var(--decline); }
+  .st.outside_horizon { background: var(--soft); color: var(--muted); }
+  .found.dim { opacity: .75; }
+  h3.sec { font-size: 13px; color: var(--muted); font-weight: 650; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+  table.rows td, table.rows th { font-size: 12px; }
 </style>
 </head>
 <body>
@@ -172,6 +191,7 @@
     <div class="tabs">
       <button data-tab="plan" class="on">Plan</button>
       <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
+      <button data-tab="found">Found in the log <span class="count" id="foundCount">0</span></button>
     </div>
     <div class="pane" id="pane-plan">
       <div class="explanation" id="explanation"><b>What changed</b><span></span></div>
@@ -189,6 +209,7 @@
       </div>
     </div>
     <div class="pane hidden" id="pane-rules"><div id="rulesList"></div></div>
+    <div class="pane hidden" id="pane-found"><div id="foundList"></div></div>
   </section>
 </main>
 
@@ -201,6 +222,7 @@ let names = { products: {}, suppliers: {}, warehouses: {} };
 let plan = { orders: [], explanation: "" };
 let prevPlan = null;                         // the plan before the last approval, for the highlights
 let rules = [];
+let found = null;                            // GET /discoveries (bonus A)
 let files = [];                              // [{name, content_base64, size}]
 let busy = false;
 let log = loadLog();                         // [{role, type?, text, files?, state?, at}]
@@ -242,9 +264,10 @@ async function checkHealth() {
 }
 
 async function refresh() {
-  const [p, r] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules")]);
+  const [p, r, d] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules"), call("GET", "/discoveries")]);
   if (p.status === "fulfilled" && Array.isArray(p.value.orders)) plan = p.value;
   if (r.status === "fulfilled" && Array.isArray(r.value.rules)) rules = r.value.rules;
+  if (d.status === "fulfilled" && Array.isArray(d.value.findings)) found = d.value;
   renderSide();
 }
 
@@ -323,7 +346,7 @@ async function send() {
     setBusy(false);
     push({ role: "error", text: `The service did not answer (${e.message}).` });
   }
-  renderSide();
+  await refresh();  // also updates the found rules (a new message drops their open proposal)
   $("text").focus();
 }
 
@@ -461,6 +484,7 @@ function renderSide() {
   $("explanation").querySelector("span").textContent = plan.explanation || "–";
   renderPlan();
   renderRules();
+  renderFound();
 }
 
 // ------------------------------------------------------------------ rules
@@ -501,11 +525,86 @@ function renderRules() {
   }).join("");
 }
 
+// ------------------------------------------------------------------ found rules (bonus A)
+// Rules nobody wrote down, mined from two years of planner changes (bonus_work/track_a/mine.py).
+// "Propose" solves the plan with the rule and puts it in the chat as a normal proposal; only the
+// planner's Approve activates it. "Reject" drops it. Nothing found is ever activated on its own.
+const STATUS = { open: "Waiting for your decision", proposed: "Proposed in the chat", approved: "Approved · active",
+                 rejected: "Rejected", outside_horizon: "Outside weeks 1–13" };
+function rowTable(ids, limit) {
+  const det = found?.row_details || {};
+  const shown = ids.slice(0, limit);
+  if (!shown.length) return `<div class="sub2">none</div>`;
+  return `<table class="rows"><thead><tr><th class="l">Row</th><th class="l">Week of</th><th class="l">Supplier</th><th class="l">Product</th>
+    <th class="l">Warehouse</th><th>Suggested</th><th class="l">Planner</th><th>Ordered</th><th class="l">Comment</th></tr></thead><tbody>${
+    shown.map((id) => { const r = det[id] || {};
+      return `<tr><td class="l">${id}</td><td class="l">${esc(r.date)}</td><td class="l">${esc(r.supplier)}</td><td class="l">${esc(r.product)}</td>
+        <td class="l">${esc(r.warehouse)}</td><td>${fmt(r.suggested)}</td><td class="l">${esc(r.action)}</td><td>${r.final == null ? "–" : fmt(r.final)}</td>
+        <td class="l">${esc(r.comment)}</td></tr>`; }).join("")}</tbody></table>${ids.length > limit ? `<div class="sub2">+ ${ids.length - limit} more rows</div>` : ""}`;
+}
+function renderFound() {
+  const el = $("foundList");
+  if (!found) { el.innerHTML = `<div class="none">Loading the suggestion log…</div>`; return; }
+  const fs = found.findings || [];
+  $("foundCount").textContent = fs.filter((f) => f.status === "open" || f.status === "proposed").length;
+  const lg = found.log || {};
+  const head = `<p class="intro">Planners rarely write their habits down; they change or reject the software's suggestions instead.
+    From <b>${fmt(lg.rows)}</b> suggestions (${esc(lg.from)} to ${esc(lg.to)}) these patterns recur in at least
+    ${found.thresholds?.min_years ?? 2} years with few rows against them. ${fmt(found.explained_changes)} of ${fmt(found.total_changes)}
+    changes and rejections are explained; the rest look like one-time decisions. <b>Nothing here is active until you approve it.</b></p>`;
+  const cards = fs.map((f) => {
+    const nf = f.rows_for.length, na = f.rows_against.length, tot = nf + na || 1;
+    const comments = Object.entries(f.comments || {}).map(([c, n]) => `<span>“${esc(c)}” × ${n}</span>`).join("");
+    let actions = "";
+    if (f.status === "open" || f.status === "rejected")
+      actions = `<button class="primary" data-propose="${esc(f.id)}" ${busy ? "disabled" : ""}>Propose this rule</button>
+                 ${f.status === "open" ? `<button data-rejectfound="${esc(f.id)}" ${busy ? "disabled" : ""}>Not a rule</button>` : ""}`;
+    else if (f.status === "proposed") actions = `<span class="sub2">Approve it in the chat, or write anything to drop it.</span>`;
+    else if (f.status === "approved") actions = `<span class="sub2">Active as ${esc(f.active_rule)}; see Active rules.</span>`;
+    return `<div class="rule found ${f.kind !== "rule" ? "dim" : ""}"><div class="top"><span class="rid">${esc(f.id)}</span>
+        <b>${esc(f.title)}</b><span class="st ${esc(f.status)}">${esc(STATUS[f.status] || f.status)}</span></div>
+      <div class="meter"><i class="for" style="width:${100 * nf / tot}%"></i><i class="against" style="width:${100 * na / tot}%"></i></div>
+      <div class="ev"><b style="color:var(--ok)">${nf} rows for</b> · <b style="color:var(--decline)">${na} against</b> · years ${esc((f.years || []).join(", "))}</div>
+      <div class="note">${esc(f.note)}</div>
+      ${f.effect ? `<div class="effect"><b>In this plan:</b> ${esc(f.effect)}</div>` : ""}
+      ${comments ? `<div class="tags">${comments}</div>` : ""}
+      <details><summary>Rows for (${nf})</summary>${rowTable(f.rows_for, 40)}</details>
+      ${na ? `<details><summary>Rows against (${na})</summary>${rowTable(f.rows_against, 40)}</details>` : ""}
+      ${f.rule ? `<details><summary>Rule as data (JSON)</summary><pre>${esc(JSON.stringify(f.rule, null, 2))}</pre></details>` : ""}
+      ${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+  }).join("");
+  const oneOffs = (found.one_offs || []).map((o) => `<tr><td class="l">${o.comment === "(no comment)" ? "<i>(no comment)</i>" : "“" + esc(o.comment) + "”"}</td>
+      <td>${o.count}</td><td class="l">${o.moves.up} up · ${o.moves.down} down · ${o.moves.rejected} rejected</td><td class="l">${esc(o.why_not_a_rule)}</td>
+      <td class="l"><details><summary>rows</summary>${rowTable(o.rows, 30)}</details></td></tr>`).join("");
+  el.innerHTML = head + (cards || `<div class="none">No patterns found${found.error ? ` (${esc(found.error)})` : ""}.</div>`) +
+    (oneOffs ? `<h3 class="sec">One-time decisions · not proposed</h3><table><thead><tr><th class="l">Planner comment</th><th>Rows</th>
+      <th class="l">What they did</th><th class="l">Why it is not a rule</th><th class="l"></th></tr></thead><tbody>${oneOffs}</tbody></table>` : "");
+}
+async function proposeFound(id) {
+  if (busy) return;
+  const f = (found?.findings || []).find((x) => x.id === id);
+  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; });
+  push({ role: "user", text: `Propose the rule found in the suggestion log: ${f ? f.title : id}` });
+  setBusy("Checking the plan with the found rule…");
+  try {
+    const ans = await call("POST", "/discoveries/propose", { id });
+    setBusy(false);
+    push({ role: "bot", type: ans.type, text: ans.text || "" });
+  } catch (e) { setBusy(false); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
+  await refresh();
+}
+async function rejectFound(id) {
+  if (busy) return;
+  try { await call("POST", "/discoveries/reject", { id }); } catch (e) { push({ role: "error", text: `Reject failed (${e.message}).` }); }
+  await refresh();
+}
+
 // ------------------------------------------------------------------ wiring
 function switchTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   $("pane-plan").classList.toggle("hidden", name !== "plan");
   $("pane-rules").classList.toggle("hidden", name !== "rules");
+  $("pane-found").classList.toggle("hidden", name !== "found");
 }
 function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
 
@@ -518,6 +617,8 @@ const EXAMPLES = [
 document.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.approve) approve(Number(t.dataset.approve));
+  else if (t.dataset.propose) proposeFound(t.dataset.propose);
+  else if (t.dataset.rejectfound) rejectFound(t.dataset.rejectfound);
   else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
   else if (t.dataset.example != null) { $("text").value = EXAMPLES[t.dataset.example]; autosize(); $("text").focus(); }

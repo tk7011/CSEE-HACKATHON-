@@ -34,6 +34,8 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 2. … Chat UI for the demo (`ui/`), using the same six calls: in progress.
 3. … Own evaluation: `eval/README.md` + score history exist; reworded cases still to write out with
    `python shared/tools/make_reword_fixtures.py --cases eval/reworded`, then run once the real parser lands.
-4. Bonus A (`bonus/a_planner_changes/`): mine the suggestion log for unwritten rules, with evidence. Not started.
+4. ✓ Bonus A: `bonus_work/track_a/mine.py` finds unwritten rules in the suggestion log (pack size, recurring closure,
+   season uplift; ≥ 2 years, ≥ 5 rows, ≤ 10% against), `GET /discoveries` + `POST /discoveries/propose|reject`, UI tab
+   "Found in the log" (propose → normal proposal → Approve). Findings: `bonus_work/track_a/FINDINGS.md`.
 5. README (where each deliverable is), decision log, presentation. README and log kept current; presentation not started.
 6. Remove the organisers' kit from the repo and its history before 2026-12-12 23:59 (see `AGENTS.md`).

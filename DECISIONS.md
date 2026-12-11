@@ -39,3 +39,6 @@ Format: `YYYY-MM-DD HH:MM | who | decision | why`
 2026-12-11 | Iram | /reset copies the original file over db.sqlite (temp file + rename) | Restores values and added tables byte for byte; readers never see half a file
 2026-12-11 | Iram | The solver aims for ≤ 60 s per solve in Docker (4 CPUs); the clash-or-impossible second solve is capped at 60 s | ~66 turns in 120 minutes, and one /message can need two solves inside its 270 s budget
 2026-12-11 | Iram | Contract changes come as PRs that Iram reviews before merge, never as silent rewrites of CONTRACT.md or shared/ | Iram owns the contract; the other roles build against it
+2026-12-12 | Iram | Bonus A: a planner habit becomes a proposal only if it recurs in >= 2 years, has >= 5 rows and <= 10% rows against; comments are evidence, never the trigger | Filters one-time decisions (README: "Not every change is a pattern") and does not depend on wording
+2026-12-12 | Iram | Bonus A: patterns outside weeks 1-13 (drinks uplift May-July, Castorella August closure) are shown with evidence but not proposed | A rule there changes nothing in this plan
+2026-12-12 | Iram | Bonus A: a found rule goes through the normal flow (solve -> proposal -> /approve), extra endpoints /discoveries* outside INTERFACE.md | README: never activate a found rule without approval; the final test never calls them
