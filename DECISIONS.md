@@ -37,3 +37,5 @@ Format: `YYYY-MM-DD HH:MM | who | decision | why`
 2026-12-11 | Iram | Basic plan stored in service/cache/ keyed by the hash of db.sqlite; solved at startup only if the data differs | /health in <1 s instead of 1–4 min of solving against a 5-minute limit; the planner is deterministic, so the file equals a fresh solve
 2026-12-11 | Iram | solve() runs in a long-lived worker process with a hard deadline; parse() runs with a thread timeout; /message budget 270 s | A hung or out-of-memory solve can be killed and becomes a decline instead of a timeout that zeroes the rest of the case
 2026-12-11 | Iram | /reset copies the original file over db.sqlite (temp file + rename) | Restores values and added tables byte for byte; readers never see half a file
+2026-12-11 | Iram | The solver aims for ≤ 60 s per solve in Docker (4 CPUs); the clash-or-impossible second solve is capped at 60 s | ~66 turns in 120 minutes, and one /message can need two solves inside its 270 s budget
+2026-12-11 | Iram | Contract changes come as PRs that Iram reviews before merge, never as silent rewrites of CONTRACT.md or shared/ | Iram owns the contract; the other roles build against it
