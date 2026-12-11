@@ -29,7 +29,8 @@ file → commit → merge if not worse → push.
 
 ## Hour 1 (all three together)
 1. Run the example cases once against the stubs for a baseline score (the kit is already in the repo).
-2. Read CONTRACT.md v0.2 together (rule types, `parse`/`solve` signatures); change it now if needed.
+2. Read CONTRACT.md (v0.5 since 2026-12-11) and `docs/RULE_MANUAL.md` together (rule types, `parse`/`solve`
+   signatures); propose changes through the contract process.
 3. Check the fixtures still match: `python shared/tools/validate_fixtures.py`.
 4. Fill in names in `AGENTS.md` → "Team and roles", and check the commands under "Build and test".
 5. Split up.
@@ -44,6 +45,9 @@ file → commit → merge if not worse → push.
   judged (which cases, how many runs, what counts as worse); one person owns the pitch from hour 1.
 
 ## Lessons (fill in during this hackathon)
-- What worked:
-- What didn't:
+- What worked: contract first, with fixtures proven against the kit's own checker (all 17 cases) before anyone built;
+  an independent review of the contract found real bugs (silently ignored filters, rules that crashed the checker)
+  before any code depended on them; measuring in Docker showed the startup problem was solvable by caching.
+- What didn't: stacked PRs (v0.3 on v0.2, service on v0.4) needed rebases and merges; teammates had not pushed code
+  by the end of day 1, so integration risk is still open.
 - Change for next time:
