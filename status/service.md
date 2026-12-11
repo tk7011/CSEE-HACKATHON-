@@ -34,11 +34,7 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 - none
 
 ## Next
-<<<<<<< HEAD
-1. Reworded-case runs + score log once the real parser/solver land.
-=======
-1. Chat UI.
-2. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
+1. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
    once the real parser lands; log scores in `eval/scores.md`.
-3. Bonus A, presentation.
-4. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).
+2. Bonus A, presentation.
+3. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).
