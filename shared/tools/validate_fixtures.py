@@ -53,7 +53,8 @@ def main():
                 if op["op"] == "remove":
                     active.pop(op["rule_id"])
                 else:
-                    probs = R.validate_rule(op["rule"])
+                    # with data (active data changes applied), so scope.selector must give exactly the scope's ids
+                    probs = R.validate_rule(op["rule"], R.apply_rule_changes(base, list(active.values())))
                     if probs:
                         print(f"FAIL {tag}: {op['rule']['id']} invalid: {probs}"); bad += 1
                     active[op["rule"]["id"]] = op["rule"]

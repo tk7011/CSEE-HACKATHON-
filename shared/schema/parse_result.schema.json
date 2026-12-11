@@ -1,7 +1,164 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "ParseResult (CONTRACT.md v0.5)",
+ "title": "ParseResult (CONTRACT.md v0.6)",
  "$defs": {
+  "selector": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "category": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Category names as in the data, e.g. ['Drinks'] (fills scope.products)"
+    },
+    "product_names": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Product names as in the data, e.g. ['Olive Oil 500 ml']"
+    },
+    "product_name_contains": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Words in the product name, e.g. ['coconut'] for 'coconut products'"
+    },
+    "product_supplier_country": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Products with at least one supplier in one of these countries"
+    },
+    "supplier_names": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Supplier names as in the data (fills scope.suppliers)"
+    },
+    "supplier_country": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Suppliers in one of these countries (fills scope.suppliers)"
+    },
+    "warehouse_names": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "description": "Warehouse names, e.g. ['Hamburg'] (fills scope.warehouses)"
+    },
+    "exclude": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "category": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Category names as in the data, e.g. ['Drinks'] (fills scope.products)"
+      },
+      "product_names": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Product names as in the data, e.g. ['Olive Oil 500 ml']"
+      },
+      "product_name_contains": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Words in the product name, e.g. ['coconut'] for 'coconut products'"
+      },
+      "product_supplier_country": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1,
+       "description": "Products with at least one supplier in one of these countries"
+      }
+     },
+     "required": [
+      "category",
+      "product_names",
+      "product_name_contains",
+      "product_supplier_country"
+     ],
+     "additionalProperties": false,
+     "description": "Products to leave out, e.g. {'category': ['Drinks']} for 'drinks do not count'"
+    }
+   },
+   "required": [
+    "category",
+    "product_names",
+    "product_name_contains",
+    "product_supplier_country",
+    "supplier_names",
+    "supplier_country",
+    "warehouse_names",
+    "exclude"
+   ],
+   "additionalProperties": false,
+   "description": "Optional: the planner's own grouping behind the id lists. A list = any of; keys combine with AND. null keys say nothing. The id lists stay the only thing that is planned with."
+  },
   "scope": {
    "type": "object",
    "properties": {
@@ -52,13 +209,17 @@
       "maximum": 13
      },
      "minItems": 1
+    },
+    "selector": {
+     "$ref": "#/$defs/selector"
     }
    },
    "required": [
     "suppliers",
     "products",
     "warehouses",
-    "weeks"
+    "weeks",
+    "selector"
    ],
    "additionalProperties": false,
    "description": "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules)."
@@ -105,13 +266,17 @@
       "maximum": 13
      },
      "minItems": 1
+    },
+    "selector": {
+     "$ref": "#/$defs/selector"
     }
    },
    "required": [
     "suppliers",
     "products",
     "warehouses",
-    "weeks"
+    "weeks",
+    "selector"
    ],
    "additionalProperties": false,
    "description": "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks."
@@ -130,13 +295,17 @@
     },
     "weeks": {
      "type": "null"
+    },
+    "selector": {
+     "type": "null"
     }
    },
    "required": [
     "suppliers",
     "products",
     "warehouses",
-    "weeks"
+    "weeks",
+    "selector"
    ],
    "additionalProperties": false,
    "description": "cost_max is about the whole plan: all null."

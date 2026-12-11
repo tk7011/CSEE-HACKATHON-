@@ -80,6 +80,11 @@ PER_KEYS = ("supplier", "product", "warehouse", "week", "month")  # v0.3: sum_li
 RELATIVE_KINDS = ("price_pct", "demand_pct", "capacity_pct", "lead_time_delta")  # computed by absolute_changes() (v0.3, v0.5)
 
 SCOPE_KEYS = ("suppliers", "products", "warehouses", "weeks")
+# v0.6 (Taha's proposal): optional scope.selector = how the planner chose the ids ("all Drinks", "suppliers in
+# Thailand"). Display, audit and re-resolving only: the solver and the checker plan with the id lists alone.
+# Each key fills one id list; a list inside a key means "any of", different keys combine with AND.
+SELECTOR_PRODUCT_KEYS = ("category", "product_names", "product_name_contains", "product_supplier_country")
+SELECTOR_KEYS = SELECTOR_PRODUCT_KEYS + ("supplier_names", "supplier_country", "warehouse_names", "exclude")
 
 
 # ---------------------------------------------------------------- validation
@@ -94,7 +99,9 @@ def validate_rule(rule: dict, data: dict | None = None) -> list[str]:
         return [f"unknown type {rule.get('type')!r}"]
     scope = rule.get("scope", {})
     for key in scope:
-        if key not in SCOPE_KEYS:
+        if key == "selector":
+            p += _selector_problems(rule, data)
+        elif key not in SCOPE_KEYS:
             p.append(f"unknown scope key {key!r}")
         elif scope[key] is not None and not (isinstance(scope[key], list) and all(isinstance(x, int) for x in scope[key])):
             p.append(f"scope.{key} must be null or a list of ints")
@@ -150,7 +157,7 @@ def validate_rule(rule: dict, data: dict | None = None) -> list[str]:
     elif t == "cost_max":
         if not isinstance(prm.get("max_cost"), (int, float)) or prm.get("max_cost", 0) <= 0:
             p.append("params.max_cost (euros > 0) required")
-        if any(v is not None for v in scope.values()):
+        if any(v is not None for k, v in scope.items() if k != "selector") or scope.get("selector"):
             p.append("cost_max is about the whole plan: every scope key must be null")
     elif t == "data_change":
         if not isinstance(prm.get("changes"), dict):
@@ -209,6 +216,146 @@ def _change_problems(changes: dict, data: dict | None) -> list[str]:
                 p.append(f"params.changes.{kind}: supplier {item.get('supplier')} does not deliver product "
                          f"{item['product']} (use the 'lane' kind to add a new pair)")
     return p
+
+
+# ---------------------------------------------------------------- scope.selector (v0.6)
+
+# Country codes seen in or near the data ("TH" for Siamelle). The README calls a code instead of a name a data
+# problem, and the fixtures accept reading TH as Thailand (ex-11), so the selector does the same.
+COUNTRY_CODES = {"TH": "Thailand", "VN": "Vietnam", "DE": "Germany", "PL": "Poland", "ES": "Spain", "IT": "Italy",
+                 "FR": "France", "NL": "Netherlands", "AT": "Austria", "CN": "China", "IN": "India"}
+
+
+def _country(value) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    v = value.strip()
+    return COUNTRY_CODES.get(v.upper(), v).lower()
+
+
+def _match(wanted: list, have: dict, what: str, problems: list) -> set:
+    """Ids whose name (case ignored) is one of `wanted`; unknown names become problems."""
+    by_name = {}
+    for i, name in have.items():
+        by_name.setdefault(str(name).lower(), set()).add(i)
+    out = set()
+    for w in wanted:
+        hit = by_name.get(str(w).lower())
+        if hit is None:
+            problems.append(f"scope.selector: unknown {what} {w!r}")
+        else:
+            out |= hit
+    return out
+
+
+def _selected_products(sel: dict, data: dict, problems: list) -> set | None:
+    products = data["products"]
+    found = None
+
+    def narrow(ids):
+        nonlocal found
+        found = set(ids) if found is None else found & set(ids)
+
+    if sel.get("category"):
+        cats = {}
+        for i, p in products.items():
+            cats.setdefault(p["category"], set()).add(i)
+        chosen = _match(sel["category"], {c: c for c in cats}, "category", problems)  # category names
+        narrow({i for c in chosen for i in cats[c]})
+    if sel.get("product_names"):
+        narrow(_match(sel["product_names"], {i: p["name"] for i, p in products.items()}, "product", problems))
+    if sel.get("product_name_contains"):
+        words = [str(w).lower() for w in sel["product_name_contains"]]
+        narrow({i for i, p in products.items() if any(w in p["name"].lower() for w in words)})
+    if sel.get("product_supplier_country"):
+        countries = {_country(c) for c in sel["product_supplier_country"]}
+        narrow({p for (s, p) in data["lanes"] if _country(data["suppliers"][s]["country"]) in countries})
+    return found
+
+
+def resolve_selector(selector: dict, data: dict) -> tuple[dict, list[str]]:
+    """The ids a selector stands for: ({"products": [...] | None, "suppliers": ..., "warehouses": ...}, problems).
+    None = the selector says nothing about that list. Pass data with the active data_change rules applied
+    (apply_rule_changes), so that a country set later (ex-11: Mekoralis is in Vietnam) counts."""
+    sel, problems = normalize_selector(selector) or {}, []
+    products = _selected_products(sel, data, problems)
+    if sel.get("exclude"):
+        dropped = _selected_products(sel["exclude"], data, problems) or set()
+        products = (set(data["products"]) if products is None else products) - dropped
+    suppliers = None
+    if sel.get("supplier_names"):
+        suppliers = _match(sel["supplier_names"], {i: s["name"] for i, s in data["suppliers"].items()}, "supplier", problems)
+    if sel.get("supplier_country"):
+        countries = {_country(c) for c in sel["supplier_country"]}
+        by_country = {i for i, s in data["suppliers"].items() if _country(s["country"]) in countries}
+        suppliers = by_country if suppliers is None else suppliers & by_country
+    warehouses = None
+    if sel.get("warehouse_names"):
+        warehouses = _match(sel["warehouse_names"], {i: w["name"] for i, w in data["warehouses"].items()}, "warehouse", problems)
+    out = {k: (sorted(v) if v is not None else None) for k, v in
+           (("products", products), ("suppliers", suppliers), ("warehouses", warehouses))}
+    return out, problems
+
+
+def normalize_selector(selector):
+    """Drop null and empty keys (wire -> stored form); None when nothing is left. Non-dicts pass through so that
+    validate_rule can report them."""
+    if not isinstance(selector, dict):
+        return selector
+    out = {}
+    for k, v in selector.items():
+        if k == "exclude":
+            v = normalize_selector(v)
+        if v not in (None, [], {}):
+            out[k] = v
+    return out or None
+
+
+def _selector_problems(rule: dict, data: dict | None) -> list[str]:
+    sel = rule["scope"].get("selector")
+    if sel is None:
+        return []
+    if not isinstance(sel, dict):
+        return ["scope.selector must be null or an object"]
+    p = []
+    for k, v in sel.items():
+        if k not in SELECTOR_KEYS:
+            p.append(f"scope.selector: unknown key {k!r} (known: {', '.join(SELECTOR_KEYS)})")
+        elif k == "exclude":
+            if not isinstance(v, dict) or set(v) - set(SELECTOR_PRODUCT_KEYS):
+                p.append(f"scope.selector.exclude must be an object with only {', '.join(SELECTOR_PRODUCT_KEYS)}")
+            elif not all(isinstance(x, list) and all(isinstance(w, str) for w in x) for x in v.values()):
+                p.append("scope.selector.exclude: every key is a list of names")
+        elif not (isinstance(v, list) and all(isinstance(w, str) for w in v)):
+            p.append(f"scope.selector.{k} must be a list of names")
+    if p or data is None:
+        return p
+    resolved, problems = resolve_selector(sel, data)
+    p += problems
+    universe = {"products": data["products"], "suppliers": data["suppliers"], "warehouses": data["warehouses"]}
+    for key, ids in resolved.items():
+        if ids is None:
+            continue
+        stated = sorted(rule["scope"].get(key) or universe[key])
+        if ids != stated:
+            p.append(f"scope.selector gives {key} {ids}, but scope.{key} is {rule['scope'].get(key)}")
+    return p
+
+
+def selector_drift(rules: list[dict], data: dict) -> dict:
+    """Rules whose selector now gives other ids than their scope, e.g. after a data fix (a country was set):
+    {rule_id: {"products": [new ids], ...}}. The service or parser can propose replacing those rules."""
+    out = {}
+    for r in rules:
+        sel = (r.get("scope") or {}).get("selector")
+        if not sel:
+            continue
+        resolved, _ = resolve_selector(sel, data)
+        universe = {"products": data["products"], "suppliers": data["suppliers"], "warehouses": data["warehouses"]}
+        diff = {k: v for k, v in resolved.items() if v is not None and v != sorted(r["scope"].get(k) or universe[k])}
+        if diff:
+            out[r.get("id")] = diff
+    return out
 
 
 # ---------------------------------------------------------------- data
@@ -690,7 +837,10 @@ def normalize_rule(rule: dict) -> dict:
     """Wire form (LLM, all keys) -> stored form: scope has all four keys, null params and change fields dropped.
     Idempotent; validate_rule and rule_to_checks accept both forms through it."""
     r = copy.deepcopy(rule)
+    sel = normalize_selector((r.get("scope") or {}).get("selector"))
     r["scope"] = {k: (r.get("scope") or {}).get(k) for k in SCOPE_KEYS}
+    if sel is not None:
+        r["scope"]["selector"] = sel
     prm = {k: v for k, v in (r.get("params") or {}).items() if v is not None}
     if r.get("type") == "data_change" and isinstance(prm.get("changes"), dict):
         prm["changes"] = {kind: [{f: v for f, v in item.items() if v is not None or (kind, f) in _KEEP_NULL} for item in items]
@@ -706,7 +856,8 @@ def to_wire(rule: dict) -> dict:
     """Stored form -> wire form (every key of the schema present): what shared/schema/*.json validates."""
     r = normalize_rule(rule)
     out = {"id": r.get("id"), "type": r["type"], "label": r.get("label"), "description": r.get("description", ""),
-           "scope": r["scope"], "params": {k: r["params"].get(k) for k in PARAM_KEYS[r["type"]]},
+           "scope": {**{k: r["scope"][k] for k in SCOPE_KEYS}, "selector": _selector_wire(r["scope"].get("selector"))},
+           "params": {k: r["params"].get(k) for k in PARAM_KEYS[r["type"]]},
            "source": r.get("source")}
     if out["source"] is not None:
         out["source"] = {k: out["source"].get(k) for k in ("kind", "text", "file", "quote", "evidence")}
@@ -716,6 +867,15 @@ def to_wire(rule: dict) -> dict:
         ch = r["params"]["changes"]
         out["params"]["changes"] = {kind: ([{f: item.get(f) for f in CHANGE_KEYS[kind]} for item in ch[kind]] if kind in ch else None)
                                     for kind in CHANGE_KINDS}
+    return out
+
+
+def _selector_wire(sel):
+    if not isinstance(sel, dict):
+        return sel
+    out = {k: sel.get(k) for k in SELECTOR_KEYS}
+    if isinstance(out["exclude"], dict):
+        out["exclude"] = {k: out["exclude"].get(k) for k in SELECTOR_PRODUCT_KEYS}
     return out
 
 
