@@ -84,6 +84,9 @@ SCOPE_KEYS = ("suppliers", "products", "warehouses", "weeks")
 # ---------------------------------------------------------------- validation
 
 def validate_rule(rule: dict) -> list[str]:
+    """Problems of one rule ([] = valid). Accepts the stored form and the LLM's wire form (nulls)."""
+    if rule.get("type") in RULE_TYPES:
+        rule = normalize_rule(rule)
     p = []
     if rule.get("type") not in RULE_TYPES:
         return [f"unknown type {rule.get('type')!r}"]
@@ -313,6 +316,7 @@ def _groups(scope: dict, per: list[str], data: dict) -> list[dict]:
 def rule_to_checks(rule: dict, data: dict) -> list[dict]:
     """The checks tests/checker.py would grade this rule with. `data` must already have
     the active data_change rules applied (apply_rule_changes)."""
+    rule = normalize_rule(rule)
     t, s, prm = rule["type"], rule.get("scope", {}), rule.get("params", {})
     products = _sel(s, "products", data["products"])
     warehouses = _sel(s, "warehouses", data["warehouses"])
@@ -521,3 +525,314 @@ def impossible_reason(rules: list[dict], data: dict) -> str | None:
                         return (f"Stock already in {data['warehouses'][w]['name']} is worth {v:,.0f} euros at the end "
                                 f"of week {wk}, before any new order can arrive; the limit is {mx:,.0f}.")
     return None
+
+
+# ================================================================ v0.4: wire form, names, wording, ids, undo
+
+# Every params key per type, as in shared/schema/rule.schema.json (shared/tools/validate_conversations.py checks
+# that the two agree). The LLM returns the "wire form" (all keys, unused ones null, because OpenAI strict mode
+# needs every key); the rule store keeps the "stored form" (no nulls). normalize_rule / to_wire convert.
+PARAM_KEYS = {
+    "stock_min": ("days", "units", "cover_weeks", "at"),
+    "stock_max_on_arrival": ("days", "units"),
+    "line_max": ("max_units", "unless_days_below", "week_basis"),
+    "sum_limit": ("measure", "op", "value", "penalty_per_unit", "per"),
+    "multiple_of": ("multiple",),
+    "order_size_min": ("min_units",),
+    "lost_sales_max": ("max_units", "max_share"),
+    "stock_value_max": ("max_value", "unit_value"),
+    "surcharge": ("measure", "amount", "above"),
+    "data_change": ("changes",),
+}
+CHANGE_KINDS = ("price", "lead_time", "min_order_quantity", "capacity", "demand", "lane", "attribute") + RELATIVE_KINDS
+CHANGE_KEYS = {
+    "price": ("supplier", "product", "price", "weeks"),
+    "lead_time": ("supplier", "product", "lead_time_weeks"),
+    "min_order_quantity": ("supplier", "product", "min_order_quantity"),
+    "capacity": ("warehouse", "week", "capacity"),
+    "demand": ("product", "warehouse", "week", "quantity"),
+    "lane": ("supplier", "product", "price", "lead_time_weeks", "min_order_quantity"),
+    "attribute": ("entity", "id", "field", "value"),
+    "price_pct": ("supplier", "product", "pct", "weeks"),
+    "demand_pct": ("product", "warehouse", "retailer", "weeks", "pct"),
+    "capacity_pct": ("warehouse", "weeks", "pct"),
+}
+_KEEP_NULL = {("lead_time", "product"), ("min_order_quantity", "product")}  # null = every lane of the supplier
+
+
+def normalize_rule(rule: dict) -> dict:
+    """Wire form (LLM, all keys) -> stored form: scope has all four keys, null params and change fields dropped.
+    Idempotent; validate_rule and rule_to_checks accept both forms through it."""
+    r = copy.deepcopy(rule)
+    r["scope"] = {k: (r.get("scope") or {}).get(k) for k in SCOPE_KEYS}
+    prm = {k: v for k, v in (r.get("params") or {}).items() if v is not None}
+    if r.get("type") == "data_change" and isinstance(prm.get("changes"), dict):
+        prm["changes"] = {kind: [{f: v for f, v in item.items() if v is not None or (kind, f) in _KEEP_NULL} for item in items]
+                          for kind, items in prm["changes"].items() if items}
+    r["params"] = prm
+    for k in ("id", "label", "source"):
+        if r.get(k) is None:
+            r.pop(k, None)
+    return r
+
+
+def to_wire(rule: dict) -> dict:
+    """Stored form -> wire form (every key of the schema present): what shared/schema/*.json validates."""
+    r = normalize_rule(rule)
+    out = {"id": r.get("id"), "type": r["type"], "label": r.get("label"), "description": r.get("description", ""),
+           "scope": r["scope"], "params": {k: r["params"].get(k) for k in PARAM_KEYS[r["type"]]},
+           "source": r.get("source")}
+    if out["source"] is not None:
+        out["source"] = {k: out["source"].get(k) for k in ("kind", "text", "file", "quote", "evidence")}
+        if out["source"]["evidence"] is not None:
+            out["source"]["evidence"] = {k: out["source"]["evidence"].get(k) for k in ("rows_for", "rows_against", "note")}
+    if r["type"] == "data_change":
+        ch = r["params"]["changes"]
+        out["params"]["changes"] = {kind: ([{f: item.get(f) for f in CHANGE_KEYS[kind]} for item in ch[kind]] if kind in ch else None)
+                                    for kind in CHANGE_KINDS}
+    return out
+
+
+# ---------------------------------------------------------------- names (shared/names.json)
+
+_NAMES = None
+
+
+def load_names() -> dict:
+    """shared/names.json (generated by shared/tools/make_names.py from db.sqlite)."""
+    global _NAMES
+    if _NAMES is None:
+        import json
+        with open(os.path.join(os.path.dirname(__file__), "names.json")) as f:
+            _NAMES = json.load(f)
+    return _NAMES
+
+
+def resolve_name(text: str, kinds: tuple = ("product", "category", "supplier", "warehouse", "retailer")) -> list[dict]:
+    """Ids a planner's name can mean, best first: [{"kind", "id", "name", "exact"}].
+
+    Exact alias (case, spaces, "_" and dashes ignored) first; otherwise close spellings (typos) with
+    exact=False. More than one hit, or only inexact hits, means: say which one you understood, or ask.
+    Groups the data does not name ("coconut products") are not resolved here: match product names.
+    """
+    import difflib
+    names = load_names()
+    key = " ".join(text.lower().replace("_", " ").replace("–", "-").split())
+    index = names["alias_index"]
+    hits = [(k, i, True) for k, i in index.get(key, [])]
+    if not hits:
+        for alias in difflib.get_close_matches(key, list(index), n=5, cutoff=0.8):
+            hits += [(k, i, False) for k, i in index[alias] if (k, i, False) not in hits]
+    return [{"kind": k, "id": i, "name": name_of(k, i), "exact": e} for k, i, e in hits if k in kinds]
+
+
+def name_of(kind: str, ident) -> str:
+    names = load_names()
+    if kind == "category":
+        return ident
+    table = {"product": "products", "supplier": "suppliers", "warehouse": "warehouses", "retailer": "retailers"}[kind]
+    return names[table][str(ident)]["name"]
+
+
+# ---------------------------------------------------------------- wording: labels and explanation templates
+
+def _join(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _products_phrase(ids: list[int] | None, plural: bool = False) -> str:
+    """'each drink' / 'drinks', 'Olive Oil 500 ml', 'each product except Drinks' / 'all products except Drinks'."""
+    if plural:
+        p = _products_phrase(ids)
+        if p.startswith("each of these"):
+            return p[len("each of "):]
+        if p == "each product":
+            return "all products"
+        if p.startswith("each product"):
+            return "all products" + p[len("each product"):]
+        if p.startswith("each "):
+            return p[5:] + "s"
+        return p
+    names = load_names()
+    cats = names["categories"]
+    if ids is None:
+        return "each product"
+    sel = set(ids)
+    for cat, members in cats.items():
+        if sel == set(members):
+            return f"each {cat.lower()} product" if cat in ("Pantry", "Personal Care", "Household") else f"each {cat.lower().rstrip('s')}"
+    whole = [c for c, m in cats.items() if set(m) <= sel]
+    rest = sel - {p for c in whole for p in cats[c]}
+    excluded = [c for c, m in cats.items() if not (set(m) & sel)]
+    if not rest and len(excluded) == 1:
+        return f"each product except {excluded[0]}"
+    if not rest and whole:
+        return "each product in " + _join(whole)
+    listed = _join([name_of("product", p) for p in sorted(sel)])
+    return listed if len(sel) <= 3 else f"each of these {len(sel)} products ({listed})"
+
+
+def _verb(phrase: str, singular: str, plural: str) -> str:
+    """'each drink has' / 'Jasmine Rice 1 kg and Red Curry Paste 200 g have'."""
+    return singular if phrase.startswith("each") or " and " not in phrase else plural
+
+
+def _weeks_phrase(weeks: list[int] | None, default: str = "") -> str:
+    if weeks is None:
+        return default
+    ws = sorted(weeks)
+    for m, mw in MONTH_WEEKS.items():
+        if ws == mw:
+            return " in " + ("January", "February", "March")[m - 1]
+    if len(ws) == 1:
+        return f" in week {ws[0]}"
+    if len(ws) == 2:
+        return f" in weeks {ws[0]} and {ws[1]}"
+    if ws == list(range(ws[0], ws[-1] + 1)):
+        return f" from week {ws[0]} on" if ws[-1] == 13 else f" in weeks {ws[0]} to {ws[-1]}"
+    return " in weeks " + _join([str(w) for w in ws])
+
+
+def _ids_phrase(kind: str, ids: list[int] | None) -> str:
+    return "" if ids is None else _join([name_of(kind, i) for i in ids])
+
+
+def _amount(prm: dict) -> str:
+    if "days" in prm:
+        return f"{prm['days']:g} days of stock"
+    if "units" in prm:
+        return f"{prm['units']:,} units"
+    return "the forecast of the next week" if prm.get("cover_weeks") == 1 else f"the forecast of the next {prm['cover_weeks']} weeks"
+
+
+def describe(rule: dict) -> str:
+    """The fixed explanation sentence of a rule (CONTRACT.md v0.4, RULE_MANUAL.md section 5). Deterministic:
+    the same rule always reads the same, in the proposal text, GET /rules and the approval explanation."""
+    r = normalize_rule(rule)
+    t, s, prm = r["type"], r["scope"], r["params"]
+    where = f" in {_ids_phrase('warehouse', s['warehouses'])}" if s["warehouses"] else ""
+    sup = _ids_phrase("supplier", s["suppliers"])
+    prods = _products_phrase(s["products"])
+    if t == "stock_min":
+        return (f"{prods[0].upper() + prods[1:]}{where} {_verb(prods, 'has', 'have')} at least {_amount(prm)} at the "
+                f"{'start' if prm.get('at') == 'start' else 'end'} of each week{_weeks_phrase(s['weeks'])}.")
+    if t == "stock_max_on_arrival":
+        return f"In a week in which a new order arrives, {prods}{where} {_verb(prods, 'has', 'have')} at most {_amount(prm)}{_weeks_phrase(s['weeks'])}."
+    if t == "line_max":
+        what = f"of {_products_phrase(s['products'], True)}" if s["products"] is not None else ""
+        whom = f" to {sup}" if sup else ""
+        when = _weeks_phrase(s["weeks"], " in any week")
+        if prm.get("week_basis") == "arrival":
+            where = where.replace(" in ", " for ")
+            when = when.replace(" in week", " arrives in week").replace(" from week", " arrives from week")
+        head = (f"No order {what}{whom}{where}{when}".replace("No order  ", "No order ") if prm["max_units"] == 0
+                else f"Each order line {what}{whom}{where}{when} has at most {prm['max_units']:,} units")
+        head = " ".join(head.split())
+        if prm.get("unless_days_below") is not None:
+            head += f", unless the product has less than {prm['unless_days_below']:g} days of stock at the start of that week"
+        return head + "."
+    if t in ("sum_limit", "surcharge"):
+        sel = " ".join(x for x in (
+            f"of {_products_phrase(s['products'], True)}" if s["products"] is not None else "",
+            f"to {sup}" if sup else "", f"for {_ids_phrase('warehouse', s['warehouses'])}" if s["warehouses"] else "") if x)
+        if t == "surcharge":
+            unit = {"orders": "order", "quantity": "unit", "spend": "euro of purchases"}[prm["measure"]]
+            return f"Each {unit} {sel}{_weeks_phrase(s['weeks'])} costs {prm['amount']:g} euros extra.".replace("  ", " ")
+        per = f" per {' and '.join(prm['per'])}" if prm.get("per") else " in total"
+        bound = "at most" if prm["op"] == "<=" else "at least"
+        val = f"{prm['value']:,.2f}".rstrip("0").rstrip(".")
+        unit = {"quantity": "unit", "spend": "euro", "orders": "order"}[prm["measure"]]
+        soft = (f" (soft: each {unit} over the limit costs {prm['penalty_per_unit']:g} euros)"
+                if prm.get("penalty_per_unit") is not None else "")
+        weeks = _weeks_phrase(s["weeks"])
+        if prm["measure"] == "orders":
+            text = f"{bound.capitalize()} {val} orders go {sel or 'out'}{weeks}{per}{soft}."
+        else:
+            verb = "have" if prm["measure"] == "quantity" else "cost"
+            noun = "units" if prm["measure"] == "quantity" else "euros"
+            text = f"Orders {sel}{weeks} {verb} {bound} {val} {noun}{per}{soft}."
+        return " ".join(text.split())
+    if t == "multiple_of":
+        return " ".join(f"Each order line {('of ' + prods) if s['products'] is not None else ''} {('to ' + sup) if sup else ''} is a multiple of {prm['multiple']:,} units.".split())
+    if t == "order_size_min":
+        return " ".join(f"Each order {('to ' + sup) if sup else ''}{where} has at least {prm['min_units']:,} units.".split())
+    if t == "lost_sales_max":
+        lim = f"{prm['max_units']:,} units" if "max_units" in prm else f"{prm['max_share'] * 100:g}% of the forecast"
+        return f"Lost sales of {_products_phrase(s['products'], True)}{where}{_weeks_phrase(s['weeks'])} are at most {lim} in total."
+    if t == "stock_value_max":
+        return f"The stock{where or ' in each warehouse'} is worth at most {prm['max_value']:,.0f} euros at the end of each week{_weeks_phrase(s['weeks'])}."
+    if t == "data_change":
+        return "Data change: " + "; ".join(_describe_change(k, c) for k, items in _merge_weeks(prm["changes"]).items() for c in items) + "."
+    return t
+
+
+def _merge_weeks(changes: dict) -> dict:
+    """Per-week entries with the same value (capacity, demand) read as one: 'in weeks 7 to 10'."""
+    out = {}
+    for kind, items in changes.items():
+        if kind not in ("capacity", "demand"):
+            out[kind] = items
+            continue
+        groups = {}
+        for c in items:
+            key = tuple((k, v) for k, v in c.items() if k != "week")
+            groups.setdefault(key, []).append(c["week"])
+        out[kind] = [dict(k, weeks=sorted(w)) for k, w in groups.items()]
+    return out
+
+
+def _describe_change(kind: str, c: dict) -> str:
+    lane = (lambda: f"{name_of('product', c['product'])} from {name_of('supplier', c['supplier'])}"
+            if c.get("product") is not None else f"every product from {name_of('supplier', c['supplier'])}")
+    weeks = _weeks_phrase(c.get("weeks"))
+    if kind == "price":
+        return f"{lane()} costs {c['price']:g} euros{weeks}"
+    if kind == "price_pct":
+        return f"{lane()} costs {abs(c['pct']):g}% {'more' if c['pct'] >= 0 else 'less'}{weeks}"
+    if kind == "lead_time":
+        return f"{lane()} has a lead time of {c['lead_time_weeks']} weeks"
+    if kind == "min_order_quantity":
+        return f"{lane()} has a minimum order quantity of {c['min_order_quantity']:,}"
+    if kind == "lane":
+        return (f"{name_of('supplier', c['supplier'])} delivers {name_of('product', c['product'])} at {c['price']:g} euros, "
+                f"lead time {c['lead_time_weeks']} weeks, minimum {c['min_order_quantity']:,}")
+    if kind == "capacity":
+        return f"{name_of('warehouse', c['warehouse'])} holds at most {c['capacity']:,} units{weeks}"
+    if kind == "capacity_pct":
+        return f"{name_of('warehouse', c['warehouse'])} capacity {c['pct']:+g}%{weeks}"
+    if kind == "demand":
+        return f"forecast of {name_of('product', c['product'])} in {name_of('warehouse', c['warehouse'])} is {c['quantity']:,}{weeks}"
+    if kind == "demand_pct":
+        at = name_of("retailer", c["retailer"]) if c.get("retailer") else (name_of("warehouse", c["warehouse"]) if c.get("warehouse") else "both warehouses")
+        return f"forecast of {name_of('product', c['product'])} at {at} {c['pct']:+g}%{weeks}"
+    if kind == "attribute":
+        return f"{c['entity']} {name_of(c['entity'], c['id'])}: {c['field']} is {c['value']}"
+    return kind
+
+
+def label_of(rule: dict, max_len: int = 60) -> str:
+    """Short default label for lists and for finding a rule again ("drop the Castorella closure")."""
+    r = normalize_rule(rule)
+    if r.get("label"):
+        return r["label"]
+    d = describe(r)
+    return d if len(d) <= max_len else d[: max_len - 1].rsplit(" ", 1)[0] + "…"
+
+
+# ---------------------------------------------------------------- ids and undo
+
+def next_rule_id(used_ids: list[str]) -> str:
+    """R1, R2, ... never reused inside a conversation (until /reset), even after a rule is removed, so a
+    rule id in the history always means the same rule."""
+    nums = [int(i[1:]) for i in used_ids if isinstance(i, str) and i[1:].isdigit()]
+    return f"R{max(nums, default=0) + 1}"
+
+
+def invert_ops(entry: dict) -> list[dict]:
+    """Ops that undo one approved proposal. `entry` is one item of the service's history:
+    {"proposal": n, "ops": [...]} where each remove op also carries the removed rule ("rule": {...}).
+    "Undo the last change" = invert_ops(history[-1]): remove what it added, add back what it removed
+    (with its old id)."""
+    out = [{"op": "remove", "rule_id": op["rule"]["id"]} for op in entry["ops"] if op["op"] == "add"]
+    out += [{"op": "add", "rule": op["rule"]} for op in entry["ops"] if op["op"] == "remove"]
+    return out

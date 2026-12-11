@@ -4,8 +4,11 @@ How a planner's sentence becomes a rule, in plain language. One section per rule
 the JSON they become, the edge cases, and when to ask or decline instead.
 
 - **For people:** read it to see what the system can and can't do, and why.
-- **For the parser:** the whole file can go into the LLM prompt as reference. Everything here follows `CONTRACT.md` v0.3,
-  which is the source of truth. `shared/rules.py` `validate_rule()` checks the JSON.
+- **For the parser:** the whole file can go into the LLM prompt as reference. Everything here follows `CONTRACT.md` v0.4,
+  which is the source of truth. `shared/rules.py` `validate_rule()` checks the JSON, and `shared/schema/` has it as a
+  formal JSON Schema (the OpenAI structured-outputs version is `shared/schema/parse_result.openai.json`).
+- **Worked examples:** `shared/conversation_fixtures.json` (questions, data gaps, declines, follow-ups, batches, undo)
+  and `shared/reword_fixtures.json` (each example rule said three other ways).
 
 ---
 
@@ -27,6 +30,11 @@ the JSON they become, the edge cases, and when to ask or decline instead.
 
 Always look values up in `db.sqlite` (read only). Don't trust this list for prices, lead times or which supplier
 sells what.
+
+**Names.** `rules.resolve_name(text)` maps any name, alias, SKU or typo to ids, using `shared/names.json`
+("München", "HH", "Lotavana", "oat drink", "Olive Oil 500ml", "SNK-004", "toiletries", "beverages"). An exact hit:
+use it. Only a close spelling ("Lotavanna"): use it and name the match in the reply. Two hits, or a group the data
+doesn't name ("coconut products"): resolve it from the product names, and ask if it's still unclear.
 
 ### 1.2 The rule envelope
 
@@ -56,7 +64,8 @@ sells what.
 | "January" / "February" / "March" | weeks 1–4 / 5–8 / 9–13. A week belongs to the month of its Monday. |
 | "from week 8 (on)" | `[8..13]` |
 | "every second week, starting in week 1" | order weeks 1, 3, 5, …, so ban the even weeks |
-| a date or date range | `rules.weeks_overlapping(first, last)`. A closure blocks **every week it touches**. Example: 25 Jan – 7 Feb = weeks 4, 5. |
+| a date or date range | `rules.weeks_overlapping(first, last)`. A closure blocks **every week it touches**. Example: 25 Jan – 7 Feb = weeks 4, 5; Wednesday 13 to Friday 15 January = week 2. |
+| a month **name** vs. explicit **dates** | "in April" uses the README month rule, so it has no plan week (week 13 starts 29 March). "Closed 1 to 30 April" uses the dates, so it blocks week 13 (29 March – 4 April). |
 | "from 1 February" (orders) | weeks 5–13 (`rules.week_of_date`) |
 | "less than N days of stock" (a condition) | start-of-week stock after deliveries < N days (`unless_days_below: N`) |
 | a percentage of a data value ("40% of capacity", "+6%") | a relative data change (section 3.8). Never multiply it out yourself. |
@@ -86,6 +95,19 @@ Work through these in order:
    If the rule has one clear literal reading, **use it**. An unnecessary question scores 0, and a wrong guess scores −0.5.
 5. **Not expressible** (section 4) → `decline`, saying what we can't model.
 6. Otherwise → `proposal`.
+
+Special messages:
+- **Several rules at once** (a CSV list, "three things: …"): one proposal with one `add` per rule. Leave out rows the
+  document marks as draft or cancelled, and say so. If one part needs a question or data gap, ask about that part only
+  and keep the clear rules in `pending.draft_ops`.
+- **A document contradicts the data** (an email gives 4.20 € where the data says 4.60 €). If the planner says to use
+  the document ("plan with the attached prices"), propose the `data_change` and name the old value. If the email only
+  mentions it in passing, ask, naming both values (`cause.kind: "document_vs_data"`). Never overwrite the data silently.
+- **"Never mind" / "forget that"** while a proposal is open → `decline` with `cause.kind: "withdrawn"` and no ops.
+- **"Undo the last change"** → `rules.invert_ops(history[-1])`: remove what the last approval added, and bring back
+  what it removed.
+- **Pointing at a rule** ("drop the Hamburg spend cap", "the Castorella rule") → match the active rules' `label`,
+  description and scope. If exactly one fits, remove it by id. If two fit, ask which.
 
 Replace or remove a rule only when the planner says so ("replace", "instead", "change … to", "no longer", "remove").
 Replacing is `remove` + `add`. Changing part of a rule (ex-16: "30 days in Hamburg, none in Munich") is also
@@ -296,6 +318,22 @@ cost?" The answer becomes a `surcharge` on Wiszelka.
 ---
 
 ## 5. Writing the reply text
+
+`rules.describe(rule)` gives the fixed sentence for every rule type. Use it, or write a clearer sentence that says the
+same thing. The patterns:
+
+| Type | Sentence |
+|---|---|
+| `stock_min` | "Each drink has at least 30 days of stock at the end of each week." / "Olive Oil 500 ml in Munich has at least 500 units …" |
+| `stock_max_on_arrival` | "In a week in which a new order arrives, each household product has at most 28 days of stock." |
+| `line_max` | "No order to Castorella Alimentos in weeks 6 to 8." / "… unless the product has less than 5 days of stock at the start of that week." / "No order for Munich arrives in week 9." |
+| `sum_limit` | "Orders of all products except Drinks in January cost at most 90,000 euros in total." / "Orders of Coconut Water 500 ml to Castorella Alimentos have at most 1,500 units per week." / "At most 3 orders go to Lotavana Foods in total." |
+| `multiple_of` | "Each order line to Siamelle Naturals is a multiple of 600 units." |
+| `order_size_min` | "Each order to Lotavana Foods has at least 4,000 units." |
+| `lost_sales_max` | "Lost sales of drinks are at most 2% of the forecast in total." |
+| `stock_value_max` | "The stock in Hamburg is worth at most 120,000 euros at the end of each week." |
+| `surcharge` | "Each order to Lotavana Foods costs 150 euros extra." |
+| `data_change` | "Data change: Hamburg holds at most 34,400 units in weeks 7 to 10." / "… Coconut Milk 400 ml from Lotavana Foods costs 6% more from week 5 on." |
 
 - **Proposal:** restate the rule with names and numbers: who, what, which weeks, the threshold, and anything the code
   assumed ("from week 7, the first week an order can arrive").

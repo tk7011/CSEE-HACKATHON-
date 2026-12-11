@@ -1,10 +1,17 @@
 # CONTRACT.md: the interfaces between solver, parser and service
 
-**Version 0.3** (2026-12-11). Change only via the contract process in `AGENTS.md`.
+**Version 0.4** (2026-12-11). Change only via the contract process in `AGENTS.md`.
 Plain-language guide to every rule type, with example sentences and when to ask or decline: **`docs/RULE_MANUAL.md`**
 (written so the parser can also put it into its prompt). Why v0.3 looks like this: `docs/contract-v0.3/PROPOSAL.md`.
 
 **Changelog**
+- **v0.4**: machine-checkable and conversation-complete. Formal JSON Schemas (`shared/schema/`, incl. an OpenAI strict
+  structured-outputs schema and small per-type fallbacks), wire form vs stored form (`rules.normalize_rule`,
+  `rules.to_wire`), rule `label` and `source` (provenance), ids never reused + `history` + undo (`rules.invert_ops`),
+  batch proposals, withdrawing a proposal (`cause.kind: "withdrawn"`), document-versus-data contradictions
+  (`"document_vs_data"`), `pending.draft_ops`, the name table (`shared/names.json`, `rules.resolve_name`), fixed
+  explanation sentences (`rules.describe`), conversation fixtures (21 scenarios + dates + names) and 99 rewordings of
+  the 17 example cases. All additive: every v0.3 rule is still valid.
 - **v0.3**: covers every check type `tests/checker.py` knows (the final test can only grade rules through them).
   Added: `sum_limit.per` (per week / month / order …), `stock_min.at` and `stock_min.cover_weeks`,
   `line_max.week_basis`, `lost_sales_max.max_share`, types `stock_value_max` and `surcharge`, relative data changes
@@ -18,7 +25,7 @@ The three parts never import each other's internals. They meet only through this
 | Role | Owns | Builds against |
 |---|---|---|
 | Solver | `solver/solve.py`: `solve(rules, db_path, time_limit_s)` | rule JSON (section 2), `shared/rules.py`, `shared/rules_fixtures.json` |
-| Parser (LLM) | `parsing/parse.py`: `parse(text, files, active_rules, db_path, pending)` | rule JSON, `ParseResult` (section 3), fixtures |
+| Parser (LLM) | `parsing/parse.py`: `parse(text, files, active_rules, db_path, pending, history)` | rule JSON, `ParseResult` (section 3), fixtures |
 | Service + UI | `service/server.py` (stdlib HTTP server from the kit skeleton), Dockerfile, rule store, chat UI | the two stubs, which already have the final signatures |
 
 Shared files (`shared/`):
@@ -31,6 +38,13 @@ Shared files (`shared/`):
 | `shared/tools/verify_extensions.py` | Proves the v0.3 extensions are graded by the real checker as intended (needs a basic plan file; see its docstring) |
 | `docs/RULE_MANUAL.md` | The rule types in plain language: example sentences → JSON, edge cases, when to ask / decline |
 | `shared/tools/make_fixtures.py` | Source of the fixtures (edit here, re-run, re-validate) |
+| `shared/schema/rule.schema.json`, `parse_result.schema.json` | v0.4: the formal JSON Schema of a rule and of a `ParseResult` (wire form, full ranges) |
+| `shared/schema/parse_result.openai.json`, `shared/schema/openai/rules_<type>.json` | v0.4: the same for OpenAI Structured Outputs (`strict: true`); the per-type files are a two-step fallback if the model API refuses the full one |
+| `shared/names.json` | v0.4: every name, alias and SKU → database id (`rules.resolve_name`, `rules.name_of`) |
+| `shared/conversation_fixtures.json` | v0.4: questions, data gaps, declines, conflicts, follow-ups, batches, withdraw, undo, dates, names |
+| `shared/reword_fixtures.json` | v0.4: three rewordings of every turn of the 17 example cases (expected output = the original fixture) |
+| `shared/tools/make_schema.py`, `make_names.py`, `make_conversation_fixtures.py`, `make_reword_fixtures.py` | Sources of the files above (edit there, re-run) |
+| `shared/tools/validate_conversations.py` | Proves the schemas, names, dates and conversation fixtures hold for our data (`--parser` also runs `parse()` on them) |
 
 Stubs (so everything runs end to end from hour 1; integration = replacing their bodies):
 - `parsing/parse.py`: answers the 17 example messages from the fixtures by exact text, declines anything else.
@@ -57,14 +71,28 @@ Every rule has the same envelope:
   "description": "From week 8 on, each snack has at least 35 days of stock in each warehouse.",
   "scope": { "suppliers": null, "products": [1,2,3,4,5,6], "warehouses": null, "weeks": [8,9,10,11,12,13] },
   "params": { "days": 35 },
-  "source": { "text": "One more thing: from week 8 on ...", "file": null }
+  "label": "Snacks 35 days from week 8",
+  "source": { "kind": "planner", "text": "One more thing: from week 8 on ...", "file": null,
+              "quote": "from week 8 on, snacks need 35 days in both warehouses", "evidence": null }
 }
 ```
 
-- `id`: given by the rule store on approval (the parser leaves it out for new rules).
+- `id`: given by the rule store on approval: `R1`, `R2`, … in approval order, **never reused** until `/reset`
+  (`rules.next_rule_id`), so an id in the history always means the same rule. The parser leaves it out for new rules.
+- `label` (v0.4, optional): a short name the planner can use to point at the rule ("drop the Hamburg spend cap").
+  If missing, `rules.label_of()` makes one from the description.
 - `scope`: each key is `null` (= all) or a list of integer ids. Weeks are order weeks for order rules and stock weeks for stock rules.
 - `description`: one plain sentence for the planner. It is shown in `GET /rules` and used in the explanation.
-- `source` is optional and only for display.
+- `source` (v0.4, optional, display and audit only): `kind` = `planner | document | suggestion_log | supplier_reply | news | data_fix`,
+  `text` (the message), `file`, `quote` (the sentence the rule comes from), `evidence` (bonus A: `rows_for`,
+  `rows_against`, `note`). It never changes the plan.
+- **Wire form and stored form (v0.4).** The LLM returns the **wire form**: every key of the schema present, unused ones
+  `null` (OpenAI strict mode requires all keys). The rule store keeps the **stored form**: no nulls.
+  `rules.normalize_rule()` turns wire into stored, `rules.to_wire()` the other way; `validate_rule` and
+  `rule_to_checks` accept both. `shared/schema/rule.schema.json` validates the wire form.
+- **Wording (v0.4).** `rules.describe(rule)` gives the fixed sentence for every rule type (RULE_MANUAL.md §5). The parser
+  may write a better `description` (e.g. "products with a supplier in Thailand"); the service uses `describe` when the
+  description is missing and in explanations.
 
 ### Rule types
 
@@ -139,8 +167,14 @@ The simplest correct path: call `rules.rule_to_checks(rule, data)` and turn each
 
 ```python
 def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
-          pending: dict | None = None) -> ParseResult
+          pending: dict | None = None, history: list[dict] | None = None) -> ParseResult
 ```
+
+- `history` (v0.4, optional): the approved proposals of this conversation, oldest first:
+  `[{"proposal": 3, "ops": [...]}]`, where each `remove` op also carries the removed rule (`"rule": {...}`).
+  "Undo the last change" = `rules.invert_ops(history[-1])` (remove what it added, add back what it removed, old ids).
+  Names like "the Castorella rule" or "the Hamburg cap" are matched against `label`, `description` and scope of the
+  active rules; if two rules fit, ask.
 
 - `files`: `[{"name": "policy.pdf", "content": b"..."}]` (the service decodes base64).
 - `active_rules`: the active rules with ids, in the order they were activated.
@@ -170,6 +204,17 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
 - `cause.mention` (v0.3): the names and values the reply must contain (supplier, product, rule value, field), spelled as
   in the data. **The service checks that each one appears in `text` and appends any that is missing.** The grader scores
   the cause by these words.
+- **Batches (v0.4).** One message or file can give several rules (a CSV list, "three things: …"): one `proposal` with one
+  `add` op per rule. If any part needs a question or data_gap, ask about that part only and keep the clear rules in
+  `pending.draft_ops`; the answer then completes everything in one proposal. Rows a document marks as not valid
+  (draft, cancelled) are left out, and the text says so.
+- **Withdrawing (v0.4).** "Never mind", "forget it", "cancel that" while a proposal is open: `decline` with
+  `cause.kind: "withdrawn"`, no ops; the service drops the open proposal (it was never active). The test script always
+  approves, so this matters for the chat UI only.
+- **Document versus data (v0.4).** A document states a value that differs from `db.sqlite` (a price, a lead time, a
+  minimum). If the planner tells us to use the document's value ("plan with the attached prices"), propose the
+  `data_change` and name the old value. If the document only mentions it in passing, ask: `question` with
+  `cause.kind: "document_vs_data"` naming both values, the clear rules in `draft_ops`. Never overwrite data silently.
 - `pending` is required for `question` and `data_gap`. The service stores it and passes it back with the next message.
   - `files`: attachment names; the service keeps their content and passes them to `parse()` again with the answer
     (the planner's answer comes without the file).
@@ -178,6 +223,7 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
     answer to an unneeded question), return these as a proposal and never ask again.
   - `missing` (data_gap): the values asked for. An answer that gives one becomes a `data_change` plus the original rule,
     in one proposal (ex-11).
+  - `draft_ops` (v0.4): rules already clear in the same message, added to the proposal that answers the question.
   - `questions_asked`: the test script answers at most two questions per turn; at 2, propose the best reading.
 
 Follow-up order when `pending` is set: (1) "as written" → `literal_ops`; (2) picks an option → its ops; (3) gives a
@@ -249,8 +295,10 @@ POST /message  -> r = parse(text, files, active, db, pending)
                       s = solve(candidate, db)              # solve NOW, not on approve
                       if s.status != "ok": answer decline with s.reason
                       else: store (candidate, s) as the pending proposal; answer r.type + r.text
-                  else: store r.pending; answer r.type + r.text
-POST /approve  -> active = candidate; plan = s; return {"orders", "explanation"}
+                  else: store r.pending; answer r.type + r.text    (withdrawn: also drop the open proposal)
+                  before answering: append any cause.mention word missing from r.text
+POST /approve  -> active = candidate; plan = s; history.append({"proposal": n, "ops": ops, removed rules attached})
+                  return {"orders", "explanation"}
 GET  /plan     -> the plan of the ACTIVE rules (never the candidate)
 GET  /rules    -> {"rules": active}
 ```
@@ -267,5 +315,9 @@ Local grading without the test runner: `rules.check_plan(db_path, orders, rules)
 - question / data_gap / decline turns: `expect` (accepted types), `cause`, `note` (what the text must name).
 - `answers_previous: true` marks the planner's answer to our question.
 - ex-11 turn 1 has `also_ok`: asking whether "TH" means Thailand is also accepted there.
+
+v0.4 adds `conversation_fixtures.json` (what the 17 cases don't cover: 21 scenarios plus date, month and name
+tables, checked by `tools/validate_conversations.py`) and `reword_fixtures.json` (3 rewordings per turn; the expected
+output is the original turn here; `tools/make_reword_fixtures.py --cases <folder>` writes them as runnable case files).
 
 `tools/validate_fixtures.py` checks every proposal turn: the rules expand (via `rules.rule_to_checks`) to exactly the checks and data changes in the case file. If you change the schema, re-run it.
