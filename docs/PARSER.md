@@ -15,6 +15,18 @@ type with a text that names the cause, and for a proposal `ops` whose rules pass
 - Level 3 cases attach `.eml`, `.pdf`, `.txt`, `.csv` (`examples/documents/`). Some content is not applicable.
 - The final test words rules differently: test on `eval/reworded/` too, never tune to one wording.
 
+- Contract v0.4/v0.5 (2026-12-11) gives you ready-made pieces: the OpenAI strict structured-output schema
+  (`shared/schema/parse_result.openai.json`, plus small per-type fallbacks in `shared/schema/openai/`),
+  `rules.normalize_rule` (drops the null keys strict mode forces), the name table (`shared/names.json`,
+  `rules.resolve_name`), fixed explanation sentences (`rules.describe`), `rules.suspect_values()` for data problems,
+  and `docs/RULE_MANUAL.md`, written to go into the prompt.
+- v0.5 answers: a clash with active rules is found by the service's re-solve and becomes a `question`; a new supplier
+  not in the data → `data_gap`; an unknown name → `question`; "only from X" where X doesn't sell it → `question`.
+  Full list: RULE_MANUAL.md.
+- Time and inputs: `parse()` gets 110 s (a timeout becomes a question that keeps `original_text`) and now receives
+  `history`. Test sets: `shared/rules_fixtures.json` (17 cases), `shared/conversation_fixtures.json` (22 scenarios),
+  `shared/reword_fixtures.json` (3 rewordings of every turn).
+
 ## Plan
 1. Prompt + structured output → `ops`; diff against `shared/rules_fixtures.json` for all 17 cases. The stub in
    `parsing/parse.py` already answers the 17 example messages from the fixtures; replace its body.

@@ -37,7 +37,7 @@ Read this whole file before doing anything.
 | Role | Owns | Person |
 |---|---|---|
 | **Solver** | rule types → CP-SAT constraints, solve time | _fill in_ |
-| **Parser** | message + attachments → rule JSON or one of the four answers; conflicts; data gaps | _fill in_ |
+| **Parser** | message + attachments → rule JSON or one of the four answers; conflicts; data gaps | Taha |
 | **Service** | HTTP service (`service/server.py`, from the kit skeleton), state, Dockerfile, chat UI, evaluation, README, decision log, presentation, bonus A | _fill in_ |
 
 ## Start of every session (mandatory)
@@ -47,7 +47,8 @@ Read this whole file before doing anything.
    (Claude Code loads these automatically through the SessionStart hook in `.claude/settings.json`.)
 3. Find out which person and role you serve. If unclear, ask.
 4. Read `INTERFACE.md` and the definitions in `KIT_README.md` before touching anything they define, and your role's
-   doc: `docs/SOLVER.md`, `docs/PARSER.md` or `docs/SERVICE.md`.
+   doc: `docs/SOLVER.md`, `docs/PARSER.md` or `docs/SERVICE.md`. Solver and parser: also `docs/RULE_MANUAL.md` (what
+   each rule type means and when to ask or decline).
 
 ## Ownership: never edit files you don't own
 
@@ -79,13 +80,17 @@ python tests/run_tests.py --url http://localhost:8000    # the 17 example cases 
 python tests/run_tests.py --only ex-01,ex-05             # quick check on some cases
 python tests/run_tests.py --cases eval/reworded          # our reworded cases (see eval/README.md)
 python tests/run_tests.py --max-minutes 120              # with the final test's overall time limit
+python shared/tools/validate_fixtures.py                 # contract: fixtures give the checks of all 17 cases
+python shared/tools/validate_conversations.py            # contract: conversations + rewordings vs the schemas
+python eval/test_service_guards.py                       # service: hangs/crashes still give valid answers
 docker build -t team . && docker run -p 8000:8000 --cpus=4 --memory=6g -e OPENAI_API_KEY team   # the real limits
 ```
 
 - **Score or it didn't happen.** Never claim "better" without numbers before and after: cases passed out of 17,
   and which ones changed. Paste the summary into your status file.
 - **Test in the real limits.** Solve and parse times count inside Docker with 4 CPUs, not on a fast laptop.
-  Any call near the 5-minute limit is a bug: a timeout zeroes the rest of the case.
+  Any call near the 5-minute limit is a bug: a timeout zeroes the rest of the case. Budgets in the service:
+  `/message` 270 s, `parse()` 110 s, `solve()` ≤ 120 s (target ≤ 60 s, since one message can need two solves).
 - **Reworded cases.** The final test rewords everything. Keep a set of reworded example cases and track them
   separately from the originals; a change that only helps the original wording is not an improvement.
 - The service must start and `/health` must answer before every push to `main`.

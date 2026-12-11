@@ -19,10 +19,22 @@ reference (full cost points up to +1%, zero at +10%), and finishes well inside 5
 - Data-changing rules are `data_change` rules; apply them in memory with `rules.apply_rule_changes()`, never to the file.
 - Return `status: "infeasible"` with a `reason` instead of raising: the service turns it into a decline.
 
-> [!WARNING]
-> **Startup is near the limit.** On a 4-core laptop the kit's basic solve took ~4.5 minutes (2026-12-11), and the
-> final test needs `/health` within 5 minutes of the start. Measure it in Docker with `--cpus=4` first; options:
-> cache the basic plan in a file built before the freeze, a lower `deterministic_time`, or 4 workers.
+- Contract v0.5 (2026-12-11) changes for the solver: a `>=` total counts only weeks in which an order of its
+  selection can still arrive by week 13; new type `cost_max` (total plan cost, checker check `cost_max`); new relative
+  data change `lead_time_delta` (supplier-wide changes skip lanes whose lead time is missing). Rule types and checks:
+  CONTRACT.md section 2, plain-language meaning: `docs/RULE_MANUAL.md`.
+- `docs/contract-review/scratch_solve.py` is a throwaway solver from the contract review: it turns every check from
+  `rules.rule_to_checks` into a CP-SAT constraint on the kit model and, with 20 s of deterministic time on 4 CPUs,
+  produced plans the real checker accepted for 10 rule types (`docs/contract-review.md`, "Scratch solver results").
+  A useful reference and a fallback, not reviewed team code.
+
+> [!IMPORTANT]
+> **Time budget: aim for ≤ 60 s per solve in Docker (`--cpus=4`).** The final test has about 66 turns in 120 minutes.
+> `solve()` runs in a separate worker process (`service/solve_worker.py`): respect `time_limit_s` (the service passes
+> ≤ 120 s and kills the process 30 s later) and return the best plan found as `status: "ok"`. On `infeasible` the
+> service solves a second time without the active rules (capped at 60 s) to tell a clash (question) from an impossible
+> rule (decline), so one `/message` can cost two solves. The kit planner alone takes ~55 s in Docker.
+> Startup is solved: the basic plan is cached in `service/cache/` (`/health` is 200 under 1 s).
 
 ## Plan
 1. One function per rule type, `apply_<type>(model, data, rule)`, chosen from a dict by `rule["type"]`; simplest
