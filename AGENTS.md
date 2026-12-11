@@ -37,7 +37,7 @@ Read this whole file before doing anything.
 | Role | Owns | Person |
 |---|---|---|
 | **Solver** | rule types → CP-SAT constraints, solve time | _fill in_ |
-| **Parser** | message + attachments → rule JSON or one of the four answers; conflicts; data gaps | _fill in_ |
+| **Parser** | message + attachments → rule JSON or one of the four answers; conflicts; data gaps | Taha |
 | **Service** | HTTP service (`service/server.py`, from the kit skeleton), state, Dockerfile, chat UI, evaluation, README, decision log, presentation, bonus A | _fill in_ |
 
 ## Start of every session (mandatory)
