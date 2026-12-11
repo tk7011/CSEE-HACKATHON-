@@ -1,0 +1,18 @@
+# secrets: the OpenAI key lives here, never commit it
+.env
+.env.*
+.claude/settings.local.json
+# from the kit
+__pycache__/
+*.pyc
+plan.json
+report.json
+*.original.sqlite
+.venv/
+# ours
+venv/
+.pytest_cache/
+.DS_Store
+.idea/
+.vscode/
+.superpowers/

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && echo '=== CONTRACT.md ===' && cat CONTRACT.md && for f in status/solver.md status/parser.md status/service.md; do echo \"=== $f ===\"; cat \"$f\"; done && echo '=== DECISIONS.md (last 20) ===' && tail -n 20 DECISIONS.md; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
