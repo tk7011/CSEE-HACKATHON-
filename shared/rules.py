@@ -83,8 +83,9 @@ SCOPE_KEYS = ("suppliers", "products", "warehouses", "weeks")
 
 # ---------------------------------------------------------------- validation
 
-def validate_rule(rule: dict) -> list[str]:
-    """Problems of one rule ([] = valid). Accepts the stored form and the LLM's wire form (nulls)."""
+def validate_rule(rule: dict, data: dict | None = None) -> list[str]:
+    """Problems of one rule ([] = valid). Accepts the stored form and the LLM's wire form (nulls).
+    `data` (optional, from load_data) also checks that changed lanes exist."""
     if rule.get("type") in RULE_TYPES:
         rule = normalize_rule(rule)
     p = []
@@ -148,6 +149,59 @@ def validate_rule(rule: dict) -> list[str]:
     elif t == "data_change":
         if not isinstance(prm.get("changes"), dict):
             p.append("params.changes (checker data_changes format) required")
+        else:
+            p += _change_problems(prm["changes"], data)
+    p += _range_problems(rule, data)
+    return p
+
+
+# Ids and weeks the data has (the same ranges as shared/schema/rule.schema.json). Out-of-range values used to pass
+# validate_rule and then either crash checker.py (week 14 -> KeyError) or silently select nothing.
+_ID_RANGE = {"suppliers": range(1, 7), "products": range(1, 31), "warehouses": range(1, 3), "weeks": range(1, 14)}
+# Types whose checks are per product / warehouse: rule_to_checks ignores scope.suppliers for them, so a supplier
+# filter ("safety stock for Lotavana's products") silently became "every product". The parser must list the products.
+_NO_SUPPLIER_SCOPE = ("stock_min", "stock_max_on_arrival", "lost_sales_max", "stock_value_max")
+_NON_NEGATIVE = {"days", "units", "cover_weeks", "max_units", "value", "min_units", "max_value", "above", "multiple"}
+
+
+def _range_problems(rule: dict, data: dict | None) -> list[str]:
+    p, scope, prm = [], rule.get("scope", {}), rule.get("params", {})
+    for key, allowed in _ID_RANGE.items():
+        ids = scope.get(key)
+        if isinstance(ids, list):
+            if not ids:
+                p.append(f"scope.{key} is an empty list (use null for all; an empty list selects nothing)")
+            bad = [i for i in ids if isinstance(i, int) and i not in allowed]
+            if bad:
+                p.append(f"scope.{key} has unknown ids {bad}")
+    if rule.get("type") in _NO_SUPPLIER_SCOPE and scope.get("suppliers") is not None:
+        p.append(f"scope.suppliers is ignored by {rule['type']}: list the products instead (e.g. the products the supplier offers)")
+    for k, v in prm.items():
+        if k in _NON_NEGATIVE and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
+            p.append(f"params.{k} must be a number >= 0")
+    if rule.get("type") == "surcharge" and isinstance(prm.get("amount"), (int, float)) and prm["amount"] <= 0:
+        p.append("params.amount must be > 0 (a negative surcharge rewards buying more without limit)")
+    return p
+
+
+def _change_problems(changes: dict, data: dict | None) -> list[str]:
+    """Unknown change kinds or fields were dropped silently by to_wire / ignored by the checker. With `data`,
+    also catch a price / lead time / MOQ change on a lane that does not exist (checker.apply_changes -> KeyError)."""
+    p = []
+    for kind, items in changes.items():
+        if kind not in CHANGE_KEYS:
+            p.append(f"params.changes: unknown kind {kind!r} (known: {', '.join(CHANGE_KINDS)})")
+            continue
+        if items is None:
+            continue
+        for item in items:
+            extra = set(item) - set(CHANGE_KEYS[kind])
+            if extra:
+                p.append(f"params.changes.{kind}: unknown fields {sorted(extra)}")
+            if data is not None and kind in ("price", "price_pct", "lead_time", "min_order_quantity") \
+                    and item.get("product") is not None and (item.get("supplier"), item["product"]) not in data["lanes"]:
+                p.append(f"params.changes.{kind}: supplier {item.get('supplier')} does not deliver product "
+                         f"{item['product']} (use the 'lane' kind to add a new pair)")
     return p
 
 
