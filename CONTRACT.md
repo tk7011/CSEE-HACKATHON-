@@ -1,10 +1,15 @@
 # CONTRACT.md: the interfaces between solver, parser and service
 
-**Version 0.5** (2026-12-11). Change only via the contract process in `AGENTS.md`.
+**Version 0.6** (2026-12-12). Change only via the contract process in `AGENTS.md`.
 Plain-language guide to every rule type, with example sentences and when to ask or decline: **`docs/RULE_MANUAL.md`**
 (written so the parser can also put it into its prompt). Why v0.3 looks like this: `docs/contract-v0.3/PROPOSAL.md`.
 
 **Changelog**
+- **v0.6**: optional `scope.selector` (Taha's proposal): the planner's grouping in names (`{"category": ["Drinks"]}`),
+  for display, audit and re-resolving after a data fix (`rules.resolve_selector`, `rules.selector_drift`). The ids stay
+  the only thing planned with; `validate_rule(rule, data)` refuses a selector that gives other ids. Fixtures carry
+  selectors, are written with short lists on one line, and `shared/README.md` explains how to read them. Additive:
+  every v0.5 rule is still valid.
 - **v0.5**: closes the gaps of the independent review (`docs/contract-review.md`). Conflicts the solver finds become a
   `question` (§3, §5: re-solve without the active rules); `>=` totals count only weeks in which an order can still
   arrive; new type `cost_max` (checker check `cost_max`); new relative kind `lead_time_delta`; supplier-wide lead times
@@ -41,6 +46,7 @@ Shared files (`shared/`):
 | File | What |
 |---|---|
 | `shared/rules.py` | Helpers all three use: `validate_rule` (the rule schema, in code), days to units, first arrival week, rule to checker checks, conflict and capacity pre-checks, local grading |
+| `shared/README.md` | v0.6: how to read the JSON files (ids, null = all, blocked weeks, wire vs stored form) |
 | `shared/rules_fixtures.json` | Expected parser output for every turn of the 17 example cases |
 | `shared/tools/validate_fixtures.py` | Proves the fixtures + `rules.py` give exactly the case files' checks. Run from the repo root: `python shared/tools/validate_fixtures.py` |
 | `shared/tools/verify_extensions.py` | Proves the v0.3 extensions are graded by the real checker as intended (needs a basic plan file; see its docstring) |
@@ -90,6 +96,15 @@ Every rule has the same envelope:
 - `label` (v0.4, optional): a short name the planner can use to point at the rule ("drop the Hamburg spend cap").
   If missing, `rules.label_of()` makes one from the description.
 - `scope`: each key is `null` (= all) or a list of integer ids. Weeks are order weeks for order rules and stock weeks for stock rules.
+- `scope.selector` (v0.6, optional): how the planner chose the ids, in the data's names. Keys: `category`,
+  `product_names`, `product_name_contains`, `product_supplier_country` (products with at least one supplier there) and
+  `exclude` (an object with those four keys) fill `products`; `supplier_names`, `supplier_country` fill `suppliers`;
+  `warehouse_names` fills `warehouses`. A list inside a key = any of; keys combine with AND; country codes count as
+  the country ("TH" = Thailand). The solver and the checker ignore it. `rules.resolve_selector(selector, data)` gives
+  the ids; `validate_rule(rule, data)` checks they equal the scope's (pass data with the active data changes applied);
+  `rules.selector_drift(rules, data)` lists rules whose selector gives other ids after a data fix, so they can be
+  re-proposed. Example: `"scope": {"suppliers": null, "products": [7,8,9,10,11,12], "warehouses": null, "weeks": null,
+  "selector": {"category": ["Drinks"]}}`.
 - `description`: one plain sentence for the planner. It is shown in `GET /rules` and used in the explanation.
 - `source` (v0.4, optional, display and audit only): `kind` = `planner | document | suggestion_log | supplier_reply | news | data_fix`,
   `text` (the message), `file`, `quote` (the sentence the rule comes from), `evidence` (bonus A: `rows_for`,

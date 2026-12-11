@@ -59,6 +59,28 @@ known = {(x["entity"], tuple(x["id"]), x["field"]) for x in R.suspect_values(dat
 expect("suspect_values finds the five known data problems", known == {
     ("lane", (5, 21), "lead_time_weeks"), ("lane", (6, 27), "price"), ("supplier", (3,), "country"),
     ("supplier", (4,), "country"), ("product", (29,), "shelf_life_days")}, str(known))
+# ---- v0.6 scope.selector (Taha's proposal)
+drinks = {"type": "stock_min", "description": "Drinks 30 days.", "scope": S(products=[7, 8, 9, 10, 11, 12], selector={"category": ["Drinks"]}), "params": {"days": 30}}
+expect("selector that gives the scope's ids is valid", not R.validate_rule(drinks, data), str(R.validate_rule(drinks, data)))
+expect("selector that disagrees with the ids is rejected (LLM mistake)",
+       bool(R.validate_rule(dict(drinks, scope=S(products=[7, 8], selector={"category": ["Drinks"]})), data)))
+expect("unknown category name is rejected", bool(R.validate_rule(dict(drinks, scope=S(products=[7], selector={"category": ["Drink"]})), data)))
+expect("unknown selector key is rejected", bool(R.validate_rule(dict(drinks, scope=S(products=[7], selector={"brand": ["x"]})))))
+no_drinks = {"type": "sum_limit", "scope": S(products=[p for p in range(1, 31) if p not in range(7, 13)], weeks=[1, 2, 3, 4],
+             selector={"exclude": {"category": ["Drinks"]}}), "params": {"measure": "spend", "op": "<=", "value": 90000}}
+expect("exclude: 'drinks do not count'", not R.validate_rule(no_drinks, data), str(R.validate_rule(no_drinks, data)))
+thai = R.resolve_selector({"product_supplier_country": ["Thailand"]}, data)[0]["products"]
+expect("'TH' (Siamelle) counts as Thailand", thai == [1, 2, 3, 5, 6, 7, 13, 14, 15, 19, 20], str(thai))
+expect("wire form keeps the selector and normalizes back", R.normalize_rule(R.to_wire(drinks)) == R.normalize_rule(drinks))
+expect("a rule without selector is unchanged by normalize", "selector" not in R.normalize_rule(cost)["scope"])
+expect("cost_max with a selector is rejected", bool(R.validate_rule(dict(cost, scope=S(selector={"category": ["Drinks"]})), data)))
+viet = {"id": "R1", "type": "stock_min", "scope": S(products=[3, 4, 16], selector={"product_supplier_country": ["Vietnam"]}), "params": {"days": 20}}
+mek = {"type": "data_change", "scope": S(), "params": {"changes": {"attribute": [{"entity": "supplier", "id": 3, "field": "country", "value": "Vietnam"}]}}}
+mek_ids = sorted({p for (s, p) in data["lanes"] if s == 3})
+viet["scope"]["products"] = mek_ids
+expect("selector_drift: before the country is known the selector gives other ids", "R1" in R.selector_drift([viet], data))
+expect("selector_drift: after 'Mekoralis is in Vietnam' it matches", R.selector_drift([viet], R.apply_rule_changes(data, [mek])) == {})
+
 try:
     import json
     import jsonschema
@@ -71,6 +93,7 @@ try:
             return False
     expect("schema rejects a supplier filter on stock_min", not schema_ok(MUST_FAIL["supplier filter on a stock rule (became every product)"]))
     expect("schema accepts cost_max and lead_time_delta", schema_ok(cost) and schema_ok(delta))
+    expect("schema accepts a selector", schema_ok(drinks) and schema_ok(no_drinks))
 except ImportError:
     print("skip schema checks (pip install jsonschema)")
 

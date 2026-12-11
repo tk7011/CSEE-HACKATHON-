@@ -28,6 +28,10 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
   Read the v0.5 changes in `docs/SOLVER.md`.
 - **Parser (Taha):** `parse()` gets 110 s and receives `history`; use `shared/schema/parse_result.openai.json` and
   `docs/RULE_MANUAL.md` in the prompt. Please open a PR for `parser/setup` (your name in AGENTS.md) so it lands on `main`.
+- **Parser (Taha), answer to "solve before answering":** yes, `/message` already does it (`service/server.py`
+  `handle_message` + `conflict_question`): proposal → solve now → infeasible alone = `decline`, infeasible only with
+  active rules = `question` naming them, else the plan is kept and `/approve` returns it instantly. Your
+  `scope.selector` proposal is in contract v0.6 (keys renamed slightly: `product_supplier_country`, plus `exclude`).
 - **Both:** please push work in progress to your role branch so we can integrate early.
 
 ## Contract change proposal

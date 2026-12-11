@@ -19,6 +19,8 @@ import json
 import os
 import sys
 
+import jsonfmt  # noqa: E402 (shared/tools/jsonfmt.py, next to this script)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(HERE, "..", "reword_fixtures.json")
@@ -187,7 +189,7 @@ def main():
            "cases": {cid: [{"say": t["say"], "rewordings": v} for t, v in zip(cases[cid]["turns"], REWORDS[cid])]
                      for cid in cases}}
     with open(OUT, "w") as f:
-        json.dump(doc, f, indent=1, ensure_ascii=False)
+        jsonfmt.dump(doc, f)  # short lists on one line (shared/tools/jsonfmt.py)
         f.write("\n")
     n = sum(len(v) for c in REWORDS.values() for v in c)
     print(f"wrote shared/reword_fixtures.json: {n} rewordings for {sum(len(c) for c in REWORDS.values())} turns")

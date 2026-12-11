@@ -1,4 +1,4 @@
-"""Writes the formal JSON Schemas of the contract (CONTRACT.md v0.5) into shared/schema/.
+"""Writes the formal JSON Schemas of the contract (CONTRACT.md v0.6) into shared/schema/.
 
     python shared/tools/make_schema.py
 
@@ -61,18 +61,38 @@ def ids(item):
     return nullable({"type": "array", "items": item, "minItems": 1})
 
 
+NAMES = nullable({"type": "array", "items": STR, "minItems": 1})
+# v0.6 (Taha's proposal): how the planner chose the ids, in names. Display, audit and re-resolving only; the ids
+# stay what is planned with, and rules.validate_rule (with data) checks that the selector gives exactly those ids.
+SELECTOR_PRODUCT_PROPS = {
+    "category": {**NAMES, "description": "Category names as in the data, e.g. ['Drinks'] (fills scope.products)"},
+    "product_names": {**NAMES, "description": "Product names as in the data, e.g. ['Olive Oil 500 ml']"},
+    "product_name_contains": {**NAMES, "description": "Words in the product name, e.g. ['coconut'] for 'coconut products'"},
+    "product_supplier_country": {**NAMES, "description": "Products with at least one supplier in one of these countries"},
+}
+SELECTOR = nullable(obj({
+    **SELECTOR_PRODUCT_PROPS,
+    "supplier_names": {**NAMES, "description": "Supplier names as in the data (fills scope.suppliers)"},
+    "supplier_country": {**NAMES, "description": "Suppliers in one of these countries (fills scope.suppliers)"},
+    "warehouse_names": {**NAMES, "description": "Warehouse names, e.g. ['Hamburg'] (fills scope.warehouses)"},
+    "exclude": nullable(obj(SELECTOR_PRODUCT_PROPS, "Products to leave out, e.g. {'category': ['Drinks']} for 'drinks do not count'")),
+}, "Optional: the planner's own grouping behind the id lists. A list = any of; keys combine with AND. "
+   "null keys say nothing. The id lists stay the only thing that is planned with."))
+SEL_REF = {"$ref": "#/$defs/selector"}
+
 SCOPE = obj({
     "suppliers": ids(SUPPLIER), "products": ids(PRODUCT), "warehouses": ids(WAREHOUSE), "weeks": ids(WEEK),
+    "selector": SEL_REF,
 }, "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules).")
 
 # v0.5: product-level rule types have no supplier filter (rules.py ignored it, so "safety stock for Lotavana's
 # products" silently meant every product). The key stays (strict mode needs every key) but must be null.
 SCOPE_PRODUCTS = obj({
     "suppliers": {"type": "null", "description": "Always null for this rule type: list the products instead"},
-    "products": ids(PRODUCT), "warehouses": ids(WAREHOUSE), "weeks": ids(WEEK),
+    "products": ids(PRODUCT), "warehouses": ids(WAREHOUSE), "weeks": ids(WEEK), "selector": SEL_REF,
 }, "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks.")
 NO_SUPPLIER_SCOPE = ("stock_min", "stock_max_on_arrival", "lost_sales_max", "stock_value_max")
-SCOPE_NONE = obj({k: {"type": "null"} for k in ("suppliers", "products", "warehouses", "weeks")},
+SCOPE_NONE = obj({k: {"type": "null"} for k in ("suppliers", "products", "warehouses", "weeks", "selector")},
                  "cost_max is about the whole plan: all null.")
 
 SOURCE = nullable(obj({
@@ -165,7 +185,7 @@ def rule_branch(t: str) -> dict:
     })
 
 
-DEFS = {"scope": SCOPE, "scope_products": SCOPE_PRODUCTS, "scope_none": SCOPE_NONE, "source": SOURCE, **{f"rule_{t}": rule_branch(t) for t in PARAMS}}
+DEFS = {"selector": SELECTOR, "scope": SCOPE, "scope_products": SCOPE_PRODUCTS, "scope_none": SCOPE_NONE, "source": SOURCE, **{f"rule_{t}": rule_branch(t) for t in PARAMS}}
 RULE = {"anyOf": [{"$ref": f"#/$defs/rule_{t}"} for t in PARAMS]}
 
 OPS = {"type": "array", "items": {"anyOf": [
@@ -215,9 +235,9 @@ def strip_ranges(s):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    rule_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Rule (CONTRACT.md v0.5)",
+    rule_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Rule (CONTRACT.md v0.6)",
                 "$defs": DEFS, **RULE}
-    pr_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "ParseResult (CONTRACT.md v0.5)",
+    pr_doc = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "ParseResult (CONTRACT.md v0.6)",
               "$defs": {**DEFS, "rule": RULE}, **PARSE_RESULT}
     openai_doc = {"name": "parse_result", "strict": True,
                   "schema": strip_ranges({"$defs": {**DEFS, "rule": RULE}, **PARSE_RESULT})}
@@ -226,7 +246,7 @@ def main():
     # two steps, first which rule types (plain enum), then the rules of one type with that type's small schema.
     for t in PARAMS:
         files.append((f"openai/rules_{t}.json", {"name": f"rules_{t}", "strict": True, "schema": strip_ranges(
-            {"$defs": {SCOPE_DEF[t]: DEFS[SCOPE_DEF[t]], "source": SOURCE}, **obj({"rules": {"type": "array", "items": rule_branch(t)}})})}))
+            {"$defs": {SCOPE_DEF[t]: DEFS[SCOPE_DEF[t]], "selector": SELECTOR, "source": SOURCE}, **obj({"rules": {"type": "array", "items": rule_branch(t)}})})}))
     os.makedirs(os.path.join(OUT, "openai"), exist_ok=True)
     for name, doc in files:
         with open(os.path.join(OUT, name), "w") as f:
