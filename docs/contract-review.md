@@ -4,6 +4,14 @@ Reviewer: a fresh session that did not write the contract. Goal: find real probl
 Date: 2026-12-11. Reviewed: `CONTRACT.md`, `docs/RULE_MANUAL.md`, `shared/` (rules.py, schema, fixtures, tools)
 on the PR #2 branch at `87b7a32`.
 
+## Status after v0.5
+
+Every finding below is addressed in CONTRACT.md v0.5 (decisions in `DECISIONS.md`): H1/H3 in `validate_rule` and the
+schema, H2 in CONTRACT §3/§5, M1 in `rule_to_checks` (scratch solver: "Brenkhof every week" with `weeks: null` is now
+feasible, 269,887 €), M2 by skipping missing lead times and `rules.suspect_values()`, M3 and L1–L4 in RULE_MANUAL.md
+and the new `cost_max` type / `lead_time_delta` kind (scratch solver: drinks 30 days + `cost_max` 276,000 € feasible
+and graded by the real `cost_max` check). Regression checks: `shared/tools/check_validate_rule.py`.
+
 ## Bottom line
 
 The contract is in good shape. The core is right: every rule type expands to the real `checker.py` checks, both

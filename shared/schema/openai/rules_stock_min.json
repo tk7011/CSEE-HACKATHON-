@@ -3,17 +3,12 @@
  "strict": true,
  "schema": {
   "$defs": {
-   "scope": {
+   "scope_products": {
     "type": "object",
     "properties": {
      "suppliers": {
-      "type": [
-       "array",
-       "null"
-      ],
-      "items": {
-       "type": "integer"
-      }
+      "type": "null",
+      "description": "Always null for this rule type: list the products instead"
      },
      "products": {
       "type": [
@@ -50,7 +45,7 @@
      "weeks"
     ],
     "additionalProperties": false,
-    "description": "null = all. Lists are ids; filters combine with AND. Weeks are order weeks (stock weeks for stock rules)."
+    "description": "null = all. Lists are ids; filters combine with AND. Weeks are stock weeks."
    },
    "source": {
     "type": [
@@ -165,7 +160,7 @@
        "description": "One plain sentence with names, not ids"
       },
       "scope": {
-       "$ref": "#/$defs/scope"
+       "$ref": "#/$defs/scope_products"
       },
       "params": {
        "type": "object",
