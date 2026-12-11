@@ -1,10 +1,13 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-11 23:58 (CET) by Claude Code
+**Updated:** 2026-12-12 00:45 (CET) by Claude Code
 
 ## Now
-- Chat UI at `GET /` (`ui/index.html`, PR 8). Next: eval score log.
-- Docs brought up to date with today's merged work (contract v0.5, service hardening).
+- Evaluation + delivery scaffolding (this PR): `service/llm.py` (OpenAI config + client with retry/deadline),
+  `eval/run_eval.py` (score log incl. 51 reworded cases), `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`,
+  `EVALUATION.md`, jury `README.md`, `docs/DEMO_SCRIPT.md`, `docs/presentation/SLIDES_OUTLINE.md`,
+  `docs/CODE_WALKTHROUGH.md`.
+- Kit removal and integration of the real parser/solver are on hold (Iram, 2026-12-12).
 
 ## Done (today)
 - Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
@@ -19,14 +22,18 @@
   impossible.
 
 ## Last score
-`Examples 11.1% (stubs), 0 failed calls, Docker --cpus=4 --memory=6g, --max-minutes 120`. Reworded: not run yet.
+`Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
+Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /health 1.6 s, 76 MiB).
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
 - **Solver:** aim for ≤ 60 s per solve in Docker (one `/message` can need two solves; ~66 turns in 120 min).
   Respect `time_limit_s` (≤ 120 s, killed 30 s later), return the best plan found as `status: "ok"`. Startup is solved.
   Read the v0.5 changes in `docs/SOLVER.md`.
-- **Parser (Taha):** `parse()` gets 110 s and receives `history`; use `shared/schema/parse_result.openai.json` and
+- **Parser (Taha):** call OpenAI through `service/llm.py` (`llm.chat_json(messages, schema=..., deadline_s=90)`,
+  on `llm.LLMError` return `llm.fallback_answer(text, str(error))`): models, key, retries and deadline are handled
+  there. If you'd rather have it in `shared/`, say so and we move it via the contract process.
+  `parse()` gets 110 s and receives `history`; use `shared/schema/parse_result.openai.json` and
   `docs/RULE_MANUAL.md` in the prompt. Please open a PR for `parser/setup` (your name in AGENTS.md) so it lands on `main`.
 - **Both:** please push work in progress to your role branch so we can integrate early.
 
@@ -34,7 +41,7 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 - none
 
 ## Next
-1. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
-   once the real parser lands; log scores in `eval/scores.md`.
-2. Bonus A, presentation.
+1. Once the real parser/solver land: `python eval/run_eval.py --url … --set both --docker`, fill `EVALUATION.md` §4–5.
+2. Set the allowed model names in `service/llm.py` when the organisers announce them.
+3. Rehearse `docs/DEMO_SCRIPT.md` with the real parts; build slides from the outline; bonus A.
 3. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).

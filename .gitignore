@@ -16,3 +16,4 @@ venv/
 .idea/
 .vscode/
 .superpowers/
+eval/last_report_*.json
