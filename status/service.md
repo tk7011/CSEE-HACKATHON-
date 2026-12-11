@@ -3,10 +3,13 @@
 **Updated:** 2026-12-11 23:58 (CET) by Claude Code
 
 ## Now
-- Chat UI (`ui/`, served by the service) in progress.
+- Chat UI at `GET /` (`ui/index.html`, PR 8). Next: eval score log.
 - Docs brought up to date with today's merged work (contract v0.5, service hardening).
 
-## Done (today, all merged into `main`)
+## Done (today)
+- Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
+  plan grid (product × supplier/warehouse × week, changes vs previous plan highlighted), cost/lines/units deltas,
+  active rules with their JSON, two-click reset. Service adds `cost` to the plan JSON and serves `/ui/names.json`.
 - Contract v0.2 → v0.5 (PRs 1, 2, 5): 11 rule types, JSON Schemas incl. OpenAI strict, `docs/RULE_MANUAL.md`,
   22 conversation fixtures, 99 rewordings; v0.5 = clash → question, `>=` totals only in orderable weeks, `cost_max`,
   `lead_time_delta`, `suspect_values()`, stricter `validate_rule`.
@@ -31,8 +34,7 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 - none
 
 ## Next
-1. Chat UI.
-2. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
+1. Write the reworded cases out (`python shared/tools/make_reword_fixtures.py --cases eval/reworded`) and run them
    once the real parser lands; log scores in `eval/scores.md`.
-3. Bonus A, presentation.
-4. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).
+2. Bonus A, presentation.
+3. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).

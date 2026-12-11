@@ -198,8 +198,9 @@ class State:
         self.history = []        # approved proposals, oldest first (CONTRACT.md v0.4, for undo)
         self.next_id = 1         # R1, R2, ... never reused until /reset
         if self.basic is not None:
-            self.plan = {"orders": self.basic["orders"], "explanation": "The basic plan, without rules."}
             self.cost = self.basic.get("cost")
+            self.plan = {"orders": self.basic["orders"], "explanation": "The basic plan, without rules.",
+                         "cost": self.cost}  # extra field for the chat UI; the checker ignores it
         else:
             self.plan = {"orders": [], "explanation": "The basic plan is not ready yet."}
             self.cost = None
@@ -420,7 +421,7 @@ def handle_approve(state: State) -> dict:
     state.history.append({"proposal": len(state.history) + 1, "ops": proposal["ops"]})
     state.rules, state.next_id = proposal["rules"], proposal["next_id"]
     state.cost = proposal["solution"].get("cost")
-    state.plan = {"orders": proposal["solution"]["orders"], "explanation": explanation}
+    state.plan = {"orders": proposal["solution"]["orders"], "explanation": explanation, "cost": state.cost}
     return state.plan
 
 
@@ -430,6 +431,7 @@ STATE = State()
 LOCK = threading.Lock()   # one POST at a time: the conversation is sequential
 READY = threading.Event()
 UI_FILE = REPO / "ui" / "index.html"
+NAMES_FILE = REPO / "shared" / "names.json"  # product/supplier/warehouse names for the chat UI
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -474,6 +476,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"rules": list(STATE.rules)})
             elif path in ("/", "/ui") and UI_FILE.exists():
                 self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
+            elif path == "/ui/names.json" and NAMES_FILE.exists():
+                self.reply(NAMES_FILE.read_bytes())
             else:
                 self.reply({"error": "unknown path"}, 404)
         except Exception:
