@@ -1,8 +1,17 @@
 # CONTRACT.md: the interfaces between solver, parser and service
 
-**Version 0.2** (2026-12-11). Change only via the contract process in `AGENTS.md`.
-v0.2 replaces the v0.1 sketch: it fixes the rule JSON, answers v0.1's open questions (replace/remove = `ops`,
-data-changing rules = `data_change`, check types per rule type) and is proven against all 17 example cases.
+**Version 0.3** (2026-12-11). Change only via the contract process in `AGENTS.md`.
+Plain-language guide to every rule type, with example sentences and when to ask or decline: **`docs/RULE_MANUAL.md`**
+(written so the parser can also put it into its prompt). Why v0.3 looks like this: `docs/contract-v0.3/PROPOSAL.md`.
+
+**Changelog**
+- **v0.3**: covers every check type `tests/checker.py` knows (the final test can only grade rules through them).
+  Added: `sum_limit.per` (per week / month / order …), `stock_min.at` and `stock_min.cover_weeks`,
+  `line_max.week_basis`, `lost_sales_max.max_share`, types `stock_value_max` and `surcharge`, relative data changes
+  (`price_pct`, `demand_pct`, `capacity_pct`, supplier-wide lanes), calendar helpers, `min_lost_sales` and wider
+  conflict / impossibility pre-checks; `ParseResult` gets `cause.mention`, `pending.files/options/literal_ops/missing/questions_asked`.
+  All additive: every v0.2 rule is still valid and expands to the same checks. Decisions D1–D8 in `DECISIONS.md`.
+- **v0.2**: replaced the v0.1 sketch: fixed rule JSON, `ops` for replace/remove, `data_change`, proven against all 17 example cases.
 
 The three parts never import each other's internals. They meet only through this contract:
 
@@ -19,6 +28,8 @@ Shared files (`shared/`):
 | `shared/rules.py` | Helpers all three use: `validate_rule` (the rule schema, in code), days to units, first arrival week, rule to checker checks, conflict and capacity pre-checks, local grading |
 | `shared/rules_fixtures.json` | Expected parser output for every turn of the 17 example cases |
 | `shared/tools/validate_fixtures.py` | Proves the fixtures + `rules.py` give exactly the case files' checks. Run from the repo root: `python shared/tools/validate_fixtures.py` |
+| `shared/tools/verify_extensions.py` | Proves the v0.3 extensions are graded by the real checker as intended (needs a basic plan file; see its docstring) |
+| `docs/RULE_MANUAL.md` | The rule types in plain language: example sentences → JSON, edge cases, when to ask / decline |
 | `shared/tools/make_fixtures.py` | Source of the fixtures (edit here, re-run, re-validate) |
 
 Stubs (so everything runs end to end from hour 1; integration = replacing their bodies):
@@ -59,13 +70,15 @@ Every rule has the same envelope:
 
 | `type` | `params` | Meaning (README definitions) | Checker check | Seen in |
 |---|---|---|---|---|
-| `stock_min` | `{"days": N}` or `{"units": N}` | End-of-week stock ≥ N days (S×91 ≥ N×sum of 13 forecasts) or ≥ N units. Applies only from the **first week a new order can arrive** (1 + smallest lead time of the product) and only within `scope.weeks`. | `end_stock_min` | ex-01, 03, 05, 09, 11, 12, 13, 16, 17 |
+| `stock_min` | one of `{"days": N}`, `{"units": N}`, `{"cover_weeks": N}`; optional `"at": "end"` (default) \| `"start"` | End-of-week stock ≥ N days (S×91 ≥ N×sum of 13 forecasts) or ≥ N units. Applies only from the **first week a new order can arrive** (1 + smallest lead time of the product) and only within `scope.weeks`. `cover_weeks`: ≥ the forecast of the next N weeks (no bound in week 13). `at: "start"`: start-of-week stock after deliveries. | `end_stock_min` / `start_stock_min` | ex-01, 03, 05, 09, 11, 12, 13, 16, 17 |
 | `stock_max_on_arrival` | `{"days": N}` or `{"units": N}` | In a week where a **new** order arrives, start-of-week stock after deliveries ≤ N days. Existing stock and open orders alone never break it. | `start_stock_max_on_arrival` | ex-12, 16 |
-| `line_max` | `{"max_units": 0, "unless_days_below": null \| N}` | Each order line (supplier × product × warehouse × order week) in scope is ≤ `max_units`. `0` = do not order (closure, rhythm). With `unless_days_below: N` the cap does not apply when start-of-week stock in the order week is **below** N days. | `line_max` | ex-02, 04, 07, 08, 16 |
-| `sum_limit` | `{"measure": "quantity"\|"spend"\|"orders", "op": "<="\|">=", "value": X, "penalty_per_unit": null}` | Total over the order lines in scope, counted in the **order week**. Spend = qty × price of that week (after price changes), no order cost, no open orders. `orders` counts supplier × warehouse × week. With `penalty_per_unit` it is soft: each unit over the limit costs that many euros. | `sum` | ex-06, 14, 16 |
+| `line_max` | `{"max_units": 0, "unless_days_below": null \| N, "week_basis": "order" \| "arrival"}` | Each order line (supplier × product × warehouse × order week) in scope is ≤ `max_units`. `0` = do not order (closure, rhythm). With `unless_days_below: N` the cap does not apply when start-of-week stock in the order week is **below** N days. `week_basis: "arrival"`: `scope.weeks` are **delivery** weeks; the order week is arrival − lead time per lane (default `order`, the README rule). | `line_max` | ex-02, 04, 07, 08, 16 |
+| `sum_limit` | `{"measure": "quantity"\|"spend"\|"orders", "op": "<="\|">=", "value": X, "penalty_per_unit": null, "per": null \| [...]}` | Total over the order lines in scope, counted in the **order week**. Spend = qty × price of that week (after price changes), no order cost, no open orders. `orders` counts supplier × warehouse × week. With `penalty_per_unit` it is soft: each unit over the limit costs that many euros. `per`: one total **per group**, any of `supplier`, `product`, `warehouse`, `week`, `month` (not week and month together); e.g. `["week"]` = "per week", `["supplier","warehouse","week"]` = "per order". | `sum` (one per group) | ex-06, 14, 16 |
 | `multiple_of` | `{"multiple": N}` | Each order line in scope is a multiple of N. | `multiple` | ex-10, 16 |
 | `order_size_min` | `{"min_units": N}` | Each order (supplier × warehouse × week) in scope has ≥ N units in total. | `order_size_min` | checker only |
-| `lost_sales_max` | `{"max_units": N}` | Lost sales of the products/warehouses/weeks in scope together ≤ N. | `lost_sales_max` | checker only |
+| `lost_sales_max` | `{"max_units": N}` or `{"max_share": 0..1}` | Lost sales of the products/warehouses/weeks in scope together ≤ N (share: of the forecast in scope, rounded down). Check `rules.min_lost_sales` first: some lost sales happen in every plan. | `lost_sales_max` | checker only |
+| `stock_value_max` | `{"max_value": €, "unit_value": "lowest_price"}` | End-of-week stock value of each warehouse in scope ≤ €, valued at each product's lowest purchase price. | `stock_value_max` | checker only |
+| `surcharge` | `{"measure": "quantity"\|"spend"\|"orders", "amount": €, "above": 0}` | A rule that only adds a cost: each unit / euro of spend / order in scope above `above` costs `amount` euros (fees, customs, an order-cost rise). | `sum` with `penalty` (graded via the total cost) | checker only |
 | `data_change` | `{"changes": {...}}` | Changes a value in the data. All calculations use the changed value. No check of its own. | via `data_changes` | ex-15 (and ex-11 as a fix) |
 
 `data_change.changes` uses the checker's format exactly. Kinds:
@@ -82,9 +95,28 @@ Every rule has the same envelope:
 }
 ```
 
-`price.weeks` is optional (no weeks = all weeks). `capacity` is always per week. `lane` adds or replaces a supplier-product pair. `attribute` is ours, not the checker's: it fixes a descriptive value (a country, a category) that only matters when the parser resolves scopes. `rules.apply_rule_changes()` applies all of them.
+`price.weeks` is optional (no weeks = all weeks). `capacity` is always per week. `lane` adds or replaces a supplier-product pair. `attribute` is ours, not the checker's: it fixes a descriptive value (a country, a category) that only matters when the parser resolves scopes.
 
-Not seen in the examples, but the checker knows them: `stock_value_max` (stock value of a warehouse) and `cost_max` (a rule that only adds a cost). We add a type only when a rule needs it.
+v0.3 relative kinds (ours; the parser copies the planner's numbers, code does the arithmetic):
+
+```json
+{
+  "price_pct":    [{"supplier": 1, "product": 14, "pct": 6, "weeks": [5,6,7,8,9,10,11,12,13]}],
+  "demand_pct":   [{"product": 23, "retailer": 5, "weeks": [6,7], "pct": 30}],
+  "capacity_pct": [{"warehouse": 1, "weeks": [7,8,9,10], "pct": -60}],
+  "lead_time":    [{"supplier": 1, "product": null, "lead_time_weeks": 8}]
+}
+```
+
+`product: null` (price_pct, lead_time, min_order_quantity) = every lane of the supplier. `demand_pct` takes a `warehouse`
+(null = both) or a `retailer` (changes only that retailer's share of its warehouse). `weeks` optional = all weeks.
+`rules.apply_rule_changes()` applies the rules one after the other (later wins), each against the data as changed by
+the earlier ones; `rules.absolute_changes()` gives the checker-format dict. Rounding: prices 6 decimals, demand whole
+units, capacity and shares down.
+
+Kinds the checker cannot apply (initial stock, order / storage / shortage cost, open orders, a lead time that depends on
+the week) cannot be graded, so no final-test proposal can need them: decline, except an order-cost rise, which is a
+`surcharge` on `orders`.
 
 ### How the solver uses a rule
 
@@ -95,7 +127,11 @@ Not seen in the examples, but the checker knows them: `stock_value_max` (stock v
 | `line_max` | `quantity[s,p,w,wk] <= max` (0 = drop the variable); with an exception: enforced only if `start_stock[p,w,wk] >= below` |
 | `sum_limit` | linear sum over `quantity` (× price for spend, over `order_placed` for orders) |
 | `multiple_of` | `quantity == N × k`, k a new int variable |
-| `data_change` | apply to the data before `build_model()` |
+| `stock_min` with `at: "start"` | `start_stock[p,w,wk] >= units` |
+| `lost_sales_max` | linear sum over the model's lost-sales variables |
+| `stock_value_max` | `sum(end_stock[p,w,wk] × unit_value[p]) <= max` per warehouse and week |
+| `surcharge` / soft `sum_limit` | new var `over >= total − value`, `over >= 0`; objective `+= penalty × over` |
+| `data_change` | apply to the data before `build_model()` (`rules.apply_rule_changes`) |
 
 The simplest correct path: call `rules.rule_to_checks(rule, data)` and turn each check item into a constraint. Then the solver enforces exactly what is graded.
 
@@ -118,15 +154,35 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
   "text": "For the planner. In question/data_gap/decline it names the cause: product, supplier, rule or value.",
   "ops": [ {"op": "add", "rule": { ...rule without id... }},
            {"op": "remove", "rule_id": "R1"} ],
-  "cause": { "kind": "conflict | ambiguous | missing_value | wrong_value | impossible | unsupported",
-             "rules": ["R1"], "suppliers": [3], "products": [1,2], "field": "Supplier.Country" },
-  "pending": { "original_text": "...", "question": "...", "draft_ops": [] }
+  "cause": { "kind": "conflict | ambiguous | missing_value | wrong_value | impossible | unsupported | out_of_horizon",
+             "rules": ["R1"], "suppliers": [3], "products": [1,2], "field": "Supplier.Country",
+             "mention": ["Mekoralis Trading", "country"] },
+  "pending": { "original_text": "...", "files": ["policy.pdf"], "question": "...",
+               "options": [ {"label": "skip snacks", "ops": [ ... ]} ],
+               "literal_ops": [ ... ],
+               "missing": [ {"entity": "supplier", "id": 3, "field": "country"} ],
+               "questions_asked": 1 }
 }
 ```
 
 - `ops` is only filled for a `proposal`. **Replace** = `remove` + `add`. **Remove** = only `remove`. Changing part of a rule (ex-16 turn 4: "30 days in Hamburg, none in Munich") = remove the old rule and add the new one.
 - `cause` is required for `question`, `data_gap` and `decline`. The service puts it in the logs; the grader only reads `text`, and it looks for the **names**, so `text` must spell out the supplier, the product, the rule value (e.g. "45 days", "snacks") or the field.
+- `cause.mention` (v0.3): the names and values the reply must contain (supplier, product, rule value, field), spelled as
+  in the data. **The service checks that each one appears in `text` and appends any that is missing.** The grader scores
+  the cause by these words.
 - `pending` is required for `question` and `data_gap`. The service stores it and passes it back with the next message.
+  - `files`: attachment names; the service keeps their content and passes them to `parse()` again with the answer
+    (the planner's answer comes without the file).
+  - `options`: the readings offered, each with its ops, so "the first one" needs no new reading.
+  - `literal_ops`: the literal reading. When the answer is "Apply the rule exactly as I wrote it." (the test script's
+    answer to an unneeded question), return these as a proposal and never ask again.
+  - `missing` (data_gap): the values asked for. An answer that gives one becomes a `data_change` plus the original rule,
+    in one proposal (ex-11).
+  - `questions_asked`: the test script answers at most two questions per turn; at 2, propose the best reading.
+
+Follow-up order when `pending` is set: (1) "as written" → `literal_ops`; (2) picks an option → its ops; (3) gives a
+missing value → `data_change` + original rule, scopes re-resolved; (4) changes the rule → parse `original_text` + answer;
+(5) unrelated → drop `pending`, parse as a new message.
 
 ### When to answer what
 
@@ -137,7 +193,14 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
 | Two readings lead to different plans | `question` | ex-11 turn 0 is also accepted as a question |
 | The new rule contradicts an active rule (`rules.find_conflicts()`) | `question`, naming the active rule and its value | ex-12 turn 1 ("45 days of snacks") |
 | No plan can satisfy the rules (`rules.impossible_reason()`, or the solver says infeasible) | `decline`, saying why | ex-13 turn 0 (90 days > capacity) |
-| A rule we cannot express | `decline` | — |
+| A rule we cannot express (no checker check fits: see `docs/RULE_MANUAL.md`, "Always decline") | `decline` | — |
+| The rule only acts after week 13 ("+10% from April") | `proposal` that changes nothing, saying so | — |
+
+**Conflict** = the new rule and an active rule **cannot both hold** (`rules.find_conflicts`: min above max, a `>=`
+total above a `<=` total on the same selection; or the solver is infeasible only together with an active rule).
+A stricter or looser rule of the same type that can hold together with the old one is **not** a conflict: propose it,
+both stay active, and say which one binds. A new `data_change` on a value set earlier: propose it, later wins, name the
+old value. Only "replace", "instead", "change … to", "no longer" remove a rule (`remove` + `add`).
 
 Do **not** ask when the rule is clear: an unnecessary question scores 0, a guessed wrong proposal scores −0.5. When in doubt between asking and a clear literal reading, use the literal reading.
 

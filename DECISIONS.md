@@ -11,3 +11,12 @@ Format: `YYYY-MM-DD HH:MM | who | decision | why`
 2026-12-11 | Iram | CONTRACT.md v0.2 replaces the v0.1 sketch: rule JSON (8 types, scope + params), parse() returns ops/cause/pending, solve() returns status | Answers v0.1's open questions; validate_fixtures.py proves it gives exactly the checks of all 17 example cases
 2026-12-11 | Iram | Rule schema lives in code (shared/rules.py validate_rule), not shared/rule_schema.json | One source of truth next to the helpers that use it
 2026-12-11 | Iram | The service solves inside /message and /approve only activates the stored result | An infeasible rule becomes a decline before approval, and /approve is instant
+2026-12-11 | Iram | CONTRACT.md v0.3: extensions P1-P10 adopted (sum_limit.per, stock_min.at/cover_weeks, line_max.week_basis, lost_sales_max.max_share, stock_value_max, surcharge, relative data changes, calendar helpers, min_lost_sales, wider conflict checks) | The final test can only grade through checker.py's checks; v0.3 covers all of them. Analysis: docs/contract-v0.3/PROPOSAL.md
+2026-12-11 | Iram | D2: stock_value_max values stock at each product's lowest purchase price; ask if the planner names another basis | The checker takes unit values from the case; this is the README's remaining-stock basis
+2026-12-11 | Iram | D3: a closure blocks every week it touches (rules.weeks_overlapping "any_day") | An order placed in a partly closed week could not be taken
+2026-12-11 | Iram | D4: cover_weeks sets no minimum in week 13 | Nothing is forecast after the plan
+2026-12-11 | Iram | D5: a lost-sales limit below the unavoidable lost sales (rules.min_lost_sales) gets a question offering the first possible week | A wrong proposal scores -0.5; ex-13 accepts a question for an impossible rule
+2026-12-11 | Iram | D6: relative changes round prices to 6 decimals, demand to whole units, capacity and shares down | Deterministic, matches ex-15 (40% of 86,000 = 34,400)
+2026-12-11 | Iram | D7: a conflict means two rules cannot both hold; a stricter or looser rule of the same type is a proposal and both stay active | Brief: "If both cannot hold, the system asks"; it replaces only when the planner says so
+2026-12-11 | Iram | D8: a rule that only acts after week 13 is a proposal that changes nothing, said in the text | Such a plan obeys the rule
+2026-12-11 | Iram | docs/RULE_MANUAL.md: plain-language guide to every rule type, usable in the parser prompt | One reference for people and the LLM

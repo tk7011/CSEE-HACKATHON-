@@ -85,7 +85,7 @@ def main():
                     else:
                         print("   ours:", m, "\n   case:", t)
                 bad += 1
-            dc = R.data_changes_of(rules); dc.pop("attribute", None)
+            dc = R.absolute_changes(base, rules)
             if dc != (turn["after_approval"].get("data_changes") or {}):
                 print(f"FAIL {tag}: data_changes {dc} vs {turn['after_approval'].get('data_changes')}"); bad += 1
             print(f"  ok {tag}: proposal, active {sorted(active)}")

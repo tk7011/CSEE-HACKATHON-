@@ -1,8 +1,9 @@
 # Contract v0.3 proposal: harden the rule schema for rules we have not seen
 
-**Status:** proposal for review by Iram (contract owner). Nothing in `CONTRACT.md` or `shared/` changes until it is approved.
-**Base:** CONTRACT.md v0.2 (PR #1). **Prototype:** `rules_ext.py` (extends `shared/rules.py`, changes nothing in it).
-**Evidence:** `verify_extensions.py` grades each proposed shape with the kit's real `tests/checker.py`: 28 of 28
+**Status: adopted as CONTRACT.md v0.3** (2026-12-11; D1–D8 accepted as recommended, see `DECISIONS.md`). This file is
+the analysis behind it. The prototype `rules_ext.py` is now part of `shared/rules.py`, and `verify_extensions.py` moved to
+`shared/tools/`. The plain-language guide is `docs/RULE_MANUAL.md`.
+**Evidence (at proposal time):** `verify_extensions.py` grades each proposed shape with the kit's real `tests/checker.py`: 28 of 28
 expectations pass, and `shared/tools/validate_fixtures.py` still matches all 17 example cases.
 
 ## 0. Summary
