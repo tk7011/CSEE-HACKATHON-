@@ -30,6 +30,7 @@ and failed calls / time (must be 0 / well inside 120 min).
 | Examples | 17 (kit) | 33 | The organisers' wording | `python eval/run_eval.py --start` |
 | Reworded | 51 = 17 × 3 | 99 | Same meaning, other words: synonyms (beverages), other names (München, HH), dates instead of weeks, weeks of stock instead of days, casual and formal tone | `python eval/run_eval.py --start --set reworded` |
 | Extended | 52 new | 86 | New rules and rule types, 11 new documents, data gaps, conflicts, impossible and unsupported rules, two more 10-turn cases; reference costs from really solving (calibrated within 0.3% of the organisers' on the kit cases). See `eval/extended/README.md` | `python eval/run_eval.py --start --set extended` |
+| Extended reworded | 104 = 52 × 2 | 172 | The extended cases in other words: terse/typos/HH, formal/numbers in words/München/German dates | `python eval/run_eval.py --start --set extended-reworded` |
 | Contract fixtures | 17 cases, 22 conversations | – | The rule JSON for every example turn reproduces exactly the checker's checks | `python shared/tools/validate_fixtures.py`, `validate_conversations.py` |
 | Service guards | – | – | A hanging, crashing or out-of-memory parse/solve still gives a valid answer in time; odd input; byte-exact `/reset` | `python eval/test_service_guards.py`, `eval/smoke_test.py` |
 | OpenAI client | – | – | Retry on 429/5xx, fallback model, no retry on auth/quota, hard deadline, key never in errors | `python eval/test_llm_client.py` |

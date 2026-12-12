@@ -117,7 +117,23 @@ def main() -> int:
             else:
                 if "after_approval" in turn:
                     bad("non-proposal turn with after_approval", i)
-    print(f"{len(files)} cases, {n_turns} turns, {n_plans} reference plans re-graded with tests/checker.py")
+    # 5: two rewordings for every turn, matching today's wording, different from it and from each other
+    from rewords import REWORDS
+    seen = set()
+    for path in files:
+        case = json.loads(path.read_text())
+        for i, turn in enumerate(case["turns"], 1):
+            entry = REWORDS.get((case["id"], i))
+            if not entry or entry[0] != turn["say"]:
+                problems.append(f"{case['id']} turn {i}: rewords.py missing or out of date")
+                continue
+            if len({*entry}) != 3 or seen & set(entry[1:]):
+                problems.append(f"{case['id']} turn {i}: rewordings must differ from the original and from all others")
+            seen |= set(entry[1:])
+    if len(REWORDS) != n_turns:
+        problems.append(f"rewords.py has {len(REWORDS)} entries for {n_turns} turns")
+    print(f"{len(files)} cases, {n_turns} turns, {n_plans} reference plans re-graded with tests/checker.py, "
+          f"{2 * len(REWORDS)} rewordings checked")
     for p in problems:
         print("FAIL", p)
     print("OK" if not problems else f"{len(problems)} problems")
