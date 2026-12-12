@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Purchase planner · rule chat</title>
+<title>Agnes · purchase planning agent</title>
 <!--
   Demo UI for the planner. One file, no build step. The only outside request is the web font
   (Plus Jakarta Sans from Google Fonts); without internet the page falls back to the system font.
@@ -12,6 +12,9 @@
   track B GET /bonus/b, GET /bonus/b/found, POST /bonus/b/find, /bonus/b/scenario and /bonus/b/propose.
   The automated test never uses this page; it is for the demo.
 
+  Look: after spherecast.ai (near-black, a light-blue horizon glow, small mono labels, pill buttons).
+  Agnes is the name of our agent. Extra UI-only calls: GET /history, GET /proposal, POST /undo.
+
   Five tabs: Chat, All orders, Active rules, Supplier news, Notifications. Notifications are built in the
   browser from the track B analysis (risk to the plan, supplier answers, live news); the three most urgent
   unread ones pop up at the top right when the page opens. Idea throughout: the short version first, details
@@ -19,13 +22,15 @@
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* Deep navy base; one blue accent; status colours tuned for a dark background (text contrast >= 4.5:1). */
-    --bg: #0b1426; --s1: #111d33; --s2: #172742; --s3: #1f3253; --line: #263b5e; --line2: #31496f;
-    --ink: #e8eefa; --muted: #9aabc7; --faint: #6f82a3;
-    --accent: #2f6bff; --accent-hi: #4a80ff; --accent-ink: #fff; --accent-text: #8db4ff; --accent-soft: rgba(79, 140, 255, .14);
+    /* After spherecast.ai: near-black with a hint of blue, light text, one light-blue accent with a glow;
+       status colours tuned for a dark background (text contrast >= 4.5:1). */
+    --bg: #0b0d12; --s1: #12151d; --s2: #181c26; --s3: #212635; --line: #252b3a; --line2: #343c50;
+    --ink: #e7e9ee; --muted: #9ca3b3; --faint: #6c7486;
+    --accent: #9ac8ff; --accent-hi: #b9d9ff; --accent-ink: #0b0d12; --accent-text: #9ac8ff; --accent-soft: rgba(154, 200, 255, .12);
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     --red: #ff7a7a; --red-bg: rgba(255, 106, 106, .13); --red-line: rgba(255, 106, 106, .45);
     --amber: #ffc861; --amber-bg: rgba(255, 196, 87, .12); --amber-line: rgba(255, 196, 87, .4);
     --orange: #ffa06b; --orange-bg: rgba(255, 150, 95, .12);
@@ -37,7 +42,8 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 80% -10%, #16305e 0%, transparent 60%), var(--bg); background-attachment: fixed; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1100px 500px at 50% -12%, rgba(64, 120, 220, .22) 0%, transparent 60%), var(--bg); background-attachment: fixed; }
+  .eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
   svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2);
            color: var(--ink); padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
@@ -45,7 +51,8 @@
   button:hover:not(:disabled) { background: var(--s3); }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.primary { background: linear-gradient(180deg, #d6e8ff, var(--accent)); border-color: var(--accent); color: var(--accent-ink); font-weight: 600;
+                   border-radius: 999px; box-shadow: 0 0 18px rgba(154, 200, 255, .25); }
   button.primary:hover:not(:disabled) { background: var(--accent-hi); }
   button.link { border: 0; background: none; color: var(--accent-text); padding: 2px 0; font-weight: 600; }
   button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
@@ -57,10 +64,12 @@
 
   /* ---------- top bar with the five tabs ---------- */
   header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 12px 24px;
-           background: rgba(11, 20, 38, .85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+           background: rgba(11, 13, 18, .82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4a80ff, #7b5cff); display: grid; place-items: center; color: #fff; }
-  .brand b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+  .logo { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0%, #cfe3ff 22%, #6aa6ff 55%, #1b3d7a 100%);
+          box-shadow: 0 0 16px rgba(154, 200, 255, .55); flex: none; }
+  .brand b { font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+  .brand .eyebrow { font-size: 10.5px; margin-left: 2px; }
   nav.tabs { display: flex; gap: 4px; margin-left: 10px; flex-wrap: wrap; }
   nav.tabs button { border: 0; background: none; color: var(--muted); padding: 8px 14px; border-radius: 10px; font-weight: 600; }
   nav.tabs button:hover:not(:disabled) { color: var(--ink); background: var(--s2); }
@@ -72,34 +81,50 @@
   .health { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
   .dot.ok { background: var(--green); } .dot.bad { background: var(--red); } .dot.wait { background: var(--amber); }
-  #resetBtn.armed { background: var(--amber); color: #2b1d00; border-color: var(--amber); }
+  #aboutBtn { border-radius: 999px; background: transparent; border-color: rgba(154, 200, 255, .5); }
+  #aboutBtn:hover:not(:disabled) { background: var(--accent-soft); }
+  /* Start over: only there because this is a demo, so it is small and sits in the bottom-left corner. */
+  #resetBtn { position: fixed; left: 14px; bottom: 12px; z-index: 30; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+              padding: 5px 11px; border-radius: 999px; color: var(--faint); background: rgba(18, 21, 29, .8); border: 1px dashed var(--line2); }
+  #resetBtn:hover:not(:disabled) { color: var(--muted); background: var(--s2); }
+  #resetBtn svg.i { width: 13px; height: 13px; }
+  #resetBtn.armed { background: var(--amber); color: #2b1d00; border-color: var(--amber); border-style: solid; }
 
-  main { max-width: 1180px; margin: 0 auto; padding: 22px 24px 40px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 24px 40px; position: relative; z-index: 1; }
   .page h2 { font-size: 22px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.01em; }
   .page .lede { color: var(--muted); margin: 0 0 18px; }
   .card { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 
   /* ---------- chat page ---------- */
-  #page-chat { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 59px - 22px); }
-  .strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 13.5px; color: var(--muted); }
-  .strip .chipv { background: var(--s1); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
-  .strip .chipv b { color: var(--ink); font-weight: 600; }
+  /* The chat page starts "fresh": headline, templates and the message box sit in the middle of the screen, over a
+     light-blue horizon glow. With the first message the box slides down to the bottom (see placeComposer()). */
+  #page-chat { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 59px - 22px); position: relative; }
   .log { flex: 1; overflow-y: auto; padding: 4px 2px 12px; display: flex; flex-direction: column; gap: 14px; }
-  .welcome { margin: auto 0; text-align: center; padding: 10px 0 20px; }
-  .welcome h2 { font-size: 28px; margin: 0 0 8px; }
-  .welcome p { color: var(--muted); margin: 0 auto 22px; max-width: 52ch; }
-  .tries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+  #page-chat.fresh .log { flex: 0 0 auto; margin-top: auto; overflow: visible; }
+  #page-chat.fresh .composer { margin-bottom: auto; }
+  .horizon { position: fixed; left: 0; right: 0; bottom: 0; height: 46vh; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .6s;
+             background: radial-gradient(75% 85% at 50% 108%, rgba(240, 247, 255, .9) 0%, rgba(170, 210, 255, .55) 18%, rgba(70, 125, 225, .25) 42%, transparent 70%); }
+  body.fresh-chat .horizon { opacity: 1; }
+  .welcome { text-align: center; padding: 10px 0 18px; }
+  .welcome h2 { font-size: 40px; line-height: 1.15; margin: 10px 0 10px; font-weight: 500; letter-spacing: -.02em;
+                background: linear-gradient(180deg, #ffffff, #b6d4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .welcome p { color: var(--muted); margin: 0 auto; max-width: 56ch; }
+  .tries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin-bottom: 12px; }
   @media (max-width: 700px) { .tries { grid-template-columns: 1fr; } }
-  .try { white-space: normal; display: block; text-align: left; padding: 14px 16px; border-radius: 14px; background: var(--s1); border-color: var(--line); }
+  .try { white-space: normal; display: block; text-align: left; padding: 13px 16px; border-radius: 16px; background: rgba(18, 21, 29, .82); border-color: var(--line); backdrop-filter: blur(6px); }
   .try:hover:not(:disabled) { background: var(--s2); border-color: var(--line2); }
-  .try small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .02em; margin-bottom: 4px; }
+  .try small { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 5px; }
+  .try small i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .try .ex { display: block; color: var(--faint); font-size: 12.5px; margin-top: 5px; }
+  .blank { color: var(--accent-text); background: var(--accent-soft); border-radius: 5px; padding: 0 5px; }
   .t-proposal { color: var(--blue); } .t-question { color: var(--amber); } .t-decline { color: var(--red); } .t-data_gap { color: var(--orange); }
+  .fillnote { color: var(--amber); font-size: 12.5px; margin: 0 0 6px 6px; }
 
   .msg { max-width: 88%; overflow-wrap: anywhere; }
   .msg .body { white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 18px 18px 6px 18px; }
+  .msg.user { align-self: flex-end; background: #cfe3ff; color: #0b0d12; padding: 10px 16px; border-radius: 18px 18px 6px 18px; }
   .msg.user .files { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
-  .msg.user .files span { background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+  .msg.user .files span { background: rgba(11,13,18,.1); border-radius: 6px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
   .msg.user svg.i { width: 12px; height: 12px; }
   .msg.bot { align-self: flex-start; background: var(--s1); border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; padding: 13px 16px; }
   .msg.bot .head { display: flex; align-items: center; gap: 9px; font-weight: 700; margin-bottom: 4px; }
@@ -142,25 +167,38 @@
   .working .t { font-size: 12.5px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .composer { padding: 10px 0 4px; }
-  .examples { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: thin; }
-  .examples button { font-size: 13px; padding: 4px 12px; border-radius: 999px; color: var(--muted); background: var(--s1); border-color: var(--line); }
+  .composer { padding: 10px 0 4px; position: relative; }
+  .examples { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: thin; align-items: center; }
+  .examples button { font-size: 12.5px; padding: 4px 12px; border-radius: 999px; color: var(--muted); background: var(--s1); border-color: var(--line); }
   .examples button:hover:not(:disabled) { color: var(--ink); }
+  .examples button i { width: 6px; height: 6px; border-radius: 50%; }
+  .examples .t-proposal i { background: var(--blue); } .examples .t-question i { background: var(--amber); } .examples .t-decline i { background: var(--red); } .examples .t-data_gap i { background: var(--orange); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .chip { background: var(--s2); border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 13px; display: flex; align-items: center; gap: 4px; }
   .chip button { border: 0; padding: 0 5px; background: none; color: var(--muted); }
-  .inputrow { display: flex; gap: 6px; align-items: flex-end; background: var(--s1); border: 1px solid var(--line2); border-radius: 16px; padding: 6px; }
-  .inputrow:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .inputrow { display: flex; gap: 6px; align-items: flex-end; background: rgba(18, 21, 29, .92); border: 1px solid var(--line2); border-radius: 22px; padding: 6px; backdrop-filter: blur(8px);
+              box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+  .inputrow:focus-within { border-color: rgba(154, 200, 255, .6); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 30px rgba(154, 200, 255, .12); }
   textarea { flex: 1; resize: none; font: inherit; color: var(--ink); border: 0; padding: 8px 6px; min-height: 40px; max-height: 160px; outline: none; background: transparent; }
   textarea::placeholder, input::placeholder { color: var(--faint); }
-  .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 12px; }
-  .send { padding: 9px 16px; border-radius: 12px; }
+  .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 50%; }
+  .iconbtn.on { background: var(--s3); color: var(--ink); }
+  .send { padding: 9px 18px; }
   .composer .note { color: var(--faint); font-size: 12.5px; margin-top: 7px; text-align: center; }
-
-  .docs { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; color: var(--muted); font-size: 13.5px; }
-  .docbtn { background: var(--s1); border-color: var(--line); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; }
-  .docbtn svg.i { width: 15px; height: 15px; color: var(--accent-text); }
-  .examples .docbtn { padding: 4px 12px; font-size: 13px; color: var(--muted); }
+  /* the paperclip menu: upload a file, or pick one of the example documents */
+  .attachmenu { position: absolute; left: 0; bottom: calc(100% - 4px); z-index: 25; width: min(360px, 100%); background: var(--s2); border: 1px solid var(--line2);
+                border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
+  .attachmenu .eyebrow { padding: 8px 10px 4px; display: block; }
+  .attachmenu button { width: 100%; border: 0; background: none; border-radius: 10px; padding: 8px 10px; justify-content: flex-start; text-align: left; white-space: normal; }
+  .attachmenu button:hover:not(:disabled) { background: var(--s3); }
+  .attachmenu button svg.i { color: var(--accent-text); width: 16px; height: 16px; }
+  .attachmenu button small { display: block; color: var(--faint); font-size: 12px; }
+  .attachmenu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+  .quotes { margin-top: 10px; display: grid; gap: 8px; }
+  .quotes blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: 14px; }
+  .quotes blockquote .eyebrow { display: flex; gap: 6px; align-items: center; margin-bottom: 3px; font-size: 10.5px; }
+  .quotes blockquote .eyebrow svg.i { width: 12px; height: 12px; }
+  .convo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--amber); background: var(--amber-bg); border-radius: 999px; padding: 2px 9px; margin-left: auto; }
 
   /* ---------- "How it works" panel ---------- */
   dialog#about { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line2); border-radius: 20px;
@@ -234,6 +272,29 @@
   pre { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; overflow: auto; margin: 8px 0 0; white-space: pre-wrap; color: var(--muted); }
   .none { color: var(--muted); text-align: center; padding: 50px 10px; }
 
+  /* ---------- sankey: supplier -> warehouse -> category ---------- */
+  .flowcard { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px 10px; margin-bottom: 16px; }
+  .flowcard .hd { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .flowcard .hd b { font-size: 16px; font-weight: 600; }
+  .flowcard svg { width: 100%; height: auto; display: block; }
+  .flowcard .lnk { fill: none; stroke-opacity: .32; transition: stroke-opacity .15s; }
+  .flowcard .lnk:hover, .flowcard .lnk.hi { stroke-opacity: .7; }
+  .flowcard .nd rect { rx: 3; }
+  .flowcard text { font-family: inherit; font-size: 12.5px; fill: var(--ink); paint-order: stroke; stroke: var(--s1); stroke-width: 4px; stroke-linejoin: round; }
+  .flowcard text.sub { fill: var(--muted); font-size: 11.5px; }
+  .flowcard .colhd { stroke: none; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; fill: var(--faint); text-transform: uppercase; }
+
+  /* ---------- change history (undo) ---------- */
+  .hist { list-style: none; margin: 0; padding: 0; position: relative; }
+  .hist li { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .hist li:first-child { border-top: 0; }
+  .hist .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--s3); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .hist li.last .n { background: var(--accent-soft); color: var(--accent-text); box-shadow: 0 0 0 1px rgba(154,200,255,.4); }
+  .hist .ln { font-size: 14px; } .hist .ln + .ln { margin-top: 3px; }
+  .hist .ln .tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; margin-right: 6px; }
+  .hist .tag.add { color: var(--green); } .hist .tag.rem { color: var(--red); }
+  .hist li.undone { opacity: .45; }
+
   /* ---------- rules ---------- */
   .rule { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px 18px; margin-bottom: 10px; }
   .rule .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -303,7 +364,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div><b>Purchase planner</b></div>
+  <div class="brand"><div class="logo" aria-hidden="true"></div><b>Agnes</b><span class="eyebrow">purchase planning agent</span></div>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button data-tab="chat" class="on">Chat</button>
     <button data-tab="orders">All orders</button>
@@ -312,10 +373,12 @@
     <button data-tab="notes">Notifications <span class="count" id="notesCount">0</span></button>
   </nav>
   <div class="spacer"></div>
-  <button id="aboutBtn" title="How it works, how well it works, and what we found in the data"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>How it works</span></button>
   <div class="health" role="status"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
-  <button id="resetBtn" title="Delete all rules and go back to the basic plan"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Start over</span></button>
+  <button id="aboutBtn" title="How it works, how well it works, and what we found in the data"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>How it works</span></button>
 </header>
+<div class="horizon" aria-hidden="true"></div>
+<!-- Only here for the demo: deletes every rule and goes back to the basic plan. -->
+<button id="resetBtn" title="Demo only: delete all rules and go back to the basic plan"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reset demo</span></button>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
@@ -324,8 +387,8 @@
 <dialog id="about" aria-labelledby="aboutTitle">
   <div class="about-in">
     <button class="x" data-closeabout="1" aria-label="Close">×</button>
-    <h2 id="aboutTitle">How it works</h2>
-    <p class="muted" style="margin:0">A purchase plan you can talk to: every rule you write becomes data, and the plan is re-solved to follow it.</p>
+    <h2 id="aboutTitle">How Agnes works</h2>
+    <p class="muted" style="margin:0">Agnes is a purchase plan you can talk to: every rule you write becomes data, and the plan is re-solved to follow it.</p>
     <div class="flow" style="margin-top:16px">
       <div><b>You write a rule</b>In your own words, or as an email, PDF, notes or a list.</div>
       <div><b>It becomes data</b>A language model turns it into a structured rule, or asks, or says no.</div>
@@ -363,17 +426,19 @@
 
 <main>
   <!-- CHAT -->
-  <section class="page" id="page-chat">
-    <div class="strip" id="strip"></div>
+  <section class="page fresh" id="page-chat">
     <div class="log" id="log" aria-live="polite"></div>
-    <div class="composer">
-      <div class="examples hidden" id="examples" aria-label="Example messages"></div>
+    <div class="composer" id="composer">
+      <div class="tries" id="tries"></div>
+      <div class="examples hidden" id="examples" aria-label="Templates"></div>
+      <div class="fillnote hidden" id="fillnote">Fill in the highlighted [blanks] first. Tab jumps to the next one.</div>
       <div class="chips" id="chips"></div>
+      <div class="attachmenu hidden" id="attachMenu" role="menu"></div>
       <div class="inputrow">
-        <button class="iconbtn" id="attachBtn" title="Attach a policy, email, notes or list (.txt, .eml, .csv, .pdf)" aria-label="Attach a file">
+        <button class="iconbtn" id="attachBtn" title="Attach a policy, email, notes or list" aria-label="Attach a file" aria-haspopup="menu">
           <svg class="i" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>
         <input type="file" id="fileInput" multiple accept=".txt,.eml,.csv,.pdf" class="hidden">
-        <textarea id="text" rows="1" placeholder="Write a rule as you would to a colleague…" aria-label="Your message"></textarea>
+        <textarea id="text" rows="1" placeholder="Tell Agnes a rule, the way you'd tell a colleague…" aria-label="Your message"></textarea>
         <button class="primary send" id="sendBtn"><span>Send</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="note">Nothing changes in the plan until you press Approve.</div>
@@ -389,6 +454,8 @@
       <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
       <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
     </div>
+    <div class="flowcard"><div class="hd"><b>Where the units flow</b><span class="eyebrow">supplier → warehouse → category · 13 weeks</span></div>
+      <div id="sankey"></div></div>
     <div class="toolbar">
       <input id="filter" placeholder="Search a product, category, supplier or SKU…" aria-label="Filter orders">
       <select id="whFilter" aria-label="Warehouse"><option value="">All warehouses</option></select>
@@ -405,6 +472,9 @@
     <h2>Active rules</h2>
     <p class="lede">Every rule the plan follows, in plain words. Each one is stored as data, not code.</p>
     <div id="rulesList"></div>
+    <h2 style="margin-top:28px">Change history</h2>
+    <p class="lede">Every change you approved, newest at the bottom. Undo proposes going back; nothing changes until you approve it in the chat.</p>
+    <div class="card" id="histList"></div>
   </section>
 
   <!-- SUPPLIER NEWS -->
@@ -435,6 +505,7 @@ let names = { products: {}, suppliers: {}, warehouses: {} };
 let plan = { orders: [], explanation: "" };
 let prevPlan = null;                         // the plan before the last approval, for "what changed"
 let rules = [];
+let hist = [];                               // approved changes, oldest first (GET /history), for undo
 let files = [];                              // [{name, content_base64, size}]
 let busy = null;                             // null, or {kind, label, started}
 let view = "simple";                         // orders: simple list or week-by-week grid
@@ -492,9 +563,10 @@ async function checkHealth() {
   } catch { dot.className = "dot bad"; txt.textContent = "Offline"; return false; }
 }
 async function refresh() {
-  const [p, r] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules")]);
+  const [p, r, h] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules"), call("GET", "/history")]);
   if (p.status === "fulfilled" && Array.isArray(p.value.orders)) plan = p.value;
   if (r.status === "fulfilled" && Array.isArray(r.value.rules)) rules = r.value.rules;
+  if (h.status === "fulfilled" && Array.isArray(h.value.changes)) hist = h.value.changes;
   renderAll();
 }
 
@@ -515,32 +587,74 @@ const KIND = {
   decline: { title: "I can't add this rule", icon: "x",
     why: "No rule was added and the plan is unchanged. You can write a different rule." },
 };
-const EXAMPLES = [
-  { text: "Keep 30 days of safety stock for all drinks.", tag: "proposal", label: "A simple rule" },
-  { text: "Do not order from Castorella Alimentos in weeks 2 to 4.", tag: "proposal", label: "A supplier closure" },
-  { text: "Never hold more than 30 days of stock of any product.", tag: "question", label: "Something unclear" },
-  { text: "Keep 90 days of safety stock for every product.", tag: "decline", label: "Something impossible" },
+// Templates: the four kinds of message Agnes handles. No numbers or names on purpose: the [blanks] are for the
+// planner to fill in (clicking one puts it in the box and selects the first blank; Tab jumps to the next).
+const TEMPLATES = [
+  { tag: "proposal", label: "Clear rule", short: "Clear",
+    text: "Keep at least [number] days of stock of [product or category] in [warehouse].",
+    ex: "Agnes turns it into a rule and shows the new plan." },
+  { tag: "question", label: "Unclear · we talk it through", short: "Unclear",
+    text: "Don't let our stock of [product or category] get too high.",
+    ex: "Agnes asks what you mean, then proposes the rule." },
+  { tag: "decline", label: "Impossible", short: "Impossible",
+    text: "We must never lose a single sale of [product], starting in week [number].",
+    ex: "Agnes explains why no plan can do it." },
+  { tag: "data_gap", label: "Missing data", short: "Missing data",
+    text: "Only buy [category] from suppliers based in [country].",
+    ex: "Agnes names the value that is missing instead of guessing." },
 ];
+const BLANK = /\[[^\]\n]{1,40}\]/;
+const BLANKS = /\[[^\]\n]{1,40}\]/g;
 
 const DOCS = [{"name": "brenkhof_thread.eml", "label": "Email thread", "text": "Please read this thread with Brenkhof and make sure the plan follows what they wrote.", "b64": "RnJvbTogSGVucmlrIFZvc3MgPGgudm9zc0BicmVua2hvZi5leGFtcGxlPgpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUkU6IFJFOiBQcmljZSBsaXN0IDIwMjcgLyBsYWJlbHMgLyB0cmFkZSBmYWlyCkRhdGU6IE1vbiwgMDQgSmFuIDIwMjcgMDg6MTI6MDAgKzAwMDAKQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluOyBjaGFyc2V0PSJ1dGYtOCIKQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQpNSU1FLVZlcnNpb246IDEuMAoKSGVsbG8gSnVsZSwKCnRoYW5rIHlvdSwgdGhlIGNvcnJlY3RlZCBpbnZvaWNlIDIwMjYtMTE4NzMgaXMgaW4gdGhlIG1haWwgdG9kYXkuIE91ciBhY2NvdW50PQppbmcgZm91bmQgdGhlIGVycm9yOiB0aGUgZnJlaWdodCBsaW5lIHdhcyBvbiBpdCB0d2ljZS4KCk9uZSBtb3JlIHBvaW50IGZyb20gb3VyIHNpZGUsIGJlY2F1c2UgaXQgY2FtZSB1cCBpbiBvdXIgcGxhbm5pbmcgbWVldGluZyBvbiBGPQpyaWRheTogb3VyIHBsYW50IGluIEthc3NlbCBpcyBjbG9zZWQgZm9yIG1haW50ZW5hbmNlIGZyb20gTW9uZGF5IDI1IEphbnVhcnkgdD0KbyBTdW5kYXkgNyBGZWJydWFyeSAyMDI3LiBXZSByZXBsYWNlIHRoZSBtYWluIGZpbGxpbmcgbGluZS4gSW4gdGhlc2UgdHdvIHdlZWs9CnMgd2UgY2Fubm90IGFjY2VwdCBvciBwcm9jZXNzIGFueSBvcmRlcnMsIGZvciBubyBwcm9kdWN0LiBPcmRlcnMgdGhhdCByZWFjaCB1PQpzIGJlZm9yZSAyNSBKYW51YXJ5IHNoaXAgYXMgbm9ybWFsLCBhbmQgY29uZmlybWVkIGRlbGl2ZXJpZXMgYXJlIG5vdCBhZmZlY3RlZC4KCkkgaG9wZSB0byBzZWUgeW91IGF0IHRoZSBmYWlyLiBPdXIgc3RhbmQgaXMgaW4gaGFsbCA0IGFnYWluLgoKQmVzdCByZWdhcmRzCkhlbnJpayBWb3NzCktleSBBY2NvdW50IE1hbmFnZXIsIEJyZW5raG9mIFByb2R1a3Rpb24KCi0tLS0tT3JpZ2luYWwgTWVzc2FnZS0tLS0tCkZyb206IEp1bGUgVGFubmVyIDxqLnRhbm5lckBxdWVsbGZlbGQuZXhhbXBsZT4KU2VudDogV2VkbmVzZGF5LCAzMCBEZWNlbWJlciAyMDI2IDE2OjQwClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFJFOiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKSGkgSGVucmlrLAoKdGhhbmtzIGZvciB0aGUgcHJpY2UgbGlzdC4gSSBjaGVja2VkIGl0IGFnYWluc3Qgb3VyIHN5c3RlbSBhbmQgZm91bmQgbm8gZGlmZmU9CnJlbmNlcywgc28gbm90aGluZyBjaGFuZ2VzIGZvciB1cyBpbiAyMDI3LiBHb29kIG5ld3MuCgpMYWJlbHM6IG91ciB3YXJlaG91c2UgaW4gTXVuaWNoIGFza3MgaWYgeW91IGNhbiBwcmludCB0aGUgYmVzdC1iZWZvcmUgZGF0ZSBpbj0KIGEgbGFyZ2VyIGZvbnQgb24gdGhlIHBhbGxldCBsYWJlbC4gVGhlIHNjYW5uZXJzIHRoZXJlIGFyZSBvbGQuIE5vIGh1cnJ5LgoKSW52b2ljZSAyMDI2LTExODczIGhhcyB0aGUgZnJlaWdodCB0d2ljZSwgSSB0aGluay4gQ2FuIHlvdSBjaGVjaz8KClRyYWRlIGZhaXI6IE9rYW4gYW5kIEkgY29tZSBvbiB0aGUgc2Vjb25kIGRheS4gU2VsaW4gY2Fubm90IG1ha2UgaXQuCgpIYXBweSBuZXcgeWVhcgpKdWxlCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClNlbnQ6IE1vbmRheSwgMjEgRGVjZW1iZXIgMjAyNiAwOTowMwpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKRGVhciBKdWxlLAoKYXR0YWNoZWQgeW91IGZpbmQgdGhlIHByaWNlIGxpc3QgZm9yIDIwMjcuIEFzIGFncmVlZCBpbiBhdXR1bW4sIGFsbCBwcmljZXMgc3Q9CmF5IGFzIHRoZXkgYXJlLgoKUGxlYXNlIG5vdGUgdGhhdCBteSBjb2xsZWFndWUgQnJpdHRhIEFuc2VsbSB0YWtlcyBvdmVyIG9yZGVyIHByb2Nlc3NpbmcgZnJvbSA9CkphbnVhcnkuIFlvdSBjYW4gc3RpbGwgd3JpdGUgdG8gbWUgZm9yIGFsbCBjb21tZXJjaWFsIHRvcGljcy4KCllvdSBhbHNvIGdldCB0d28gdGlja2V0cyBmb3IgdGhlIHRyYWRlIGZhaXIgaW4gTWFyY2ggZnJvbSB1cy4gVGVsbCBtZSB0aGUgbmFtPQplcyBhbmQgSSByZWdpc3RlciB5b3UuCgpNZXJyeSBDaHJpc3RtYXMgdG8gdGhlIHdob2xlIHRlYW0KSGVucmlrCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBKdWxlIFRhbm5lciA8ai50YW5uZXJAcXVlbGxmZWxkLmV4YW1wbGU+ClNlbnQ6IFRodXJzZGF5LCAxNyBEZWNlbWJlciAyMDI2IDExOjI3ClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFByaWNlIGxpc3QgMjAyNyAvIGxhYmVscyAvIHRyYWRlIGZhaXIKCkhlbGxvIEhlbnJpaywKCmNvdWxkIHlvdSBzZW5kIG1lIHlvdXIgcHJpY2UgbGlzdCBmb3IgMjAyNyBiZWZvcmUgdGhlIGhvbGlkYXlzPyBPdXIgZmluYW5jZSB0PQplYW0gY2xvc2VzIHRoZSBidWRnZXQgdGhpcyB3ZWVrLgoKQW5kIGRvIHlvdSBhbHJlYWR5IGtub3cgeW91ciBkYXRlcyBmb3IgdGhlIHRyYWRlIGZhaXI/CgpUaGFua3MgYW5kIGJlc3QgcmVnYXJkcwpKdWxlIFRhbm5lcgpTdXBwbHkgUGxhbm5pbmcsIFF1ZWxsZmVsZCBIYW5kZWwgR21iSAo="}, {"name": "purchasing_policy_2027.pdf", "label": "Policy PDF", "text": "Attached is our new purchasing policy. Apply the stock rules from it.", "b64": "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"}, {"name": "operations_meeting_notes.txt", "label": "Meeting notes", "text": "These are the notes of Monday's operations meeting. Please put the decision about Siamelle into the plan.", "b64": "T1BFUkFUSU9OUyBNRUVUSU5HIC0gTk9URVMKTW9uZGF5IDQgSmFudWFyeSAyMDI3LCAwOTozMCB0byAxMDoyNSwgcm9vbSBFbGJlIGFuZCB2aWRlbwpQcmVzZW50OiBPa2FuIEJyYW5kdCAoSGVhZCBvZiBTdXBwbHkgQ2hhaW4pLCBKdWxlIFRhbm5lciAoU3VwcGx5IFBsYW5uaW5nKSwgU2VsaW4gQWJyZWNodCAoRmluYW5jZSksCiAgICAgICAgIEJlcm5kIEthbGx3ZWl0IChXYXJlaG91c2UgSGFtYnVyZyksIFJvc2EgSW1ob2YgKFdhcmVob3VzZSBNdW5pY2gsIGJ5IHZpZGVvKQpOb3RlczogSnVsZQoKMS4gU3RhcnQgb2YgdGhlIHllYXIKICAgLSBFdmVyeWJvZHkgaXMgYmFjay4gT2thbiB0aGFua3MgdGhlIHdhcmVob3VzZXMgZm9yIHRoZSBzdG9jayBjb3VudCBpbiBEZWNlbWJlci4gVGhlIGRpZmZlcmVuY2UgaW4KICAgICBIYW1idXJnIHdhcyAwLjYgcGVyY2VudCwgaW4gTXVuaWNoIDAuOSBwZXJjZW50LiBObyBhY3Rpb24uCiAgIC0gVGhlIG5ldyB3b3JraW5nLXRpbWUgbW9kZWwgaW4gSGFtYnVyZyBzdGFydHMgb24gMSBGZWJydWFyeS4gQmVybmQgc2VuZHMgdGhlIHNoaWZ0IHBsYW4gYnkgRnJpZGF5LgoKMi4gRm9ya2xpZnRzIE11bmljaAogICAtIE9uZSBvZiB0aGUgdGhyZWUgZm9ya2xpZnRzIGluIE11bmljaCBpcyBzdGlsbCBpbiByZXBhaXIuIFJvc2EgZXhwZWN0cyBpdCBiYWNrIGluIHRoZSB3ZWVrIG9mIDE4IEphbnVhcnkuCiAgIC0gVW50aWwgdGhlbiwgdW5sb2FkaW5nIHRha2VzIGxvbmdlciBpbiB0aGUgYWZ0ZXJub29uLiBSb3NhIGFza3MgdGhlIGNhcnJpZXJzIHRvIGNvbWUgYmVmb3JlIDEzOjAwLgogICAtIE5vIGVmZmVjdCBvbiBwbGFubmluZy4KCjMuIENvbXBsYWludCBmcm9tIFZlbmRpbW9yYQogICAtIFZlbmRpbW9yYSBjb21wbGFpbmVkIGFib3V0IHR3byBkYW1hZ2VkIHBhbGxldHMgb2YgT2F0IERyaW5rIGluIERlY2VtYmVyLiBQaG90b3MgYXJlIGluIHRoZSB0aWNrZXQuCiAgIC0gU2VsaW4gaGFzIHNlbnQgdGhlIGNyZWRpdCBub3RlLiBCZXJuZCBjaGVja3MgaG93IHRoZSBwYWxsZXRzIHdlcmUgd3JhcHBlZC4KCjQuIFNpYW1lbGxlIE5hdHVyYWxzOiBwYWxsZXRzCiAgIC0gU2lhbWVsbGUgdG9sZCB1cyBpbiBEZWNlbWJlciB0aGF0IGJyb2tlbiBwYWxsZXRzIGNhdXNlIG1vc3Qgb2YgdGhlaXIgc2hpcHBpbmcgZGFtYWdlLiBUaGV5IHBhY2sgYWxsCiAgICAgcHJvZHVjdHMgb24gcGFsbGV0cyBvZiA2MDAgdW5pdHMuCiAgIC0gRGlzY3Vzc2lvbjogbWl4ZWQgYW5kIGhhbGYgcGFsbGV0cyB3ZXJlIGNvbnZlbmllbnQgZm9yIHVzLCBidXQgdGhlIGRhbWFnZSByYXRlIGlzIGNsZWFybHkgaGlnaGVyLgogICAtIERFQ0lTSU9OOiBmcm9tIG5vdyBvbiB3ZSBvcmRlciBmcm9tIFNpYW1lbGxlIE5hdHVyYWxzIGluIGZ1bGwgcGFsbGV0cyBvbmx5LiBPbmUgcGFsbGV0IGhhcyA2MDAgdW5pdHMsCiAgICAgZm9yIGV2ZXJ5IHByb2R1Y3QuIFNvIGVhY2ggb3JkZXIgbGluZSB0byBTaWFtZWxsZSBpcyA2MDAsIDEsMjAwLCAxLDgwMCB1bml0cyBhbmQgc28gb24uCiAgIC0gT3duZXI6IEp1bGUgKHBsYW5uaW5nKS4gU3RhcnQ6IG5vdy4KCjUuIFNhZmV0eSBzdG9jayBmb3Igc25hY2tzIChpZGVhKQogICAtIFNhbGVzIGFza2VkIHdoZXRoZXIgd2Ugc2hvdWxkIGhvbGQgbW9yZSBzYWZldHkgc3RvY2sgZm9yIHNuYWNrcyBiZWNhdXNlIG9mIHRoZSBzcHJpbmcgcHJvbW90aW9ucy4KICAgLSBTZWxpbiBpcyBhZ2FpbnN0IGl0IHdpdGhvdXQgbnVtYmVycy4gT2thbiB3YW50cyB0byBzZWUgdGhlIGxvc3Qgc2FsZXMgb2YgbGFzdCBzcHJpbmcgZmlyc3QuCiAgIC0gTm8gZGVjaXNpb24uIEp1bGUgYnJpbmdzIG51bWJlcnMgdG8gdGhlIG1lZXRpbmcgaW4gQXByaWwuCgo2LiBJbnRlcm4KICAgLSBNYWx0ZSBGcmllZHJpY2hzIHN0YXJ0cyBvbiAxIEZlYnJ1YXJ5IGluIFN1cHBseSBQbGFubmluZyBmb3Igc2l4IG1vbnRocy4gSnVsZSBwcmVwYXJlcyB0aGUgbGFwdG9wCiAgICAgcmVxdWVzdCBhbmQgdGhlIGZpcnN0IHR3byB3ZWVrcy4KCjcuIE90aGVyCiAgIC0gVGhlIGNvZmZlZSBtYWNoaW5lIG9uIHRoZSBzZWNvbmQgZmxvb3IgaXMgcmVwbGFjZWQgbmV4dCB3ZWVrLgogICAtIE5leHQgbWVldGluZzogTW9uZGF5IDExIEphbnVhcnksIDA5OjMwLgo="}, {"name": "minimum_stock_list.csv", "label": "Stock list (CSV)", "text": "The warehouse team keeps this list of minimum stock levels. Apply the minimums that are approved.", "b64": "UHJvZHVjdCxXYXJlaG91c2UsTWluaW11bSB1bml0cyxTdGF0dXMsT3duZXIsQ29tbWVudApPYXQgRHJpbmsgMSBsLEhhbWJ1cmcsNjAwLGFwcHJvdmVkLEIuIEthbGx3ZWl0LG5ldyBsaXN0aW5nIGF0IE5vcmRrb3JiYQpPYXQgRHJpbmsgMSBsLE11bmljaCw0MDAsYXBwcm92ZWQsUi4gSW1ob2YsClNoYW1wb28gMzAwIG1sLEhhbWJ1cmcsMzUwLGRyYWZ0LE8uIEJyYW5kdCx3YWl0aW5nIGZvciBTYWxlcyAtIGRvIG5vdCB1c2UgeWV0ClRvb3RocGFzdGUgNzUgbWwsTXVuaWNoLDI1MCxhcHByb3ZlZCxSLiBJbWhvZixwcm9tb3Rpb24gYXQgS29vcGVsaW8KTGF1bmRyeSBEZXRlcmdlbnQgMSBsLE11bmljaCwzMDAsY2FuY2VsbGVkLFIuIEltaG9mLG5vIGxvbmdlciBuZWVkZWQK"}];
 const DOC_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
-function sendDoc(i) {  // attach one of the example documents and send the planner's message with it
+const UPLOAD_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg>';
+// The paperclip menu: a file from the computer, or one of the example documents (attached, with a suggested
+// message in the box; nothing is sent until the planner presses Send).
+function renderAttachMenu() {
+  $("attachMenu").innerHTML = `<button data-upload="1" role="menuitem">${UPLOAD_ICON}<span>Upload a file<small>.txt, .eml, .csv or .pdf</small></span></button><hr>
+    <span class="eyebrow">Example documents</span>${DOCS.map((d, i) => `<button data-doc="${i}" role="menuitem">${DOC_ICON}<span>${esc(d.label)}<small>${esc(d.name)}</small></span></button>`).join("")}`;
+}
+function toggleAttachMenu(show) {
+  const m = $("attachMenu"), hide = show === undefined ? !m.classList.contains("hidden") : !show;
+  m.classList.toggle("hidden", hide); $("attachBtn").classList.toggle("on", !hide);
+}
+function attachDoc(i) {
   const d = DOCS[i]; if (!d || busy) return;
   files = [{ name: d.name, content_base64: d.b64, size: Math.round(d.b64.length * 3 / 4) }];
-  send(d.text);
+  renderChips(); toggleAttachMenu(false);
+  const t = $("text"); if (!t.value.trim()) t.value = d.text;
+  autosize(); t.focus();
 }
+const blanksHtml = (text) => esc(text).replace(/\[([^\]]+)\]/g, '<span class="blank">$1</span>');
 function welcome() {
-  return `<div class="welcome"><h2>Which rule should the plan follow?</h2>
-    <p>Write it the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p>
-    <div class="tries">${EXAMPLES.map((x, i) => `<button class="try" data-example="${i}" ${busy ? "disabled" : ""}>
-      <small class="t-${x.tag}">${esc(x.label)}</small>${esc(x.text)}</button>`).join("")}</div>
-    <div class="docs">Or try a document:${DOCS.map((d, i) => `<button class="docbtn" data-doc="${i}" title="${esc(d.text)}" ${busy ? "disabled" : ""}>${DOC_ICON}${esc(d.label)}</button>`).join("")}</div></div>`;
+  return `<div class="welcome"><div class="eyebrow">Agnes · purchase planning for weeks 1–13 of 2027</div>
+    <h2>Which rule should the plan follow?</h2>
+    <p>Tell me the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p></div>`;
 }
-function quote(m) {
-  if (!m.src) return "";
-  const t = m.src.text ? `<q>${esc(m.src.text.length > 160 ? m.src.text.slice(0, 157) + "…" : m.src.text)}</q>` : "";
-  const f = m.src.files?.length ? ` (with ${m.src.files.map(esc).join(", ")})` : "";
-  return t || f ? `<div style="margin-top:6px">You wrote: ${t}${f}</div>` : "";
+function renderTemplates() {
+  $("tries").innerHTML = TEMPLATES.map((x, i) => `<button class="try" data-template="${i}" ${busy ? "disabled" : ""}>
+      <small class="t-${x.tag}"><i></i>${esc(x.label)}</small>${blanksHtml(x.text)}<span class="ex">${esc(x.ex)}</span></button>`).join("");
+  $("examples").innerHTML = '<span class="eyebrow" style="flex:none">Templates</span>' +
+    TEMPLATES.map((x, i) => `<button data-template="${i}" title="${esc(x.text)}" class="t-${x.tag}"><i></i><span style="color:var(--muted)">${esc(x.short)}</span></button>`).join("");
+}
+// Put a template in the box and select its first blank.
+function useTemplate(i) {
+  const t = $("text"); t.value = TEMPLATES[i].text; autosize(); t.focus(); selectBlank(0);
+}
+function selectBlank(from) {
+  const t = $("text"); BLANKS.lastIndex = 0;
+  let m; while ((m = BLANKS.exec(t.value))) { if (m.index >= from) { t.setSelectionRange(m.index, m.index + m[0].length); return true; } }
+  return false;
+}
+// The words each rule comes from, as Agnes found them: from the attached file (or the message), never a copy of
+// the whole message. Shown under a proposal and an approved change.
+const FILE_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
+function quotesHtml(list, onlyFiles) {
+  const seen = new Set();
+  const qs = (list || []).filter((r) => r.quote && (!onlyFiles || r.file) && !seen.has(r.quote) && seen.add(r.quote));
+  if (!qs.length) return "";
+  return `<div class="quotes">${qs.map((r) => `<blockquote><span class="eyebrow">${r.file ? `${FILE_ICON}From ${esc(r.file)}` : "From your message"}${r.id ? ` · ${esc(r.id)}` : ""}</span>“${esc(r.quote)}”</blockquote>`).join("")}</div>`;
 }
 
 function approvedCard(m) {
@@ -557,7 +671,7 @@ function approvedCard(m) {
     const sup = (s.supDelta || []).map((x) => `<span class="pill">${esc(supName(x.id))}: ${x.delta > 0 ? "+" : "−"}${fmt(Math.abs(x.delta))} units</span>`).join("");
     const top = (s.top || []).map((c) => `<li><span>${esc(prodName(c.p))} <span class="muted">· ${esc(supName(c.s))} → ${esc(whName(c.w))}, week ${c.week}</span></span>
       <span class="num">${c.was ? `<s>${fmt(c.was)}</s>` : '<span class="muted">new </span>'}${c.now ? fmt(c.now) : '<span class="up">removed</span>'}</span></li>`).join("");
-    details = `<details class="sm" style="margin-top:10px"><summary>Show details</summary><div class="more">
+    details = quotesHtml(s.added) + `<details class="sm" style="margin-top:10px"><summary>Show details</summary><div class="more">
       ${rulesHtml}${sup ? `<div class="pills" style="margin:6px 0">${sup}</div>` : ""}
       ${top ? `<div class="sub2" style="margin-top:8px">Biggest changes</div><ul class="changes">${top}</ul>` : ""}
       <details class="sm" style="margin-top:8px"><summary>The planner's explanation</summary><div class="body small muted" style="margin-top:4px">${esc(m.text)}</div></details>
@@ -565,12 +679,28 @@ function approvedCard(m) {
   }
   return `<div class="msg bot approved"><div class="head"><span class="ic">${icon("check")}</span>Plan updated</div>
     <div>${line}</div>${details}
-    <div class="actions"><button class="link" data-showchanged="1">See the changed orders →</button></div></div>`;
+    <div class="actions"><button class="link" data-showchanged="1">See the changed orders →</button>
+      ${m.change && m.change === hist.length ? `<button class="link" data-undo="${m.change - 1}" ${busy ? "disabled" : ""} style="color:var(--muted)">Undo this change</button>` : ""}</div></div>`;
 }
 
+// Fresh chat: the box sits in the middle under the headline. With the first message it slides to the bottom:
+// measure where it is, switch the layout, then animate from the old place to the new one (FLIP).
+function placeComposer() {
+  const page = $("page-chat"), fresh = !log.length && !busy, c = $("composer");
+  document.body.classList.toggle("fresh-chat", fresh && !page.classList.contains("hidden"));
+  if (page.classList.contains("fresh") === fresh) return;
+  const before = c.getBoundingClientRect().top;
+  page.classList.toggle("fresh", fresh);
+  $("tries").classList.toggle("hidden", !fresh);
+  $("examples").classList.toggle("hidden", fresh);
+  const after = c.getBoundingClientRect().top;
+  if (!fresh && before && after !== before && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    c.animate([{ transform: `translateY(${before - after}px)` }, { transform: "none" }], { duration: 550, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
 function renderLog() {
   const el = $("log");
-  $("examples").classList.toggle("hidden", !log.length);
+  placeComposer();
   if (!log.length && !busy) { el.innerHTML = welcome(); return; }
   const lastProposal = log.map((m) => m.type).lastIndexOf("proposal");
   el.innerHTML = log.map((m, i) => {
@@ -589,20 +719,16 @@ function renderLog() {
       else if (!open) actions = `<span class="badge stale">Replaced by a newer message</span>`;
       else actions = `<button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>${icon("check")} Approve</button>`;
     }
-    const why = k.why || m.src ? `<details class="sm" style="margin-top:8px"><summary>Why this answer?</summary><div class="more">${esc(k.why)}${quote(m)}</div></details>` : "";
-    return `<div class="msg bot ${esc(m.type)}"><div class="head"><span class="ic">${icon(k.icon)}</span>${k.title}</div>
-      <div class="body">${esc(m.text)}</div>${why}${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+    // With files: show the file's own words the rule comes from (not a copy of the message).
+    const quotes = m.type === "proposal" ? quotesHtml(m.quotes, !m.src?.files?.length ? false : true) : "";
+    const read = m.src?.files?.length && !quotes ? `<div style="margin-top:6px" class="small">Read from: ${m.src.files.map(esc).join(", ")}</div>` : "";
+    const convo = m.convo ? `<div style="margin-top:6px" class="small">Built from our conversation: your first message, my question and your answer.</div>` : "";
+    const why = k.why ? `<details class="sm" style="margin-top:8px"><summary>Why this answer?</summary><div class="more">${esc(k.why)}${convo}${read}</div></details>` : "";
+    const tag = m.convo ? '<span class="convo">from our conversation</span>' : m.undo ? '<span class="convo" style="color:var(--accent-text);background:var(--accent-soft)">undo</span>' : "";
+    return `<div class="msg bot ${esc(m.type)}"><div class="head"><span class="ic">${icon(k.icon)}</span>${k.title}${tag}</div>
+      <div class="body">${esc(m.text)}</div>${quotes}${why}${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
   }).join("") + (busy ? workingCard() : "");
   el.scrollTop = el.scrollHeight;
-}
-
-function renderStrip() {
-  const lp = log.map((x) => x.type).lastIndexOf("proposal");
-  const pending = lp >= 0 && !log[lp].state;
-  $("strip").innerHTML = `<span class="chipv">Plan cost <b>${eur(plan.cost)}</b></span>
-    <span class="chipv"><b>${fmt(plan.orders.length)}</b> order lines</span>
-    <span class="chipv"><b>${rules.length}</b> active rule${rules.length === 1 ? "" : "s"}</span>
-    ${pending ? `<span class="chipv" style="border-color:var(--blue-line);color:var(--blue)">1 proposal waiting for you</span>` : ""}`;
 }
 
 // ------------------------------------------------------------------ progress while waiting
@@ -629,16 +755,23 @@ function setBusy(kind, label) {
   clearInterval(tick);
   if (kind) tick = setInterval(() => { const w = document.querySelector(".working"); if (w) w.outerHTML = workingCard(); }, 1000);
   ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!kind));
-  document.querySelectorAll("[data-example], [data-doc]").forEach((b) => (b.disabled = !!kind));
+  document.querySelectorAll("[data-template], [data-doc], [data-undo]").forEach((b) => (b.disabled = !!kind));
+  if (kind) toggleAttachMenu(false);
   renderLog();
 }
 
-function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); renderStrip(); }
+function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); }
 const dropOpenProposal = () => log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; }); // the service drops it too
 
 async function send(textArg) {
   const text = (textArg ?? $("text").value).trim();
   if (busy || (!text && !files.length)) return;
+  if (BLANK.test(text)) {  // a template with blanks still open
+    $("fillnote").classList.remove("hidden"); $("text").focus(); selectBlank(0); return;
+  }
+  $("fillnote").classList.add("hidden");
+  const lastBot = [...log].reverse().find((m) => m.role === "bot" || m.role === "approved");
+  const answering = lastBot && (lastBot.type === "question" || lastBot.type === "data_gap");
   switchTab("chat");
   const sent = files;
   const src = { text, files: sent.map((f) => f.name) };
@@ -648,14 +781,37 @@ async function send(textArg) {
   setBusy("message", "Usually under a minute");
   try {
     const ans = await call("POST", "/message", { text, files: sent.map(({ name, content_base64 }) => ({ name, content_base64 })) });
+    const entry = { role: "bot", type: ans.type, text: ans.text || "", src, convo: answering && ans.type === "proposal" };
+    if (ans.type === "proposal") entry.quotes = await proposalQuotes();
     setBusy(null);
-    push({ role: "bot", type: ans.type, text: ans.text || "", src });
+    push(entry);
   } catch (e) {
     setBusy(null);
     push({ role: "error", text: `The service did not answer (${e.message}).` });
   }
   await refresh();
   $("text").focus();
+}
+
+async function proposalQuotes() {  // the open proposal's rules with the words they come from
+  try { const p = await call("GET", "/proposal"); return p.open ? (p.added || []) : []; } catch { return []; }
+}
+// Undo: the service proposes going back to the rules right after change `backTo` (no language model involved);
+// it is a normal proposal, so the planner still approves it.
+async function undo(backTo) {
+  if (busy) return;
+  const n = hist.length;
+  const label = backTo === n - 1 ? `Undo change ${n}` : backTo === 0 ? "Go back to before all changes" : `Go back to right after change ${backTo}`;
+  switchTab("chat");
+  dropOpenProposal();
+  push({ role: "user", text: label });
+  setBusy("other", "Preparing the undo");
+  try {
+    const ans = await call("POST", "/undo", { back_to: backTo });
+    const entry = { role: "bot", type: ans.type, text: ans.text || "", undo: true };
+    if (ans.type === "proposal") entry.quotes = await proposalQuotes();
+    setBusy(null); push(entry);
+  } catch (e) { setBusy(null); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
 }
 
 async function approve(index) {
@@ -669,7 +825,7 @@ async function approve(index) {
     if (Array.isArray(res.orders)) plan = res;
     await refresh();
     setBusy(null);
-    push({ role: "approved", text: res.explanation || "The rule is active.", summary: approvalSummary(before, plan, rulesBefore, rules) });
+    push({ role: "approved", text: res.explanation || "The rule is active.", summary: approvalSummary(before, plan, rulesBefore, rules), change: hist.length });
     news = null;  // the news warnings follow the approved plan
   } catch (e) {
     setBusy(null);
@@ -686,7 +842,8 @@ function approvalSummary(before, after, rulesBefore, rulesAfter) {
     suppliers: supDelta.map((s) => s.id),
     supDelta: supDelta.map(({ id, delta }) => ({ id, delta })),
     top: d.changes.slice(0, 5).map(({ p, s, w, week, was, now }) => ({ p, s, w, week, was, now })),
-    added: rulesAfter.filter((r) => !oldIds.has(r.id)).map((r) => ({ id: r.id, description: r.description || TYPE_LABEL[r.type] || r.type, scope: scopeList(r) })),
+    added: rulesAfter.filter((r) => !oldIds.has(r.id)).map((r) => ({ id: r.id, description: r.description || TYPE_LABEL[r.type] || r.type, scope: scopeList(r),
+                                                                     quote: r.source?.quote, file: r.source?.file })),
     removed: rulesBefore.filter((r) => !newIds.has(r.id)).map((r) => r.id),
   };
 }
@@ -852,6 +1009,51 @@ function renderPlan() {
     </tbody></table>`;
 }
 
+// ------------------------------------------------------------------ sankey (orders page)
+// Units over the 13 weeks, flowing from supplier to warehouse to product category. Drawn as plain SVG: three
+// columns of bars (height = units), joined by bands whose width is the units on that path. Hover a band for numbers.
+const FLOW_COLORS = ["#9ac8ff", "#c4a7ff", "#7ee0c3", "#ffc98a", "#ff9db0", "#9fe07e", "#8fd6ff", "#e0b3ff"];
+function renderSankey() {
+  const el = $("sankey"); if (!el) return;
+  const cat = (p) => names.products[p]?.category || "Other";
+  const sw = {}, wc = {}, tot = { s: {}, w: {}, c: {} };
+  for (const o of plan.orders || []) {
+    const q = Number(o.Quantity) || 0; if (!q) continue;
+    const S = String(o.SupplierId), W = String(o.WarehouseId), C = cat(o.ProductId);
+    sw[S + "|" + W] = (sw[S + "|" + W] || 0) + q; wc[W + "|" + C] = (wc[W + "|" + C] || 0) + q;
+    tot.s[S] = (tot.s[S] || 0) + q; tot.w[W] = (tot.w[W] || 0) + q; tot.c[C] = (tot.c[C] || 0) + q;
+  }
+  const total = Object.values(tot.s).reduce((a, b) => a + b, 0);
+  if (!total) { el.innerHTML = `<div class="none" style="padding:30px">The plan has no orders yet.</div>`; return; }
+  const W = 1060, H = 380, top = 30, gaps = [10, 34, 10], nodeW = 12, xs = [215, 540, 880];
+  const col = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
+  const cols = [col(tot.s), col(tot.w), col(tot.c)];
+  const scale = Math.min(...cols.map((c, ci) => (H - top - gaps[ci] * (c.length - 1)) / total));
+  const pos = [{}, {}, {}];
+  cols.forEach((c, ci) => { const gap = gaps[ci]; let y = top + (H - top - (total * scale + gap * (c.length - 1))) / 2;
+    for (const [k, v] of c) { pos[ci][k] = { y, h: v * scale, outY: y, inY: y }; y += v * scale + gap; } });
+  const sColor = {}; cols[0].forEach(([k], i) => (sColor[k] = FLOW_COLORS[i % FLOW_COLORS.length]));
+  // warehouse -> category bands take the colour of the warehouse's biggest supplier would be misleading; use neutral blue
+  const band = (x0, y0, x1, y1, h, color, title) => { const m = (x0 + x1) / 2;
+    return `<path class="lnk" d="M${x0},${y0 + h / 2} C${m},${y0 + h / 2} ${m},${y1 + h / 2} ${x1},${y1 + h / 2}" stroke="${color}" stroke-width="${Math.max(1, h)}"><title>${esc(title)}</title></path>`; };
+  let links = "";
+  for (const [S] of cols[0]) for (const [Wk] of cols[1]) { const v = sw[S + "|" + Wk]; if (!v) continue;
+    const a = pos[0][S], b = pos[1][Wk], h = v * scale;
+    links += band(xs[0] + nodeW, a.outY, xs[1], b.inY, h, sColor[S], `${supName(S)} → ${whName(Wk)}: ${fmt(v)} units`); a.outY += h; b.inY += h; }
+  for (const [Wk] of cols[1]) for (const [C] of cols[2]) { const v = wc[Wk + "|" + C]; if (!v) continue;
+    const a = pos[1][Wk], b = pos[2][C], h = v * scale;
+    links += band(xs[1] + nodeW, a.outY, xs[2], b.inY, h, "#6f8fbf", `${whName(Wk)} → ${C}: ${fmt(v)} units`); a.outY += h; b.inY += h; }
+  const label = (ci, k, text) => { const p = pos[ci][k], v = cols[ci].find((x) => x[0] === k)[1];
+    const right = ci === 2, x = right ? xs[ci] + nodeW + 8 : xs[ci] - 8, anchor = right ? "start" : "end";
+    const mid = ci === 1; const lx = mid ? xs[ci] + nodeW / 2 : x, la = mid ? "middle" : anchor, ly = mid ? p.y - 6 : p.y + p.h / 2 - 1;
+    return `<text x="${lx}" y="${ly}" text-anchor="${la}" dominant-baseline="${mid ? "auto" : "middle"}">${esc(text)}<tspan class="sub" dx="6">${fmt(v)}</tspan></text>`; };
+  const nodes = cols.map((c, ci) => c.map(([k]) => `<g class="nd"><rect x="${xs[ci]}" y="${pos[ci][k].y}" width="${nodeW}" height="${Math.max(1, pos[ci][k].h)}" fill="${ci === 0 ? sColor[k] : ci === 1 ? "#cfe3ff" : "#8fb3e8"}"/></g>`).join("")).join("");
+  const labels = cols[0].map(([k]) => label(0, k, supName(k))).join("") + cols[1].map(([k]) => label(1, k, whName(k))).join("") + cols[2].map(([k]) => label(2, k, k)).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 6}" role="img" aria-label="Units from each supplier to each warehouse and product category">
+    <text class="colhd" x="${xs[0] + nodeW}" y="12" text-anchor="end">Supplier</text><text class="colhd" x="${xs[1] + nodeW / 2}" y="12" text-anchor="middle">Warehouse</text><text class="colhd" x="${xs[2]}" y="12">Category</text>
+    ${links}${nodes}${labels}</svg>`;
+}
+
 // ------------------------------------------------------------------ rules
 const TYPE_LABEL = {
   stock_min: "Minimum stock", stock_max_on_arrival: "Maximum stock on arrival", line_max: "Order line limit / ban",
@@ -887,18 +1089,32 @@ function renderRules() {
     const sc = scopeList(r);
     return `<div class="rule"><div class="top"><span class="rid">${esc(r.id || "")}</span><span class="rtype">${esc(TYPE_LABEL[r.type] || r.type || "rule")}</span></div>
       <div class="desc">${esc(r.description || "")}</div>
-      <details class="sm"><summary>Details</summary>${sc ? `<div class="scope">${sc.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-      <pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
+      ${sc ? `<div class="scope" style="margin:0 0 8px">${sc.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+      ${r.source?.quote ? quotesHtml([{ quote: r.source.quote, file: r.source.file }]) : ""}
+      <details class="sm" style="margin-top:8px"><summary>See JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
   }).join("");
 }
+function renderHistory() {
+  const el = $("histList");
+  if (!hist.length) { el.innerHTML = `<div class="none" style="padding:24px 10px">No approved changes yet.</div>`; return; }
+  const line = (cls, word, r) => `<div class="ln"><span class="tag ${cls}">${word}</span><span class="rid">${esc(r.id)}</span> ${esc(r.description || "")}</div>`;
+  el.innerHTML = `<ul class="hist">${hist.map((c, i) => {
+    const last = i === hist.length - 1;
+    const btn = last ? `<button data-undo="${c.n - 1}" ${busy ? "disabled" : ""}>Undo</button>`
+                     : `<button class="link" data-undo="${c.n}" ${busy ? "disabled" : ""} title="Undo every change after this one">Go back to here</button>`;
+    return `<li class="${last ? "last" : ""}"><span class="n">${c.n}</span><div>${c.added.map((r) => line("add", "added", r)).join("")}${c.removed.map((r) => line("rem", "removed", r)).join("")}</div>${btn}</li>`;
+  }).join("")}</ul>
+  <div style="margin-top:10px"><button class="link" data-undo="0" ${busy ? "disabled" : ""} style="color:var(--muted)">Go back to the basic plan (before change 1)</button></div>`;
+}
 
-function renderAll() { renderStrip(); renderKpis(); renderPlan(); renderSuppliers(); renderRules(); }
+function renderAll() { renderKpis(); renderSankey(); renderPlan(); renderSuppliers(); renderRules(); renderHistory(); renderLog(); }
 
 // ------------------------------------------------------------------ tabs
 const PAGES = ["chat", "orders", "rules", "news", "notes"];
 function switchTab(name) {
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   for (const p of PAGES) $("page-" + p).classList.toggle("hidden", name !== p);
+  document.body.classList.toggle("fresh-chat", name === "chat" && !log.length && !busy);
   if (name === "orders") renderPlan();
   if (name === "news") loadNews();
   if (name === "notes") renderNotes();
@@ -1129,6 +1345,7 @@ function autosize() { const t = $("text"); t.style.height = "auto"; t.style.heig
 document.addEventListener("click", (e) => {
   const close = e.target.closest("[data-closetoast]");
   if (close) { e.stopPropagation(); dismissToasts(close.dataset.closetoast); return; }
+  if (!e.target.closest("#attachMenu, #attachBtn")) toggleAttachMenu(false);
   const t = e.target.closest("button");
   if (!t) { const card = e.target.closest(".note-card"); if (card && !e.target.closest("details, a")) markRead(card.dataset.note); return; }
   if (t.disabled) return;
@@ -1143,8 +1360,10 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.showchanged) { $("onlyChanged").checked = true; switchTab("orders"); }
   else if (t.dataset.view) { view = t.dataset.view; document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === t)); renderPlan(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
-  else if (t.dataset.example != null) send(EXAMPLES[t.dataset.example].text);
-  else if (t.dataset.doc != null) sendDoc(Number(t.dataset.doc));
+  else if (t.dataset.template != null) useTemplate(Number(t.dataset.template));
+  else if (t.dataset.doc != null) attachDoc(Number(t.dataset.doc));
+  else if (t.dataset.upload) { toggleAttachMenu(false); $("fileInput").click(); }
+  else if (t.dataset.undo != null) undo(Number(t.dataset.undo));
   else if (t.id === "aboutBtn") $("about").showModal();
   else if (t.dataset.closeabout) $("about").close();
 });
@@ -1152,21 +1371,24 @@ $("about").addEventListener("click", (e) => { if (e.target === $("about")) $("ab
 $("markAll").onclick = () => { notes.forEach((x) => readIds.add(x.id)); saveRead(); renderNoteCount(); renderNotes(); dismissToasts(); };
 $("sendBtn").onclick = () => send();
 $("resetBtn").onclick = reset;
-$("attachBtn").onclick = () => $("fileInput").click();
+$("attachBtn").onclick = () => toggleAttachMenu();
 $("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
 $("text").addEventListener("input", autosize);
-$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  else if (e.key === "Tab" && !e.shiftKey && BLANK.test($("text").value)) { e.preventDefault(); if (!selectBlank($("text").selectionEnd)) selectBlank(0); }
+  else if (e.key === "Escape") toggleAttachMenu(false);
+});
 $("filter").addEventListener("input", renderPlan);
 $("whFilter").addEventListener("change", renderPlan);
 $("onlyChanged").addEventListener("change", renderPlan);
 $("page-chat").addEventListener("dragover", (e) => e.preventDefault());
 $("page-chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
-$("examples").innerHTML = '<span class="sub2" style="align-self:center">Try:</span>' +
-  EXAMPLES.map((x, i) => `<button data-example="${i}" title="Send this message">${esc(x.text)}</button>`).join("") +
-  DOCS.map((d, i) => `<button class="docbtn" data-doc="${i}" title="${esc(d.text)}">${DOC_ICON}${esc(d.label)}</button>`).join("");
+renderTemplates();
+renderAttachMenu();
 
 (async function start() {
-  renderLog(); renderStrip();
+  renderLog();
   try {
     const n = await call("GET", "/ui/names.json");
     names = { products: n.products || {}, suppliers: n.suppliers || {}, warehouses: n.warehouses || {} };
