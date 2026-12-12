@@ -99,6 +99,11 @@ check("retry after 500", result and result.attempts == 2, str(error or ""))
 result, error = run([(404, err_body("model_not_found"), {}), (200, ok_body({"ok": True}, "backup-model"), {})])
 check("unknown model -> fallback model", result and SEEN[1]["model"] == "backup-model", str(error or ""))
 
+result, error = run([(404, err_body("model_not_found"), {}), (200, ok_body({"ok": True}), {})], model="backup-model")
+check("helper call on the backup model -> main model when the backup is refused",
+      result and [b["model"] for b in SEEN] == ["backup-model", "main-model"], str(error or ""))
+check("model order for a helper call", llm.model_order("backup-model") == ["backup-model", "main-model"])
+
 result, error = run([(429, err_body("rate_limit_exceeded"), {"retry-after": "0.1"}),
                      (503, err_body("server_error"), {"retry-after": "0.1"}), (200, ok_body({"ok": True}), {})])
 check("main fails twice -> backup model", result and [b["model"] for b in SEEN] == ["main-model", "main-model", "backup-model"],

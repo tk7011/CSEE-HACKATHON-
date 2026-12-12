@@ -88,8 +88,12 @@ def has_key() -> bool:
 
 
 def model_order(model: str | None = None) -> list[str]:
+    """The models to try, in order: the one asked for, then the backups, then the main model.
+    The parser's helper checks ask for the backup model by name (parsing/timeagent.py, groups.py, ...); the main
+    model at the end means they still get an answer when that backup is refused or keeps failing."""
     first = model or MODELS["parse"]
-    return [first] + [m for m in MODELS["fallbacks"] if m != first]
+    order = [first] + [m for m in MODELS["fallbacks"] if m != first]
+    return order + ([MODELS["parse"]] if MODELS["parse"] not in order else [])
 
 
 def fallback_answer(text: str, reason: str = "") -> dict:

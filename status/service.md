@@ -1,8 +1,11 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 19:35 (CET) by Claude Code
+**Updated:** 2026-12-12 22:20 (CET) by Claude Code
 
 ## Now
+- **Review of main fixes (branch `claude/project-thread-ay0gj3`):** helper checks that ask for the backup model by
+  name now fall back to the main model (`llm.model_order`); an empty message no longer drops our open question;
+  outdated loader comments. Tests: `eval/test_llm_client.py`, `eval/test_service_guards.py` (both 0 failed).
 - **Spent budget fails at once (branch `claude/project-thread-u4yh82`, Taha's request):** `service/llm.py` turns a
   429/402/403 that says quota / spend limit / billing (code, type or message) into `quota`, no retry, no backup
   model (was ~25-32 s of retries). Plain rate-limit 429s still retry. `eval/test_llm_client.py` 21/21.
@@ -60,6 +63,16 @@ Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /heal
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
+- **Parser (Taha), from the review of main 754e71f (Iram, 2026-12-12 22:15), low risk.** The new "replace needs the
+  planner's own words" check (`parsing/parse.py` `_evaluate`) accepts `because` only as an exact substring of the
+  current message after `_norm` (lower case + spaces). Quote marks, a final full stop or "..." from the model, or
+  deciding words that sit in `pending["original_text"]` (the planner answering our question), turn a real replace into
+  a question. Suggested: strip quotes/punctuation before comparing, and also look in the original message and the files.
+  Also: `shared/rules.py` `load_names()` still opens `names.json` without `encoding="utf-8"` (Windows only).
+- **Solver (Yassine), cleanup (review of main, 2026-12-12 22:15), no score effect.** `solver/` ships ~11 research
+  files that `solve()` never imports (`bench_*`, `compare`, `replay`, `milp`, `demo_stock`, `check_*`, ~1,300 lines;
+  `solve.py` imports `planner` only for them). Please move them to `solver/bench/` or delete them before the hand-in,
+  so the jury reads only the real solver.
 - **Solver (Yassine), solve time (Iram, 2026-12-12 12:08).** `solver/setup` works end to end with the real parser
   (local merge with PR 19 + PR 15, recorded model answer: proposal, `status ok`), but one solve took 125 s: it uses the
   whole `time_limit_s` (120 s). Please aim for <= 60 s per solve (AGENTS.md: a message can need two solves, ~66 turns
