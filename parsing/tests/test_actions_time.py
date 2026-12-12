@@ -75,7 +75,8 @@ def test_add_that_talks_about_change_with_the_same_scope_replaces(relation_says)
     assert out["type"] == "proposal" and out["ops"][0] == {"op": "remove", "rule_id": "R1"}
 
 
-def test_add_that_talks_about_change_and_partly_overlaps_asks():
+def test_add_that_talks_about_change_and_partly_overlaps_asks(relation_says):
+    relation_says("replace")      # the relation agent reads "Change of plan"; on a partial overlap that means: ask
     msg = "Change of plan: no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5."
     row = _row("line_max", "no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5",
                selector={"supplier_names": ["Castorella Alimentos"], "product_names": ["Olive Oil 500 ml"]},

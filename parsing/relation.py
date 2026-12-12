@@ -33,11 +33,15 @@ Decide what the planner wants:
 because: one short sentence quoting the planner's words that decide it."""
 
 
-def relation(message: str, new_description: str, old: dict, deadline_s: float, call=llm.chat_json) -> dict:
+def relation(message: str, new_description: str, old: dict, deadline_s: float, call=llm.chat_json,
+             same_scope: bool = True) -> dict:
     """{"decision": replace|both|unclear, "because": str}. Raises llm.LLMError if unusable."""
     model = (llm.MODELS.get("fallbacks") or [None])[0]
+    scope = ("The two rules cover the same products, suppliers and warehouses." if same_scope else
+             "The new rule covers only PART of what the active rule covers (other weeks, warehouses or products): "
+             "answer replace only if the planner says the active rule no longer holds.")
     user = (f"Active rule {old.get('id')}: {old.get('description') or old.get('label')}\n"
-            f"New rule as we read it: {new_description}\n"
+            f"New rule as we read it: {new_description}\n{scope}\n"
             f"The planner's message: {message}")
     result = call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
                   schema=RELATION_SCHEMA, model=model, deadline_s=deadline_s)

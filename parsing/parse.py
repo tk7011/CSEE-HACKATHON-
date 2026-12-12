@@ -512,21 +512,29 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             continue
         # Replace or add? An active rule of the same kind on overlapping products/suppliers/warehouses (any weeks):
         # the relation agent reads the planner's message and decides (relation.py). No word patterns.
+        # Replace or keep both? The relation agent reads the planner's message (relation.py). Same products,
+        # suppliers and warehouses: replace -> replace, unclear -> ask. A partial overlap: replace -> ask (replacing
+        # would drop the old rule elsewhere); unclear or both -> add next to it, as written, the stricter binds where
+        # they meet (D7; live 18:40 ex-05 "One more thing: from week 8 on, 35 days in both warehouses").
         related = [r for r in active.values() if _same_scope(rule, r) or _overlaps(rule, r)]
         if related and relation_fn is not None:
-            decisions = [(r, relation_fn(text, rule["description"], r)) for r in related]
-            replace = [r["id"] for r, d in decisions if d and d["decision"] == "replace"]
-            open_ = [r["id"] for r, d in decisions if not d or d["decision"] == "unclear"]
-            if open_ or len(replace) > 1:
-                issues.append({"kind": "change_or_add", "detail": rule["description"], "names": open_ or replace})
+            asked = []
+            for r in related:
+                same = _same_scope(rule, r)
+                d = relation_fn(text, rule["description"], r, same)
+                decision = (d or {}).get("decision", "unclear")
+                if decision == "replace" and same:
+                    asked.append(("replace", r["id"]))
+                elif decision == "replace" or (decision == "unclear" and same):
+                    asked.append(("ask", r["id"]))
+            to_ask = [rid for what, rid in asked if what == "ask"]
+            to_replace = [rid for what, rid in asked if what == "replace"]
+            if to_ask or len(to_replace) > 1:
+                issues.append({"kind": "change_or_add", "detail": rule["description"],
+                               "names": to_ask or to_replace, "rule": rule})
                 continue
-            if replace and not _same_scope(rule, active[replace[0]]):
-                # a partial overlap ("Coconut Chips 20 days instead" vs a rule for every product): replacing would
-                # drop the old rule for the other products too -> ask
-                issues.append({"kind": "change_or_add", "detail": rule["description"], "names": replace})
-                continue
-            if replace:
-                ops += [{"op": "remove", "rule_id": replace[0]}, {"op": "add", "rule": rule}]
+            if to_replace:
+                ops += [{"op": "remove", "rule_id": to_replace[0]}, {"op": "add", "rule": rule}]
                 continue
         ops.append({"op": "add", "rule": rule})
     # Rows the judge says are in force but no rule came from: the extraction skipped them (repairable).
@@ -557,8 +565,16 @@ def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list
          files: list[dict] | None = None, draft_ops: list[dict] | None = None) -> dict:
     q, cause = reply.question(issues, active_rules or [])
     cause.setdefault("evidence", issues[0].get("detail"))     # T8: what the question rests on (for the logs)
-    return {"type": "question", "text": q, "ops": [], "cause": cause,
-            "pending": _pending(text, q, pending, files, draft_ops)}
+    pend = _pending(text, q, pending, files, draft_ops)
+    first = issues[0]
+    if first.get("kind") == "change_or_add" and first.get("rule"):
+        # "as written" = add the new rule next to the old one; the options are both readings (buttons in the UI)
+        add = [{"op": "add", "rule": first["rule"]}]
+        pend["literal_ops"] = add
+        pend["options"] = [{"label": f"replace {', '.join(first['names'])}",
+                            "ops": [{"op": "remove", "rule_id": rid} for rid in first["names"]] + add},
+                           {"label": "keep both", "ops": add}]
+    return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": pend}
 
 
 def _proposal(ops: list[dict], understood, active_rules, notes, data: dict | None = None) -> dict:
@@ -708,13 +724,13 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
 
     relation_cache: dict = {}
 
-    def relation_fn(message, new_description, old):
-        """The relation agent's decision (cached per pair); None when it can't be used (then we ask)."""
+    def relation_fn(message, new_description, old, same_scope=True):
+        """The relation agent's decision (cached per pair); None when it can't be used (then unclear)."""
         key = (new_description, old.get("id"))
         if key not in relation_cache:
             try:
                 relation_cache[key] = relation(message, new_description, old, min(MODEL_CAP_S, left() - 10),
-                                               call=call) if left() > REPAIR_MIN_S else None
+                                               call=call, same_scope=same_scope) if left() > REPAIR_MIN_S else None
             except Exception:
                 relation_cache[key] = None
         return relation_cache[key]

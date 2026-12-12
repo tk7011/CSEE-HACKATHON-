@@ -147,3 +147,31 @@ def test_relation_agent_output_is_checked():
     got = relation("m", "new", {"id": "R1", "description": "old"}, 10,
                    call=lambda *a, **k: Result({"decision": "both", "because": "either"}))
     assert got["decision"] == "both"
+
+
+def test_a_partial_overlap_is_added_next_to_the_old_rule(relation_says):
+    # live ex-05 (invented wording): a new rule for other weeks and both warehouses next to a Hamburg rule
+    relation_says("unclear")             # partial overlap + unclear -> add as written (the stricter binds)
+    hh = _active(_row("stock_min", "drinks 20 days in Hamburg", selector={"category": ["Drinks"],
+                      "warehouse_names": ["Hamburg"]}, params={"days": 20}), "R1")
+    row = _row("stock_min", "from week 6 drinks need 30 days in both warehouses", selector={"category": ["Drinks"]},
+               when={"mode": "during", "from_week": 6}, params={"days": 30})
+    out = parse("Also, from week 6 drinks need 30 days in both warehouses.", [], [hh], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal" and [op["op"] for op in out["ops"]] == ["add"]
+    assert "R1" in out["text"] and "stricter" in out["text"]
+
+
+def test_replace_or_both_question_saves_both_answers(relation_says):
+    relation_says("unclear")
+    closed = _active(_row("line_max", "Castorella closed in weeks 2 to 4",
+                          selector={"supplier_names": ["Castorella Alimentos"]},
+                          when={"mode": "during", "from_week": 2, "to_week": 4}, params={"max_units": 0}), "R1")
+    row = _row("line_max", "Castorella is closed in weeks 6 and 7", selector={"supplier_names": ["Castorella Alimentos"]},
+               when={"mode": "during", "weeks": [6, 7]}, params={"max_units": 0})
+    out = parse("Castorella is closed in weeks 6 and 7.", [], [closed], DB, _call=fake(_table([row])))
+    p = out["pending"]
+    assert out["type"] == "question" and p["literal_ops"][0]["op"] == "add"
+    assert [o["label"] for o in p["options"]] == ["replace R1", "keep both"]
+    again = parse("Apply the rule exactly as I wrote it.", [], [closed], DB, pending=p,
+                  _call=fake(_table([], reply="as_written")))
+    assert again["type"] == "proposal" and [op["op"] for op in again["ops"]] == ["add"]
