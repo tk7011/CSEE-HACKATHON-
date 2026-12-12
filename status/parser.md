@@ -27,7 +27,7 @@ Done (offline, mocked model answers; `python -m pytest parsing/tests -q` → **1
   name, quote/date not in the file, unreadable files, speed).
 
 Left for Taha (in order):
-1. **Live run done for the originals (11/11, see Last score).** Still to run: `python parsing/tools/live_check.py` and `--reworded`. Watch for: the model
+1. **Live runs done: 44/44 on originals + rewordings (see Last score).** Next live check: `eval/run_eval.py --set extended` once wired into the service. Watch for: the model
    quoting too little in documents (dates in another sentence → we ask), and the ops meeting "snacks idea" or
    policy noise being taken as rules. Fix by prompt wording, not by the kit's sentences.
 2. Review my 3 DECISIONS lines (10:30) and the status word list in `parse._NOT_IN_FORCE`.
