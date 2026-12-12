@@ -20,6 +20,8 @@ from .engine import PurchaseModel
 from .milp import solve_milp
 from .solve import solve
 
+DEMAND = ("adjusted", "targeted", "demand")
+CACHED = ("baseline", *DEMAND)
 METHODS = ("cp", "lp", "lns", "progressive", "scip", "baseline")
 # Two per numbered level and one complete long conversation. Never tune on these.
 HOLDOUT = {
@@ -71,10 +73,16 @@ def cached_orders():
 
 
 def attempt(method, active, seconds, history):
+    if method == "production":
+        # Exercise the public entry point and its real default, without injecting history.
+        with patch.dict(os.environ):
+            os.environ.pop("SOLVER_REPAIR", None)
+            result = solve(active, DB, seconds)
+        return result["status"], result["orders"]
     if method in ("lp", "lns"):
         best, _, _ = optimize(active, method, seconds)
         return ("ok", best["orders"]) if best else ("timeout", [])
-    if method in ("progressive", "baseline") and (history or method == "baseline"):
+    if method in ("progressive", *CACHED) and (history or method in CACHED):
         deadline = monotonic() + seconds
         if not history:
             history = ([], cached_orders())
@@ -84,7 +92,14 @@ def attempt(method, active, seconds, history):
             for check in rules.rule_to_checks(rule, data):
                 model.enforce(check)
         model.finish()
-        best, proved = repair.search(model, active, DB, history, deadline)
+        best, proved = repair.search(
+            model,
+            active,
+            DB,
+            history,
+            deadline,
+            demand_mode=method if method in DEMAND else None,
+        )
         if best:
             return "ok", best[1]
         return ("infeasible" if proved else "timeout"), []
@@ -94,16 +109,19 @@ def attempt(method, active, seconds, history):
 
 
 def run_case(case, method, seconds, rep):
+    repair.reset()
     history = None
     for turn, active in snapshots(case):
         source = "cold"
-        if method in ("progressive", "baseline"):
+        if method in ("progressive", *CACHED):
             source = (
-                "previous" if history else ("cache" if method == "baseline" else "cold")
+                "previous" if history else ("cache" if method in CACHED else "cold")
             )
         start = monotonic()
         status, orders = attempt(method, active, seconds, history)
         elapsed = monotonic() - start
+        if method == "production":
+            source = repair.source()
         # The optimizer sees only business rules. Grade independently after solving.
         path = ROOT / "eval" / "extended" / "cases" / (case["id"] + ".json")
         expected = json.loads(path.read_text(encoding="utf-8"))["turns"][turn - 1][
@@ -155,10 +173,17 @@ def run_case(case, method, seconds, rep):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=["smoke", "dev", "holdout"], default="smoke")
+    parser.add_argument(
+        "--split", choices=["smoke", "dev", "holdout", "forecast"], default="smoke"
+    )
     parser.add_argument("--seconds", type=float, default=10)
     parser.add_argument("--repeats", type=int, default=1)
-    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
+    parser.add_argument(
+        "--methods",
+        nargs="+",
+        choices=METHODS + DEMAND + ("production",),
+        default=list(METHODS),
+    )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if (
@@ -168,7 +193,12 @@ def main():
     ):
         parser.error("Use 0 < seconds <= 120, positive repeats and unique methods")
     ids = {c["id"] for c in CASES}
-    chosen = {"smoke": SMOKE, "dev": ids - HOLDOUT, "holdout": HOLDOUT}[args.split]
+    chosen = {
+        "forecast": {"x-310", "x-503"},
+        "smoke": SMOKE,
+        "dev": ids - HOLDOUT,
+        "holdout": HOLDOUT,
+    }[args.split]
     cases = [c for c in CASES if c["id"] in chosen]
     count = sum(1 for c in cases for _ in snapshots(c))
     print(
@@ -180,7 +210,7 @@ def main():
         flush=True,
     )
     rows = defaultdict(list)
-    if "baseline" in args.methods:
+    if set(args.methods).intersection(CACHED):
         cached_orders()
     with (
         args.out.open("x", encoding="utf-8", newline="") as f,

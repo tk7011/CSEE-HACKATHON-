@@ -20,7 +20,16 @@ def diagnostics():
     return getattr(_memory, "diag", ("cold", []))
 
 
+def set_source(source):
+    _memory.source = source
+
+
+def source():
+    return getattr(_memory, "source", "cold")
+
+
 def reset():
+    set_source("cold")
     _memory.last = None
     _memory.diag = ("cold", [])
 
@@ -81,7 +90,7 @@ def neighborhoods(model, old, active, prior):
     return regions
 
 
-def search(model, active, path, history, deadline, trace=None):
+def search(model, active, path, history, deadline, trace=None, *, demand_mode=None):
     """Restricted infeasibility proves nothing globally. Rank by verified cost only."""
     trace = [] if trace is None else trace
     old, orders = history if history else ([], [])
@@ -93,6 +102,14 @@ def search(model, active, path, history, deadline, trace=None):
             best = (report["cost"], orders, "previous")
     start = monotonic()
     regions = neighborhoods(model, old, active, prior) if history else []
+    hints = prior
+    if history and demand_mode:
+        from .demand import prepare
+
+        previous_data = contract.apply_rule_changes(contract.load_data(path), old)
+        hints, custom = prepare(model, previous_data, prior, demand_mode)
+        if custom is not None:
+            regions = custom
     if os.getenv("SOLVER_REPAIR") == "hint":
         regions = []
     full_hint = None
@@ -106,9 +123,9 @@ def search(model, active, path, history, deadline, trace=None):
             for i, value in enumerate(full_hint):
                 cp.add_hint(cp.get_int_var_from_proto_index(i), value)
         for key, var in model.quantity.items():
-            value = prior.get(key, 0)
+            value = hints.get(key, 0)
             if free is not None and key not in free:
-                cp.add(var == value)
+                cp.add(var == prior.get(key, 0))
             elif (
                 full_hint is None
                 and history

@@ -1,4 +1,4 @@
-"""Contract v0.5 solver. The service owns the previous approved plan."""
+"""Contract v0.6.1 solver. The service owns the previous approved plan."""
 
 import os
 from collections import defaultdict
@@ -49,11 +49,36 @@ def capacity_conflict(data, checks):
     return None
 
 
+def cached_history(db_path):
+    """The service cache is optional. Its stored cost is never trusted."""
+    try:
+        from service import basic_plan
+
+        plan = basic_plan.load(db_path)
+        if plan and contract.check_plan(db_path, plan["orders"], [])["valid"]:
+            return [], plan["orders"]
+    except (
+        ImportError,
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        ArithmeticError,
+        AttributeError,
+    ):
+        # A corrupt optional cache cannot be allowed to break the cold path.
+        return None
+    return None
+
+
 def solve(rules: list[dict], db_path: str, time_limit_s: float = 120.0) -> dict:
     deadline = monotonic() + time_limit_s
     timeout = failure("timeout", "No verified plan within the solve budget.")
     if time_limit_s <= 0:
         return timeout
+    mode = os.getenv("SOLVER_REPAIR", "targeted")
+    repair.set_source("cold")
     active = [contract.normalize_rule(r) for r in rules]
     base = contract.load_data(db_path)
     for r in active:
@@ -71,13 +96,30 @@ def solve(rules: list[dict], db_path: str, time_limit_s: float = 120.0) -> dict:
     conflict = capacity_conflict(data, checks)
     if conflict:
         return failure("infeasible", conflict)
+    if monotonic() >= deadline:
+        return timeout
     model = PurchaseModel(data)
     for check in checks:
         model.enforce(check)
     model.finish()
-    if os.getenv("SOLVER_REPAIR") in ("progressive", "hint"):
+    if monotonic() >= deadline:
+        return timeout
+    if mode in ("targeted", "progressive", "hint"):
         history = repair.previous(db_path, active)
-        best, proved = repair.search(model, active, db_path, history, deadline)
+        if history:
+            repair.set_source("previous")
+        elif mode == "targeted":
+            history = cached_history(db_path)
+            if history:
+                repair.set_source("cache")
+        best, proved = repair.search(
+            model,
+            active,
+            db_path,
+            history,
+            deadline,
+            demand_mode="targeted" if mode == "targeted" else None,
+        )
         if best is None:
             if proved:
                 return failure(
