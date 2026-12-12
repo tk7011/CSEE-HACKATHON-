@@ -451,11 +451,14 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                 issues.append({"kind": "group_gap", "detail": f"'{group['said']}'", "names": [group["said"]],
                                "items": gaps, "row": tbl["rows"][i]})
                 continue
-            if unclear:
+            if unclear and not res["in"]:
                 issues.append({"kind": "group_unclear", "detail": "; ".join(f"{u['name']} ({u['because']})"
                                                                             for u in unclear),
                                "names": [group["said"]] + [u["name"] for u in unclear]})
                 continue
+            if unclear:     # the data is there, only the meaning is borderline: propose the clear members, say so
+                notes.append(f"I didn't count {', '.join(u['name'] for u in unclear)} as '{group['said']}'; "
+                             "tell me if it should be.")
             if not res["in"]:
                 issues.append({"kind": "empty_scope", "detail": f"no {of[:-1]} in the data that is '{group['said']}'",
                                "names": [group["said"]]})
@@ -526,13 +529,23 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         # suppliers and warehouses: replace -> replace, unclear -> ask. A partial overlap: replace -> ask (replacing
         # would drop the old rule elsewhere); unclear or both -> add next to it, as written, the stricter binds where
         # they meet (D7; live 18:40 ex-05 "One more thing: from week 8 on, 35 days in both warehouses").
-        related = [r for r in active.values() if _same_scope(rule, r) or _overlaps(rule, r)]
+        # Rules this same message already replaces or removes are not asked about again (live x-L01 turn 6).
+        handled = {t.get("target") for t in tbl.get("rows") or [] if t.get("action") in ("replace", "remove")}
+        related = [r for r in active.values() if r.get("id") not in handled
+                   and (_same_scope(rule, r) or _overlaps(rule, r))]
         if related and relation_fn is not None:
             asked = []
             for r in related:
                 same = _same_scope(rule, r)
                 d = relation_fn(text, rule["description"], r, same)
                 decision = (d or {}).get("decision", "unclear")
+                # "replace" counts only with its evidence: the planner's own words, found in the message
+                # (live x-410: "We promised at least 5,000" contradicts "at most 3,000" but says nothing about
+                # dropping it -> ask). Checking the reason against the input, not matching words.
+                if decision == "replace" and not _norm((d or {}).get("because") or "") in _norm(text):
+                    decision = "unclear"
+                if decision == "replace" and not _norm((d or {}).get("because") or ""):
+                    decision = "unclear"
                 if decision == "replace" and same:
                     asked.append(("replace", r["id"]))
                 elif decision == "replace" or (decision == "unclear" and same):
