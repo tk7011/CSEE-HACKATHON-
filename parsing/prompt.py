@@ -40,7 +40,13 @@ Rule types (field "type"):
 - data_change: the planner gives or corrects a VALUE in the data ("Mekoralis is in Vietnam", "Brenkhof's lead time
   for oat drink is now 3 weeks", "the price of X from Y is 1.20 from week 5"). Put each value in "changes":
   kind attribute (supplier/product + field like country or category + value), price (supplier, product, value,
-  weeks), lead_time (supplier, product, value in weeks), min_order_quantity (supplier, product, value).
+  weeks), lead_time (supplier, product or null = all its products, value in weeks), min_order_quantity (same),
+  capacity (warehouse, weeks, value = units per week), demand (product, warehouse or null, weeks, value = units per
+  week), lane (a new supplier-product pair: supplier, product, price, lead_time_weeks, min_order_quantity).
+  For a percentage or a "longer/shorter by" use the relative kinds with the number AS STATED and `change`:
+  capacity_pct / demand_pct / price_pct with value = the percent written and change "up" (+value%), "down"
+  (-value%) or "remaining" (only value% is left / available); lead_time_delta with value = weeks and change
+  up/down. Weeks: list every week the change holds ("weeks 7 to 10" -> [7,8,9,10]); null = all weeks.
 - cost_max: the total plan cost at most N euros -> max_cost N.
 - unsupported: a wish that none of the types can express.
 
@@ -106,8 +112,11 @@ def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, s
             "changes": changes, "quote": quote, "source": source, "unclear": unclear or []}
 
 
-def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=None):
-    return {"kind": kind, "supplier": supplier, "product": product, "field": field, "value": value, "weeks": weeks}
+def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=None, warehouse=None, change=None,
+            price=None, lead_time_weeks=None, min_order_quantity=None):
+    return {"kind": kind, "supplier": supplier, "product": product, "warehouse": warehouse, "field": field,
+            "value": value, "change": change, "weeks": weeks, "price": price, "lead_time_weeks": lead_time_weeks,
+            "min_order_quantity": min_order_quantity}
 
 
 def _table(rows, intent="rules", targets=None, reply="none", option=None):

@@ -354,11 +354,38 @@ def _one(name: str | None, kind: str, issues: list, understood: list) -> int | N
     return hits[0]["id"]
 
 
+def _pct(ch: dict, issues: list) -> float | None:
+    """The relative change in percent: +v (up), -v (down), v-100 (only v% remaining)."""
+    v, d = ch.get("value"), ch.get("change")
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        issues.append(_issue("missing_number", f"by how much the {ch.get('kind', '').split('_')[0]} changes", ["value"]))
+        return None
+    if d not in ("up", "down", "remaining"):
+        issues.append(_issue("missing_number", f"whether the {ch.get('kind', '').split('_')[0]} goes up or down",
+                             ["direction"]))
+        return None
+    pct = v if d == "up" else -v if d == "down" else v - 100
+    return int(pct) if float(pct).is_integer() else pct
+
+
+def _num(v):
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return None
+    return int(v) if float(v).is_integer() else v
+
+
 def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list[tuple[str, str]]]:
-    """A data_change row -> (data_change rule, issues, understood names). Names -> ids here; the checker's format."""
+    """A data_change row -> (data_change rule, issues, understood names). Names -> ids here; the checker's format
+    (CONTRACT §2), relative kinds stored with the planner's own numbers (rules.to_absolute does the arithmetic)."""
     issues, understood, changes = [], [], {}
+    all_weeks = sorted(data["weeks"]) if isinstance(data.get("weeks"), (list, tuple, set)) else list(ALL_WEEKS)
+
+    def add(kind, item):
+        changes.setdefault(kind, []).append(item)
+
     for ch in row.get("changes") or []:
         kind = ch.get("kind")
+        weeks = sorted(set(ch["weeks"])) if ch.get("weeks") else None
         if kind == "attribute":
             entity = "supplier" if ch.get("supplier") else "product"
             ident = _one(ch.get(entity), entity, issues, understood)
@@ -367,29 +394,89 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
                     issues.append(_issue("missing_number", f"the new {ch.get('field') or 'value'} of "
                                                            f"{ch.get(entity)}", ["value"]))
                 continue
-            changes.setdefault("attribute", []).append({"entity": entity, "id": ident,
-                                                        "field": str(ch["field"]).lower(), "value": ch["value"]})
-        elif kind in _CHANGE_VALUE:
-            s = _one(ch.get("supplier"), "supplier", issues, understood)
-            p = _one(ch.get("product"), "product", issues, understood)
-            if s is None or p is None:
+            add("attribute", {"entity": entity, "id": ident, "field": str(ch["field"]).lower(), "value": ch["value"]})
+        elif kind in ("capacity", "capacity_pct"):
+            w = _one(ch.get("warehouse"), "warehouse", issues, understood)
+            if w is None:
                 continue
-            if (s, p) not in data["lanes"]:
+            if kind == "capacity":
+                v = _num(ch.get("value"))
+                if v is None:
+                    issues.append(_issue("missing_number", f"the capacity of {ch.get('warehouse')}", ["value"]))
+                    continue
+                for wk in weeks or all_weeks:
+                    add("capacity", {"warehouse": w, "week": wk, "capacity": v})
+            else:
+                pct = _pct(ch, issues)
+                if pct is not None:
+                    add("capacity_pct", {"warehouse": w, "weeks": weeks, "pct": pct})
+        elif kind in ("demand", "demand_pct"):
+            p = _one(ch.get("product"), "product", issues, understood)
+            w = _one(ch.get("warehouse"), "warehouse", issues, understood) if ch.get("warehouse") else None
+            if p is None or (ch.get("warehouse") and w is None):
+                continue
+            if kind == "demand":
+                v = _num(ch.get("value"))
+                if v is None:
+                    issues.append(_issue("missing_number", f"the new demand of {ch.get('product')}", ["value"]))
+                    continue
+                for wh in ([w] if w else sorted(data["warehouses"])):
+                    for wk in weeks or all_weeks:
+                        add("demand", {"product": p, "warehouse": wh, "week": wk, "quantity": v})
+            else:
+                pct = _pct(ch, issues)
+                if pct is not None:
+                    add("demand_pct", {"product": p, "warehouse": w, "weeks": weeks, "pct": pct})
+        elif kind == "lane":
+            s_ = _one(ch.get("supplier"), "supplier", issues, understood)
+            p = _one(ch.get("product"), "product", issues, understood)
+            vals = {k: _num(ch.get(k)) for k in ("price", "lead_time_weeks", "min_order_quantity")}
+            if s_ is None or p is None:
+                continue
+            if any(v is None for v in vals.values()):
+                issues.append(_issue("missing_number", f"the {', '.join(k.replace('_', ' ') for k, v in vals.items() if v is None)} "
+                                                       f"of {ch.get('product')} from {ch.get('supplier')}",
+                                     [k for k, v in vals.items() if v is None]))
+                continue
+            add("lane", {"supplier": s_, "product": p, **vals})
+        elif kind in ("price", "lead_time", "min_order_quantity", "price_pct", "lead_time_delta"):
+            s_ = _one(ch.get("supplier"), "supplier", issues, understood)
+            whole_supplier = kind != "price" and not ch.get("product")      # null product = every lane of it
+            p = None if whole_supplier else _one(ch.get("product"), "product", issues, understood)
+            if s_ is None or (p is None and not whole_supplier):
+                continue
+            if p is not None and (s_, p) not in data["lanes"]:
                 issues.append(_issue("invalid", f"changes: {ch.get('supplier')} doesn't supply {ch.get('product')}"))
+                continue
+            if kind in ("price_pct", "lead_time_delta"):
+                if kind == "lead_time_delta":
+                    v = _num(ch.get("value"))
+                    if v is None or ch.get("change") not in ("up", "down"):
+                        issues.append(_issue("missing_number", f"by how many weeks the lead time of "
+                                                               f"{ch.get('supplier')} changes", ["value"]))
+                        continue
+                    add(kind, {"supplier": s_, "product": p, "weeks_delta": v if ch["change"] == "up" else -v})
+                else:
+                    pct = _pct(ch, issues)
+                    if pct is not None:
+                        item = {"supplier": s_, "product": p, "pct": pct}
+                        if weeks:
+                            item["weeks"] = weeks
+                        add(kind, item)
                 continue
             value = ch.get("value")
             if not isinstance(value, (int, float)) or isinstance(value, bool):
-                issues.append(_issue("missing_number", f"the new {kind.replace('_', ' ')} of {ch.get('product')} "
+                issues.append(_issue("missing_number", f"the new {kind.replace('_', ' ')} of {ch.get('product') or 'its products'} "
                                                        f"from {ch.get('supplier')}", ["value"]))
                 continue
             if kind != "price" and float(value).is_integer():
                 value = int(value)
-            item = {"supplier": s, "product": p, _CHANGE_VALUE[kind]: value}
-            if kind == "price" and ch.get("weeks"):
-                item["weeks"] = sorted(set(ch["weeks"]))
-            changes.setdefault(kind, []).append(item)
+            item = {"supplier": s_, "product": p, _CHANGE_VALUE[kind]: value}
+            if kind == "price" and weeks:
+                item["weeks"] = weeks
+            add(kind, item)
         else:
-            issues.append(_issue("unsupported", f"'{row.get('quote', '')}': changing {kind} isn't supported yet"))
+            issues.append(_issue("unsupported", f"'{row.get('quote', '')}': changing {kind} isn't supported"))
     if issues or not changes:
         return None, issues or [_issue("missing_number", "which value changes", ["value"])], understood
     rule = rules.normalize_rule({"type": "data_change", "scope": {"suppliers": None, "products": None,

@@ -12,7 +12,9 @@ from __future__ import annotations
 from .deps import rules
 
 ROW_TYPES = sorted(t for t in rules.RULE_TYPES) + ["unsupported"]     # incl. data_change (a value the planner gives)
-CHANGE_KINDS = ["attribute", "price", "lead_time", "min_order_quantity"]   # capacity / demand / lane: slice 5
+CHANGE_KINDS = ["attribute", "price", "lead_time", "min_order_quantity", "capacity", "demand", "lane",
+                "price_pct", "demand_pct", "capacity_pct", "lead_time_delta"]
+CHANGE_DIRECTIONS = ["up", "down", "remaining"]    # for _pct / _delta kinds: how the stated number is meant
 REPLY_KINDS = ["none", "as_written", "option", "value", "changed", "unrelated"]
 INTENTS = ["rules", "undo", "answer", "withdraw", "not_a_rule"]
 
@@ -74,9 +76,14 @@ _CHANGE = _obj({
     "kind": {"type": "string", "enum": CHANGE_KINDS},
     "supplier": _STR,          # supplier name (attribute of a supplier, or the supplier of a lane)
     "product": _STR,           # product name (attribute of a product, or the product of a lane)
+    "warehouse": _STR,         # capacity / demand: warehouse name (null = both for demand)
     "field": _STR,             # attribute only: "country", "category", ...
-    "value": {"type": ["string", "number", "null"]},
-    "weeks": {"type": ["array", "null"], "items": {"type": "integer"}},   # price only, null = all weeks
+    "value": {"type": ["string", "number", "null"]},   # the number (or text) exactly as stated
+    "change": {"type": ["string", "null"], "enum": CHANGE_DIRECTIONS + [None]},
+    "weeks": {"type": ["array", "null"], "items": {"type": "integer"}},   # null = all weeks
+    "price": {"type": ["number", "null"]},               # lane only
+    "lead_time_weeks": {"type": ["number", "null"]},     # lane only
+    "min_order_quantity": {"type": ["number", "null"]},  # lane only
 })
 
 _ROW = _obj({

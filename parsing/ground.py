@@ -332,10 +332,20 @@ def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
             words = [w for w in re.findall(r"[a-zà-ÿ]+", value.lower()) if len(w) > 2]
             if words and not all(w[:max(4, len(w) - 2)] in low for w in words):
                 problems.append(f"changes[{i}].value = '{value}': this value is not in the quote")
-        for key in ("supplier", "product"):
+        for key in ("price", "lead_time_weeks", "min_order_quantity"):
+            v = ch.get(key)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and not _present(v, found, quote):
+                problems.append(f"changes[{i}].{key} = {v}: this number is not in the quote")
+        for key in ("supplier", "product", "warehouse"):
             if ch.get(key) and not _name_in(str(ch[key]), name_text):
                 problems.append(f"changes[{i}].{key} = '{ch[key]}': this name is not in the message")
-        for w in ch.get("weeks") or []:
-            if not _present(w, found, quote):
-                problems.append(f"changes[{i}].weeks = {w}: this week is not in the quote")
+        weeks = sorted(set(ch.get("weeks") or []))
+        if weeks:
+            # "weeks 7 to 10" -> [7..10]: the ends must be stated; the weeks between need a range word
+            ranged = bool(re.search(r"\b(to|until|till|through|thru|-|–)\b|\d\s*[-–]\s*\d", quote, re.I))
+            contiguous = weeks == list(range(weeks[0], weeks[-1] + 1))
+            stated = {weeks[0], weeks[-1]} if ranged and contiguous else set(weeks)
+            for w in sorted(stated):
+                if not _present(w, found, quote):
+                    problems.append(f"changes[{i}].weeks = {w}: this week is not in the quote")
     return problems
