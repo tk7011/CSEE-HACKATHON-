@@ -29,6 +29,7 @@ from .deps import llm, rules
 from .extract import extract, repair
 from .files import read_files
 from .rowcheck import is_table, judge_tables
+from .timeagent import disagreement, judge_weeks
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
 
@@ -155,6 +156,25 @@ def _inherit_scope(row: dict, old: dict | None, data: dict) -> dict:
     return {**row, "selector": sel}
 
 
+def _norm(text: str) -> str:
+    return " ".join((text or "").lower().split())
+
+
+def _time_readings(tbl: dict, text: str, left, call) -> dict:
+    """The time agent's weeks for every rule row, keyed by the row's quote (rows may move in a repair).
+    Its failure is not ours: then the main reading stands alone (the old behaviour minus the word checks)."""
+    rows = [(i, r, _sentence_of(r.get("quote") or "", text)) for i, r in enumerate(tbl.get("rows") or [])
+            if r.get("action") != "remove" and r.get("type") != "unsupported" and r.get("quote")]
+    if not rows or left() < REPAIR_MIN_S:
+        return {}
+    try:
+        verdicts = judge_weeks(rows, min(MODEL_CAP_S, left() - 10), call=call)
+    except Exception:           # LLMError or anything else: never let the second reading break the message
+        return {}
+    by_index = {i: r for i, r, _ in rows}
+    return {_norm(by_index[i].get("quote")): v for i, v in verdicts.items() if i in by_index}
+
+
 def _same_scope(a: dict, b: dict) -> bool:
     """Same type, same products, suppliers and warehouses (weeks may differ)."""
     if a.get("type") != b.get("type"):
@@ -236,7 +256,7 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
               deadline: float | None = None, verdicts: dict | None = None, name_text: str | None = None,
-              doubts: list | None = None, first: bool = False):
+              doubts: list | None = None, first: bool = False, times: dict | None = None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
@@ -307,6 +327,11 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": []})
             continue
         if row.get("type") == "data_change":
+            differ = disagreement(row, (times or {}).get(_norm(quote)))
+            if differ:
+                (problems.append(f"{where}: when: {differ}. Write the weeks the planner means.") if first else
+                 issues.append({"kind": "time_disagree", "detail": differ, "names": [quote]}))
+                continue
             problems += [f"{where}: {p}" for p in change_problems(row, quote, name_text or text)]
             rule, row_issues, names = change_to_rule(row, data)
             understood += names
@@ -314,6 +339,13 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                 (problems.append(f"{where}: {iss['detail']}") if iss["kind"] == "invalid" else issues.append(iss))
             if rule is not None:
                 ops.append({"op": "add", "rule": rule})
+            continue
+        differ = disagreement(row, (times or {}).get(_norm(quote)))
+        if differ and first:
+            problems.append(f"{where}: when: {differ}. Write the weeks the planner means.")
+            continue
+        if differ:
+            issues.append({"kind": "time_disagree", "detail": differ, "names": [quote]})
             continue
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
                      number_problems(row, quote)]
@@ -537,10 +569,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
             return _parse(text, files, active_rules, db_path, None, history, call, started)
 
     doubts: list = []
+    times = _time_readings(tbl, text, left, call)
 
     def evaluate(t, first=False):
         doubts.clear()
-        return _evaluate(t, sources, text, data, active_rules, deadline, verdicts, name_text, doubts, first)
+        return _evaluate(t, sources, text, data, active_rules, deadline, verdicts, name_text, doubts, first, times)
 
     ops, problems, issues, understood, notes = evaluate(tbl, first=left() > REPAIR_MIN_S + 10)
     if problems and left() > REPAIR_MIN_S:

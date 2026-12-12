@@ -72,6 +72,11 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
         text = (f"I couldn't match the rule to your words ({first['detail']}). "
                 "Could you say the rule again, with the products, weeks and numbers?")
         return text, {"kind": "ambiguous", "mention": []}
+    if kind == "time_disagree":
+        said = names[0] if names else "your rule"
+        return (f"I read the time in '{said}' in two ways: {first['detail'].split(', but a second reading of')[0].replace('your time fields give ', '')} "
+                f"or {first['detail'].split(' gives ', 2)[-1]}. Which weeks do you mean?",
+                {"kind": "ambiguous", "mention": [said]})
     if kind == "empty_scope":
         text = f"I found {first['detail']}. Which products do you mean?"
         return text, {"kind": "ambiguous", "mention": names[:2]}

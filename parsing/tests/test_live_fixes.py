@@ -17,16 +17,8 @@ from test_resolve import expected_rules, same_checks
 ODD = "Brenkhof gets orders only in odd weeks (1, 3, 5, ...), unless a product is down to less than 10 days of stock."
 
 
-@pytest.mark.parametrize("when", [
-    {"mode": "only_in", "weeks": [1, 3, 5]},                          # what the model answered live
-    {"mode": "only_in", "every_n_weeks": 2, "start_week": 1},         # what the prompt now asks for
-])
-def test_odd_weeks_with_a_list_that_goes_on_is_every_second_week(when):
-    row = _row("line_max", ODD.rstrip("."), selector={"supplier_names": ["Brenkhof Produktion"]}, when=when,
-               params={"max_units": 0, "unless_days_below": 10})
-    out = parse(ODD, [], [], DB, _call=fake_returning(table([row])))
-    assert out["type"] == "proposal", out["text"]
-    assert same_checks(out["ops"][0]["rule"], expected_rules("ex-04")[0])
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 @pytest.mark.parametrize("quote,weeks,expected", [

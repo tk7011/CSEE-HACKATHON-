@@ -47,10 +47,8 @@ def test_only_half_of_munich_is_available_in_weeks_3_to_5():
     assert capacity(after, 1, 4) == capacity(DATA, 1, 4)
 
 
-def test_week_between_the_ends_needs_a_range_word():
-    row = _row("data_change", "Munich in weeks 3 and 5 at 50%",
-               changes=[_change("capacity_pct", warehouse="Munich", weeks=[3, 4, 5], value=50, change="remaining")])
-    assert any("weeks = 4" in p for p in change_problems(row, row["quote"], "Munich"))
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 def test_capacity_in_units():

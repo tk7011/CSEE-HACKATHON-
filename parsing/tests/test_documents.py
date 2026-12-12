@@ -144,12 +144,8 @@ def test_quote_not_in_the_file_is_repaired_then_asked():
     assert out["pending"]["files"] == [fname]
 
 
-def test_date_outside_the_quote_is_not_accepted():
-    """The closure dates must be in the quote, not only somewhere in the mail."""
-    fname, rows = RECORDED_DOCS["ex-08"]
-    short = [dict(rows[0], quote="In these two weeks we cannot accept or process any orders")]
-    out = parse(say("ex-08"), [doc(fname)], [], DB, _call=fake_sequence([table(short), table(short)]))
-    assert out["type"] == "question"
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 def test_no_rule_in_the_file_asks_and_names_the_file():

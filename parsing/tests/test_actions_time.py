@@ -106,12 +106,8 @@ def test_time_words_are_counted_by_code():
     assert weeks_of({"mode": "during", "from_week": 3})[0] == list(range(3, 14))
 
 
-def test_time_word_numbers_are_grounded():
-    from parsing.ground import missing_numbers
-    assert missing_numbers({"params": {}, "when": {"before_week": 5}}, "no orders before week 5") == []
-    assert missing_numbers({"params": {}, "when": {"last_n_weeks": 3}}, "in the last three weeks") == []
-    assert missing_numbers({"params": {}, "when": {"last_n_weeks": 1}}, "in the final week") == []
-    assert missing_numbers({"params": {}, "when": {"until_week": 7}}, "until week 5") == ["7"]
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 def test_repair_message_points_at_row_and_field():

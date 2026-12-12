@@ -296,7 +296,8 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
         return None, [_issue("unsupported", f"'{row.get('quote', '')}' fits no rule type we can plan with")], []
 
     selector, issues, understood = _canonical_selector(row.get("selector") or {}, message)
-    weeks, week_problems = weeks_of(continue_rhythm(row.get("when") or {}, row.get("quote") or ""))
+    # Time is checked by a second reading (timeagent.py), not by word patterns (Taha, 16:55).
+    weeks, week_problems = weeks_of(row.get("when") or {})
     issues += [_issue("invalid", p) for p in week_problems]
 
     params = {k: v for k, v in (row.get("params") or {}).items() if k in rules.PARAM_KEYS[rtype] and v is not None}

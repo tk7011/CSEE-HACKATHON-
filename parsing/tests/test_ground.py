@@ -60,6 +60,5 @@ def test_zero_and_null_need_no_grounding():
     assert missing_numbers(_row({"max_units": 0, "unless_days_below": None}), "do not order") == []
 
 
-def test_week_numbers_are_grounded():
-    assert missing_numbers(_row({"max_units": 0}, {"weeks": [4, 5, 6]}), "in weeks 4, 5 and 6") == []
-    assert missing_numbers(_row({"max_units": 0}, {"weeks": [9]}), "in weeks 4, 5 and 6") == ["9"]
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)

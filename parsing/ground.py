@@ -246,7 +246,7 @@ def number_problems(row: dict, quote: str) -> list[tuple[str, str]]:
     """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded)."""
     nums = _numbers_in(quote or "")
     missing = [(path, _fmt(v)) for path, v in _stated_values(row) if not _present(v, nums, quote or "")]
-    return missing + _week_missing(row.get("when") or {}, quote or "", nums)
+    return missing      # weeks, dates and months: checked by the time agent's second reading, not by words
 
 
 def missing_numbers(row: dict, quote: str) -> list[str]:
@@ -298,13 +298,7 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
     quote = row.get("quote") or ""
     text = " ".join(" ".join((v or "").lower().translate(_QUOTE_MARKS).split()) for v in sources.values())
     problems = []
-    when = row.get("when") or {}
-    for key in ("from_date", "to_date"):
-        if when.get(key) and not _date_stated(when[key], quote):
-            problems.append(f"when.{key} = {when[key]}: this date is not in your quote")
-    for month in when.get("months") or []:
-        if str(month).lower() not in quote.lower():
-            problems.append(f"when.months = {month}: this month is not in your quote")
+    # Dates and months are checked by the time agent's second reading (timeagent.py), not here.
 
     def walk(sel, prefix):
         for key, names in (sel or {}).items():
@@ -339,13 +333,4 @@ def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
         for key in ("supplier", "product", "warehouse"):
             if ch.get(key) and not _name_in(str(ch[key]), name_text):
                 problems.append(f"changes[{i}].{key} = '{ch[key]}': this name is not in the message")
-        weeks = sorted(set(ch.get("weeks") or []))
-        if weeks:
-            # "weeks 7 to 10" -> [7..10]: the ends must be stated; the weeks between need a range word
-            ranged = bool(re.search(r"\b(to|until|till|through|thru|-|–)\b|\d\s*[-–]\s*\d", quote, re.I))
-            contiguous = weeks == list(range(weeks[0], weeks[-1] + 1))
-            stated = {weeks[0], weeks[-1]} if ranged and contiguous else set(weeks)
-            for w in sorted(stated):
-                if not _present(w, found, quote):
-                    problems.append(f"changes[{i}].weeks = {w}: this week is not in the quote")
     return problems
