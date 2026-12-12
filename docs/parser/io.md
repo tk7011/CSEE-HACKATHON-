@@ -1,4 +1,4 @@
-# Parser inputs and outputs (contract v0.5)
+# Parser inputs and outputs (contract v0.6)
 
 A one-page reference for what goes into `parse()` and what comes out. The source of truth is `CONTRACT.md` §3
 (Iram's contract); the rule format is `CONTRACT.md` §2 and `docs/RULE_MANUAL.md`. If they disagree, they win.
@@ -15,7 +15,7 @@ parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
 | Input | What it is | Example |
 |---|---|---|
 | `text` | What the planner typed | `"Keep 30 days of safety stock for all drinks."` |
-| `files` | Attachments, already decoded by the service. Types in the test: `.txt`, `.eml`, `.csv`, `.pdf` | `[{"name": "policy.pdf", "content": b"%PDF-1.4..."}]` |
+| `files` | Attachments, already decoded by the service. Types in the test: `.txt`, `.eml`, `.csv`, `.pdf`. `parsing/files.py` turns them into text; after our question the service passes the same files again with the answer | `[{"name": "policy.pdf", "content": b"%PDF-1.4..."}]` |
 | `active_rules` | The rules approved so far, with ids, in approval order. The service keeps them in memory and passes them on every call; the planner never sends them. Empty after `POST /reset`. | `[{"id": "R1", "type": "stock_min", "scope": {...}, "params": {"days": 45}, ...}]` |
 | `db_path` | Path of the company database (`DB_PATH`). Open read-only. Names → ids: `shared/names.json`, `rules.resolve_name` | `"/data/db.sqlite"` |
 | `pending` | Our last answer's open question or data gap, if the last answer was one; else `None`. Tells us `text` is the planner's reply to it. | `{"original_text": "...", "missing": [{"entity": "supplier", "id": 3, "field": "country"}], "literal_ops": [...], ...}` |
@@ -41,8 +41,12 @@ Known data traps (check again with `rules.suspect_values`):
            "rules": ["R1"], "suppliers": [3], "products": [1,2], "field": "Supplier.Country",
            "mention": ["Mekoralis Trading", "country"]},
  "pending": {"original_text": "...", "question": "...", "options": [...], "literal_ops": [...],
-             "missing": [...], "draft_ops": [...], "questions_asked": 1}}
+             "missing": [...], "draft_ops": [...], "questions_asked": 1, "files": ["policy.pdf"]}}
 ```
+
+Each `add` rule carries `scope.selector` (v0.6, optional): how the planner named the scope, e.g.
+`{"category": ["Pantry"]}`. The ids in `scope` are what is planned with; the selector is for display and for
+re-resolving after a data change. A rule from a file has `source.kind = "document"` and `source.file` = its name.
 
 - `ops` only for a proposal. Several `add` ops = several rules in one message (ex-05, ex-17). Replace = `remove` + `add`.
   Remove = only `remove`.

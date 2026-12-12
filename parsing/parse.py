@@ -22,6 +22,7 @@ import traceback
 from . import reply
 from .deps import llm, rules
 from .extract import extract, repair
+from .files import read_files
 from .ground import find_quote, number_problems, ungrounded_scope
 from .resolve import row_to_rule
 
@@ -47,6 +48,32 @@ def _data(db_path: str, active_rules: list[dict]) -> dict:
     return rules.apply_rule_changes(_DATA_CACHE[key], changes) if changes else _DATA_CACHE[key]
 
 
+# A table row whose status says it is not in force (slice 2, ex-17 style lists). Only checked for rows of a CSV/TSV
+# file, and only when the planner's own message does not use the same word ("apply the drafts too").
+_NOT_IN_FORCE = re.compile(r"\b(draft|drafts|cancell?ed|canceled|rejected|withdrawn|obsolete|inactive|on hold|"
+                           r"pending|proposed|not approved|do not use|don't use|superseded|expired|deleted)\b", re.I)
+
+
+def _row_line(match: dict, sources: dict[str, str]) -> str | None:
+    """The table line ("row N: ...") a quote sits in, when it comes from a CSV/TSV file; else None."""
+    name = match["source"]
+    if not re.search(r"\.(csv|tsv)$", name, re.I):
+        return None
+    src = sources[name]
+    start = src.rfind("\n", 0, match["start"]) + 1
+    end = src.find("\n", match["end"])
+    return src[start:end if end >= 0 else len(src)]
+
+
+def _not_in_force(match: dict, sources: dict[str, str], message: str) -> str | None:
+    """The status word that keeps a table row out of the plan ("draft", "cancelled"), or None."""
+    line = _row_line(match, sources)
+    hit = _NOT_IN_FORCE.search(line or "")
+    if not hit or re.search(rf"\b{re.escape(hit.group(1))}", message, re.I):
+        return None
+    return hit.group(1).lower()
+
+
 def _where(i: int, row: dict) -> str:
     """How a repair message points at one cell of the table: the row number, its action and type, its quote."""
     return f"row {i + 1} ({row.get('action', 'add')} {row.get('type')}, quote '{row.get('quote') or ''}')"
@@ -64,14 +91,17 @@ def _overlaps(a: dict, b: dict) -> bool:
     return True
 
 
-def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict]):
-    """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names).
+def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
+              deadline: float | None = None):
+    """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
+    notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
     so the repair changes that cell, not another 45 elsewhere in the table."""
+    files = [n for n in sources if n != "message"]
     if tbl.get("intent") == "not_a_rule" or not tbl.get("rows"):
-        return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": []}], []
+        return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": files}], [], []
     active = {r.get("id"): r for r in active_rules}
-    ops, problems, issues, understood = [], [], [], []
+    ops, problems, issues, understood, notes = [], [], [], [], []
     for i, row in enumerate(tbl["rows"]):
         where = _where(i, row)
         quote = row.get("quote") or ""
@@ -82,8 +112,16 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                 issues.append({"kind": "which_rule", "detail": f"which active rule '{quote}' means",
                                "names": [r for r in active]})
                 continue
-        if find_quote(quote, sources) is None:
-            problems.append(f"{where}: quote: this text is not in the message")
+        match = find_quote(quote, sources, deadline=deadline)
+        if match is None:
+            problems.append(f"{where}: quote: this text is not in the message" + (" or the files" if files else ""))
+            continue
+        row = {**row, "source": match["source"]}     # where the quote really is, not where the model says it is
+        status = _not_in_force(match, sources, text)
+        if status and action == "add":
+            line = _row_line(match, sources) or quote
+            notes.append(f"I left out {line.split(':', 1)[0]} of {match['source']} because it is marked "
+                         f"'{status}'.")
             continue
         if action == "remove":
             ops.append({"op": "remove", "rule_id": row["target"]})
@@ -110,18 +148,22 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
             continue
         ops.append({"op": "add", "rule": rule})
-    return ops, problems, issues, understood
+    if notes and not ops and not problems and not issues:
+        issues.append({"kind": "no_rule", "detail": "only rows that are not in force", "names": files})
+    return ops, problems, issues, understood, notes
 
 
-def _pending(text: str, question_text: str, pending: dict | None) -> dict:
+def _pending(text: str, question_text: str, pending: dict | None, files: list[dict] | None = None) -> dict:
     asked = (pending or {}).get("questions_asked", 0) + 1
     return {"original_text": text, "question": question_text, "options": [], "literal_ops": [], "missing": [],
-            "draft_ops": [], "questions_asked": asked, "files": []}
+            "draft_ops": [], "questions_asked": asked,
+            "files": [str((f or {}).get("name")) for f in files or [] if (f or {}).get("name")]}
 
 
-def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list[dict] | None = None) -> dict:
+def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list[dict] | None = None,
+         files: list[dict] | None = None) -> dict:
     q, cause = reply.question(issues, active_rules or [])
-    return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": _pending(text, q, pending)}
+    return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": _pending(text, q, pending, files)}
 
 
 def _parse(text, files, active_rules, db_path, pending, history, call, started) -> dict:
@@ -129,7 +171,13 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         return PARSE_BUDGET_S - (time.monotonic() - started)
 
     data = _data(db_path, active_rules)
-    sources = {"message": text}
+    texts, unreadable = read_files(files)
+    if unreadable:      # never guess what a file says: ask about it by name (no model call needed)
+        bad = unreadable[0]
+        return _ask(text, [{"kind": "unreadable_file", "detail": bad["reason"], "names": [bad["name"]]}],
+                    pending, active_rules, files)
+    sources = {"message": text, **texts}
+    deadline = started + PARSE_BUDGET_S - 10     # the near-match quote search stops trying after this
     tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
 
     intent = tbl.get("intent")
@@ -146,11 +194,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if intent == "answer" and pending:          # answers to our own questions: slice 3
         return _ask(text, [{"kind": "change_rule", "detail": "answer", "names": []}], pending, active_rules)
 
-    ops, problems, issues, understood = _evaluate(tbl, sources, text, data, active_rules)
+    ops, problems, issues, understood, notes = _evaluate(tbl, sources, text, data, active_rules, deadline)
     if problems and left() > REPAIR_MIN_S:
         try:
             tbl2 = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
-            ops, problems, issues, understood = _evaluate(tbl2, sources, text, data, active_rules)
+            ops, problems, issues, understood, notes = _evaluate(tbl2, sources, text, data, active_rules, deadline)
         except llm.LLMError:
             pass                        # keep the first reading's result: a question naming the problem
 
@@ -158,10 +206,10 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
     if issues:
-        return _ask(text, [i for i in issues if i["kind"] != "unsupported"] or issues, pending, active_rules)
+        return _ask(text, [i for i in issues if i["kind"] != "unsupported"] or issues, pending, active_rules, files)
     if problems:
-        return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending)
-    return {"type": "proposal", "text": reply.proposal(ops, understood, active_rules), "ops": ops}
+        return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending, files=files)
+    return {"type": "proposal", "text": reply.proposal(ops, understood, active_rules, notes), "ops": ops}
 
 
 def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,

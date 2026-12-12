@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import time
 
 MIN_RATIO = 0.90
 
@@ -39,15 +40,18 @@ def _clean_quote(quote: str) -> str:
     return q.strip(" \"'.,;:")
 
 
-def _best_window(q: str, src: str) -> tuple[float, int, int]:
-    """Most similar window of src to q, over window lengths 80–120 % of the quote."""
+def _best_window(q: str, src: str, starts=None) -> tuple[float, int, int]:
+    """Most similar window of src to q, over window lengths 80–120 % of the quote.
+    `starts`: only these start positions (long files, see _anchor_starts); None = every position."""
     n = len(q)
     best = (0.0, 0, 0)
     matcher = difflib.SequenceMatcher(autojunk=False)
     matcher.set_seq2(q)
     step = max(1, n // 20)
     for length in range(max(1, int(n * 0.8)), int(n * 1.2) + 2, step):
-        for start in range(0, max(1, len(src) - length + 1)):
+        positions = range(0, max(1, len(src) - length + 1)) if starts is None else \
+            [p for p in starts if p + length <= len(src)] or [0]
+        for start in positions:
             matcher.set_seq1(src[start:start + length])
             if matcher.real_quick_ratio() < MIN_RATIO or matcher.quick_ratio() < MIN_RATIO:
                 continue
@@ -57,8 +61,28 @@ def _best_window(q: str, src: str) -> tuple[float, int, int]:
     return best
 
 
-def find_quote(quote: str, sources: dict[str, str]) -> dict | None:
-    """Where the quote sits: {"source", "start", "end", "score"} (offsets into the original text), or None."""
+LONG_SOURCE = 3000      # chars: above this, the near-match search only looks around words of the quote (review 8d)
+
+
+def _anchor_starts(q: str, src: str) -> list[int]:
+    """Start positions worth trying in a long text: wherever one of the quote's longer words occurs, shifted back
+    by that word's place in the quote (±20 % of the quote for inserted or dropped words). A window that is 90 %
+    similar to the quote shares most of its words, so it contains at least one anchor exactly. This turns a search
+    over every position of a 60 kB file (seconds per quote) into a few hundred positions (milliseconds)."""
+    n = len(q)
+    slack = max(2, n // 5)
+    starts: set[int] = set()
+    for m in re.finditer(r"[a-z0-9]{5,}", q):
+        word, offset = m.group(), m.start()
+        for hit in re.finditer(re.escape(word), src):
+            base = hit.start() - offset
+            starts.update(range(max(0, base - slack), max(0, base + slack) + 1))
+    return sorted(starts)
+
+
+def find_quote(quote: str, sources: dict[str, str], deadline: float | None = None) -> dict | None:
+    """Where the quote sits: {"source", "start", "end", "score"} (offsets into the original text), or None.
+    `deadline` (time.monotonic()): after it, only exact matches are tried (the near-match search is the slow part)."""
     q = _clean_quote(quote)
     if len(q) < 4:
         return None
@@ -68,7 +92,12 @@ def find_quote(quote: str, sources: dict[str, str]) -> dict | None:
         pos = src.find(q)
         if pos >= 0:
             return {"source": name, "start": index[pos], "end": index[pos + len(q) - 1] + 1, "score": 1.0}
-        score, a, b = _best_window(q, src)
+        if deadline is not None and time.monotonic() > deadline:
+            continue
+        starts = _anchor_starts(q, src) if len(src) > LONG_SOURCE else None
+        if starts == []:
+            continue                       # none of the quote's words is in this long text
+        score, a, b = _best_window(q, src, starts)
         if score >= MIN_RATIO and (best is None or score > best["score"]):
             best = {"source": name, "start": index[a], "end": index[b - 1] + 1, "score": round(score, 3)}
     return best

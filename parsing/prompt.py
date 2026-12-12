@@ -65,6 +65,13 @@ Rules for every row:
   "now weeks 6 to 8, not 2 to 4", "replace the old rule"): the row is the NEW rule and target is the active rule's
   id; "remove" when an active rule ends ("remove the closure rule", "no longer needed"): target is its id and the
   other fields may stay null. A new rule that merely sounds similar to an active one is "add".
+- Attached files (emails, meeting notes, policies, tables): take only rules that are decided and in force for
+  purchase planning, and only the ones the message asks for ("the stock rules", "the decision about X", "the
+  approved rows"). Skip ideas, open points, "no decision yet", proposals, drafts, cancelled or rejected items,
+  and everything outside purchase planning (payment terms, signatures, invoices, labels, stock counts, travel,
+  events, staff). In an email, "we" / "our plant" is the sender's company (see From and the signature).
+  The quote is copied from the file and holds the rule's numbers and dates, even if that takes two sentences;
+  "source" is the file name. A table gives one row per table line that is in force; quote that line.
 - intent (whole message): "rules" when it states rules (add, replace or remove); "undo" for "undo the last change";
   "answer" when it answers a question we asked; "withdraw" for "never mind / forget it"; "not_a_rule" otherwise.
   "targets": every active rule id the message refers to.
@@ -117,6 +124,22 @@ EXAMPLES = [
                   params={"max_units": 0}, action="replace", target="R4"),
              _row("stock_min", "the pantry cover rule is no longer needed", action="remove", target="R2")],
             targets=["R4", "R2"])),
+    ("Have a look at the Lotavana mail below and plan around it.\n\nAttached file move_notice.eml:\n"
+     "From: Mara Lind <m.lind@lotavana.example>\nSubject: Warehouse move\n\nHi all,\nprices for 2027 stay as "
+     "they are, and we hope to see you at our open day. Our new warehouse opens soon: we move between Monday "
+     "8 March and Friday 19 March 2027. During the move we cannot take any purchase orders.\nKind regards\n"
+     "Mara Lind, Lotavana Foods",
+     _table([_row("line_max", "we move between Monday 8 March and Friday 19 March 2027. During the move we cannot "
+                  "take any purchase orders", selector={"supplier_names": ["Lotavana Foods"]},
+                  when={"mode": "during", "from_date": "2027-03-08", "to_date": "2027-03-19"},
+                  params={"max_units": 0}, source="move_notice.eml")])),
+    ("Use the live targets from this sheet.\n\nAttached file cover_targets.csv:\nheader: Category,Site,Days,"
+     "State\n(columns separated by ',')\nrow 1: Snacks,Munich,20,live\nrow 2: Personal Care,Hamburg,15,"
+     "proposal\nrow 3: Drinks,Hamburg,12,live",
+     _table([_row("stock_min", "Snacks,Munich,20,live", selector={"category": ["Snacks"],
+                  "warehouse_names": ["Munich"]}, params={"days": 20}, source="cover_targets.csv"),
+             _row("stock_min", "Drinks,Hamburg,12,live", selector={"category": ["Drinks"],
+                  "warehouse_names": ["Hamburg"]}, params={"days": 12}, source="cover_targets.csv")])),
     ("We need more safety stock on the coconut items.",
      _table([_row("stock_min", "We need more safety stock on the coconut items",
                   selector={"product_name_contains": ["coconut"]},

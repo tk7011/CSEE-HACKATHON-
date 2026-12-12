@@ -5,8 +5,10 @@ grader looks for them: cause.mention)."""
 from __future__ import annotations
 
 
-def proposal(ops: list[dict], understood: list[tuple[str, str]], active_rules: list[dict] | None = None) -> str:
-    """'I understood:' + one sentence per change, each with the planner's words it comes from."""
+def proposal(ops: list[dict], understood: list[tuple[str, str]], active_rules: list[dict] | None = None,
+             notes: list[str] | None = None) -> str:
+    """'I understood:' + one sentence per change, each with the planner's words it comes from (and the file it is
+    in). `notes`: what we deliberately left out, e.g. a table row marked draft (slice 2)."""
     by_id = {r.get("id"): r for r in active_rules or []}
     removed = [op["rule_id"] for op in ops if op["op"] == "remove"]
     lines = []
@@ -18,10 +20,14 @@ def proposal(ops: list[dict], understood: list[tuple[str, str]], active_rules: l
             continue
         r = op["rule"]
         quote = (r.get("source") or {}).get("quote")
-        lines.append(f"{r['description']}" + (f" (from: “{quote}”)" if quote else ""))
+        src = r.get("source") or {}
+        where = f" in {src['file']}" if src.get("file") else ""
+        lines.append(f"{r['description']}" + (f" (from{where}: “{quote}”)" if quote else ""))
     text = "I understood: " + " ".join(lines)
     if understood:
         text += " " + " ".join(f"I read '{said}' as {real}." for said, real in understood)
+    if notes:
+        text += " " + " ".join(notes)
     return text + " Approve to activate."
 
 
@@ -62,9 +68,15 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
         text = (f"I couldn't match the rule to your words ({first['detail']}). "
                 "Could you say the rule again, with the products, weeks and numbers?")
         return text, {"kind": "ambiguous", "mention": []}
+    if kind == "unreadable_file":
+        name = names[0] if names else "the attached file"
+        text = (f"I couldn't read the attached file {name} ({first['detail']}). Could you send it again as text, "
+                "PDF, CSV or email, or write the rule in your message?")
+        return text, {"kind": "ambiguous", "mention": names[:1]}
     if kind == "no_rule":
-        return ("I didn't find a rule in your message. What should change in the plan?",
-                {"kind": "ambiguous", "mention": []})
+        where = f"your message or in {', '.join(names)}" if names else "your message"
+        return (f"I didn't find a rule in {where}. What should change in the plan?",
+                {"kind": "ambiguous", "mention": names[:2]})
     return (f"I couldn't turn this into a rule: {first['detail']}. Could you say it differently?",
             {"kind": "ambiguous", "mention": []})
 

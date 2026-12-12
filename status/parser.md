@@ -1,18 +1,48 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 07:00 by Claude (for Taha)
+**Updated:** 2026-12-12 10:30 by Claude (for Taha, slice 2 head start)
 
 ## Now
-- Slice 1 (clear one-sentence rules, ex-01..07 turn 0) built on branch `parser/slice-1`: extract → ground → resolve →
-  validate → one repair round → reply. Waiting for a **live run with a real key** (`python parsing/tools/live_check.py`).
+- **Slice 1** (clear one-sentence rules, ex-01..07; add / replace / remove / undo) built by Taha on `parser/slice-1`.
+- **Slice 2** (documents, ex-08, 09, 10, 17) built on branch `claude/project-thread-yroqu4` as a head start for Taha
+  (PR into `parser/slice-1`, not merged). Waiting for a **live run with a real key** for both slices.
+
+## Handoff from Claude (2026-12-12 morning): slice 2, what is done and what is left for Taha
+Done (offline, mocked model answers; `python -m pytest parsing/tests -q` → **101 passed**, was 76):
+- `parsing/files.py`: `.txt`, `.eml` (headers + every text part, quoted-printable decoded, HTML stripped), `.csv`
+  (`row N: <original line>` so quotes still match), `.pdf` (`pypdf`, page markers; stdlib fallback if pypdf is
+  missing). Unknown extensions are sniffed. Never raises.
+- `parse.py`: files go into `sources` next to the message; unreadable file → question naming it (no model call);
+  `source.file` = where the quote was really found; CSV rows marked draft/cancelled/… are left out and the
+  proposal says so; `pending.files` filled; "no rule found" names the files.
+- `ground.py` (review 8d): near-match search on long texts only starts at the quote's own words (≈3× faster on
+  25 kB, much more on normal text); after the parse deadline only exact quotes count.
+- `prompt.py`: rules for files (only decided rules in force, skip ideas/drafts/admin noise, "we" = the sender,
+  quote must hold the numbers/dates) + 2 invented document examples (an email and a CSV). A test checks that no
+  sentence of the kit's documents is in the prompt.
+- `reply.py`: proposal says which file each rule comes from; `unreadable_file` question.
+- `tools/live_check.py`: now passes the case's files; default cases ex-01..10 + ex-17.
+- `docs/parser/io.md`: updated to contract v0.6 (selector, `pending.files`, document source).
+- Tests: `parsing/tests/test_documents.py` (25 tests: the four document cases end to end, draft rows, wrong source
+  name, quote/date not in the file, unreadable files, speed).
+
+Left for Taha (in order):
+1. **Run it live** (needs the key): `python parsing/tools/live_check.py` and `--reworded`. Watch for: the model
+   quoting too little in documents (dates in another sentence → we ask), and the ops meeting "snacks idea" or
+   policy noise being taken as rules. Fix by prompt wording, not by the kit's sentences.
+2. Review my 3 DECISIONS lines (10:30) and the status word list in `parse._NOT_IN_FORCE`.
+3. Slice 2 leftovers: a table row naming an unknown product turns the whole batch into a question (8a, needs
+   `pending.draft_ops`: slice 3); "one and a half thousand" etc. (slice 5).
+4. Slice 3 onwards as in `docs/parser/review-slice-1.md` ("Left for later slices").
+5. Not done on purpose: 8e (see DECISIONS 10:30).
 
 ## Done (since last update)
 - `docs/parser/scoring.md`: where the parser wins and loses points.
-- `docs/parser/io.md`: parser inputs and outputs, updated to contract v0.5.
+- `docs/parser/io.md`: parser inputs and outputs, updated to contract v0.6.
 - DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
-`Offline: 76/76 parser tests pass. Live: not run yet (no key here).`
+`Offline: 101/101 parser tests pass (76 before slice 2). Live: not run yet (no key here).`
 
 Add / replace / remove / undo are handled (pulled forward from slice 4). Review findings and everything left for later: `docs/parser/review-slice-1.md`.
 

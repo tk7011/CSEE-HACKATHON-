@@ -1,6 +1,7 @@
 """Live check of the parser against the REAL model (needs OPENAI_API_KEY in the shell, never in a file).
 
-    python parsing/tools/live_check.py                       # ex-01..ex-07, first turns
+    python parsing/tools/live_check.py                       # ex-01..ex-10 and ex-17, first turns
+    python parsing/tools/live_check.py --cases ex-08,ex-09,ex-10,ex-17   # the document cases (slice 2)
     python parsing/tools/live_check.py --cases ex-01,ex-03   # some cases
     python parsing/tools/live_check.py --reworded            # also Iram's 3 rewordings per turn
 
@@ -28,6 +29,15 @@ DB = str(ROOT / "data" / "db.sqlite")
 FIXTURES = json.loads((ROOT / "shared" / "rules_fixtures.json").read_text())["cases"]
 REWORDS = json.loads((ROOT / "shared" / "reword_fixtures.json").read_text())["cases"]
 SLICE1 = ["ex-01", "ex-02", "ex-03", "ex-04", "ex-05", "ex-06", "ex-07"]
+SLICE2 = ["ex-08", "ex-09", "ex-10", "ex-17"]          # documents
+DOCS = ROOT / "examples" / "documents"
+
+
+def _files(case: str) -> list[dict]:
+    """The turn's attachments as parse() gets them from the service: {"name", "content": bytes}."""
+    case_file = json.loads((ROOT / "examples" / "cases" / f"{case}.json").read_text())
+    names = case_file["turns"][0].get("files") or []
+    return [{"name": n, "content": (DOCS / n).read_bytes()} for n in names]
 
 
 def _checks(rule_list, data):
@@ -49,9 +59,10 @@ def run(cases: list[str], reworded: bool) -> int:
         texts = [("original", turn["say"])]
         if reworded:
             texts += [(f"reword {i + 1}", t) for i, t in enumerate(REWORDS[case][0]["rewordings"])]
+        files = _files(case)
         for label, text in texts:
             t0 = time.monotonic()
-            out = parse(text, [], [], DB)
+            out = parse(text, files, [], DB)
             secs = time.monotonic() - t0
             times.append(secs)
             ours = [op["rule"] for op in out.get("ops") or [] if op["op"] == "add"]
@@ -63,13 +74,13 @@ def run(cases: list[str], reworded: bool) -> int:
     for r in rows:
         print(" | ".join(r))
     p95 = sorted(times)[max(0, int(len(times) * 0.95) - 1)]
-    print(f"\nslice1: {same}/{len(rows)} right, median {statistics.median(times):.1f} s, p95 {p95:.1f} s, max {max(times):.1f} s")
+    print(f"\n{same}/{len(rows)} right, median {statistics.median(times):.1f} s, p95 {p95:.1f} s, max {max(times):.1f} s")
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cases", default=",".join(SLICE1))
+    ap.add_argument("--cases", default=",".join(SLICE1 + SLICE2))
     ap.add_argument("--reworded", action="store_true")
     a = ap.parse_args()
     return run([c.strip() for c in a.cases.split(",") if c.strip()], a.reworded)
