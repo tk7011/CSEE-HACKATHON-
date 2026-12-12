@@ -108,5 +108,5 @@ still placeholders**, so the current score (11.1% examples, 3.7% reworded, 0 fai
 parts must beat. See `EVALUATION.md`.
 
 > [!IMPORTANT]
-> **Team:** remove the organisers' kit (and its git history) before the repo is published, by 2026-12-12 23:59.
+> **Team:** the organisers' kit stays in this repo, so the repo stays private (DECISIONS.md, 2026-12-12).
 > See the note at the top of `AGENTS.md`. Delete this note afterwards.
