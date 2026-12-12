@@ -192,3 +192,48 @@ def test_kept_rule_that_selects_nothing_is_left_out_not_a_crash():
     assert out["type"] == "proposal", out["text"]
     assert "20 days for Zebra things" in out["text"]
     assert all(r["scope"]["products"] != [] for r in adds(out))
+
+
+# ---- exam fixes 2, 3, 4, 7 (invented sentences)
+
+def test_value_reply_takes_supplier_and_product_from_the_gap_we_asked_about():
+    pending = {"original_text": "x", "question": "Lotavana's price for Mango Chips looks wrong. What is it?",
+               "questions_asked": 1, "files": [], "options": [], "literal_ops": [], "draft_ops": [],
+               "missing": [{"entity": "lane", "id": [1, 2], "field": "price"}]}
+    t2 = _table([_row("data_change", "It is 0.85 per bag", changes=[_change("price", value=0.85)])], reply="value")
+    out = parse("It is 0.85 per bag.", [], [], DB, pending=pending, _call=fake(t2))
+    assert out["type"] == "proposal", out["text"]
+    assert adds(out)[0]["params"]["changes"]["price"] == [{"supplier": 1, "product": 2, "price": 0.85}]
+
+
+def test_changed_rule_in_a_reply_does_not_bring_back_the_old_reading():
+    from parsing.resolve import row_to_rule
+    hh, _, _ = row_to_rule(_row("lost_sales_max", "no lost sales of Deodorant in Hamburg",
+                                selector={"product_names": ["Deodorant 50 ml"], "warehouse_names": ["Hamburg"]},
+                                params={"max_units": 0}), DATA, "")
+    pending = {"original_text": "No lost sales of Deodorant in Hamburg.", "question": "q", "questions_asked": 1,
+               "files": [], "options": [], "literal_ops": [{"op": "add", "rule": hh}], "draft_ops": [], "missing": []}
+    t2 = _table([_row("lost_sales_max", "then no lost sales of Deodorant in Munich",
+                      selector={"product_names": ["Deodorant 50 ml"], "warehouse_names": ["Munich"]},
+                      params={"max_units": 0})], reply="changed")
+    out = parse("OK, then no lost sales of Deodorant in Munich.", [], [], DB, pending=pending, _call=fake(t2))
+    assert [r["scope"]["warehouses"] for r in adds(out)] == [[2]]
+
+
+def test_both_warehouses_named_are_stored_as_all():
+    row = _row("sum_limit", "at most 30,000 euros per week for Hamburg and Munich",
+               selector={"warehouse_names": ["Hamburg", "Munich"]},
+               params={"measure": "spend", "op": "<=", "value": 30000, "per": ["week"]})
+    rule, issues, _ = row_to_rule(row, DATA, row["quote"])
+    assert not issues and rule["scope"]["warehouses"] is None
+
+
+def test_a_retailers_demand_change_goes_to_its_warehouse():
+    from test_data_changes import rule_of
+    r = rule_of(_change("demand_pct", product="Lime Soda 330 ml", retailer="Nordkorba", weeks=[3], value=20,
+                        change="up"))
+    item = r["params"]["changes"]["demand_pct"][0]
+    assert item["retailer"] == 1 and item.get("warehouse") is None
+    after = rules.apply_rule_changes(DATA, [r])
+    assert after["demand"][(11, 2, 3)] == DATA["demand"][(11, 2, 3)]            # Munich untouched
+    assert after["demand"][(11, 1, 3)] > DATA["demand"][(11, 1, 3)]             # Nordkorba is supplied from Hamburg

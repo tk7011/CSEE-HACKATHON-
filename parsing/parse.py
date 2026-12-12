@@ -187,6 +187,31 @@ def _translated(text, quotes, sources, data, active_rules, deadline, verdicts, n
             "notes": [f"I expressed '{q}' with the rule types we have: {how}" for q in quotes[:1]] if how else []}
 
 
+def _fill_from_gap(tbl: dict, pending: dict, data: dict) -> dict:
+    """Fix 2 (exam x-401): "That price is a typo. Castorella charges 1.95" names no product; the product is in our
+    question. When we asked about exactly one supplier/product, a value without them takes theirs."""
+    missing = pending.get("missing") or []
+    if len(missing) != 1:
+        return tbl
+    m = missing[0]
+    sup = prod = None
+    if m.get("entity") == "lane" and isinstance(m.get("id"), list):
+        sup, prod = m["id"]
+    elif m.get("entity") == "supplier":
+        sup = m.get("id")
+    elif m.get("entity") == "product":
+        prod = m.get("id")
+    names = {"supplier": data["suppliers"].get(sup, {}).get("name") if sup else None,
+             "product": data["products"].get(prod, {}).get("name") if prod else None}
+    rows = []
+    for row in tbl.get("rows") or []:
+        if row.get("type") == "data_change":
+            row = {**row, "changes": [{**ch, **{k: v for k, v in names.items() if v and not ch.get(k)}}
+                                      for ch in row.get("changes") or []]}
+        rows.append(row)
+    return {**tbl, "rows": rows}
+
+
 def _norm(text: str) -> str:
     return " ".join((text or "").lower().split())
 
@@ -613,6 +638,8 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         except Exception:               # never let the judge break the message: old filter instead
             verdicts = {}
 
+    if pending:
+        tbl = _fill_from_gap(tbl, pending, data)
     intent = tbl.get("intent")
     if intent == "withdraw":
         return {"type": "decline", "text": "Understood, nothing changes: no rule was added.", "ops": [],
@@ -670,7 +697,10 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         # (3)/(4) The rule we asked about is kept exactly like the rules kept aside (re-resolved on the changed
         # data, dropped only if the reply restates or replaces it), whatever else the reply says. Live 14:46: a
         # reply giving the value AND restating the other rule lost the rule we had asked about.
-        if kind != "changed" or ops:
+        # Fix 3 (exam x-407): the rule we asked about stays only when the reply gives a missing value; when the
+        # planner changes the rule ("Then make sure ... in Munich"), their new rule replaces the old reading.
+        gave_value = any(op["op"] == "add" and op["rule"]["type"] == "data_change" for op in ops)
+        if gave_value:
             drafts = drafts + [op for op in pending.get("literal_ops") or [] if op not in drafts]
         # Fix D. Drafts were checked last turn: they stay as they are (re-resolved on changed data). A rule the
         # model re-read from the ORIGINAL message that matches a draft (same type and numbers) is a copy: dropped.

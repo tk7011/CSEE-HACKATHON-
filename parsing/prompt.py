@@ -42,7 +42,7 @@ Rule types (field "type"):
   kind attribute (supplier/product + field like country or category + value), price (supplier, product, value,
   weeks), lead_time (supplier, product or null = all its products, value in weeks), min_order_quantity (same),
   capacity (warehouse, weeks, value = units per week), demand (product, warehouse or null, weeks, value = units per
-  week), lane (a new supplier-product pair: supplier, product, price, lead_time_weeks, min_order_quantity).
+  week; a retailer's demand: fill retailer with its name, not the warehouse), lane (a new supplier-product pair: supplier, product, price, lead_time_weeks, min_order_quantity).
   For a percentage or a "longer/shorter by" use the relative kinds with the number AS STATED and `change`:
   capacity_pct / demand_pct / price_pct with value = the percent written and change "up" (+value%), "down"
   (-value%) or "remaining" (only value% is left / available); lead_time_delta with value = weeks and change
@@ -118,8 +118,9 @@ def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, s
 
 
 def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=None, warehouse=None, change=None,
-            price=None, lead_time_weeks=None, min_order_quantity=None):
-    return {"kind": kind, "supplier": supplier, "product": product, "warehouse": warehouse, "field": field,
+            price=None, lead_time_weeks=None, min_order_quantity=None, retailer=None):
+    return {"kind": kind, "supplier": supplier, "product": product, "warehouse": warehouse, "retailer": retailer,
+            "field": field,
             "value": value, "change": change, "weeks": weeks, "price": price, "lead_time_weeks": lead_time_weeks,
             "min_order_quantity": min_order_quantity}
 

@@ -77,6 +77,7 @@ _CHANGE = _obj({
     "supplier": _STR,          # supplier name (attribute of a supplier, or the supplier of a lane)
     "product": _STR,           # product name (attribute of a product, or the product of a lane)
     "warehouse": _STR,         # capacity / demand: warehouse name (null = both for demand)
+    "retailer": _STR,          # demand / demand_pct of one retailer's customers (code knows its warehouse)
     "field": _STR,             # attribute only: "country", "category", ...
     "value": {"type": ["string", "number", "null"]},   # the number (or text) exactly as stated
     "change": {"type": ["string", "null"], "enum": CHANGE_DIRECTIONS + [None]},

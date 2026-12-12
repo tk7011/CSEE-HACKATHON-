@@ -321,8 +321,11 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
     if problems:
         return None, [_issue("invalid", p) for p in problems], understood
 
-    scope = {"suppliers": resolved.get("suppliers"), "products": resolved.get("products"),
-             "warehouses": resolved.get("warehouses"), "weeks": weeks}
+    def _all_is_null(ids, table):       # "Hamburg and Munich" = every warehouse: stored as all (null)
+        return None if ids is not None and sorted(ids) == sorted(data[table]) else ids
+    scope = {"suppliers": _all_is_null(resolved.get("suppliers"), "suppliers"),
+             "products": _all_is_null(resolved.get("products"), "products"),
+             "warehouses": _all_is_null(resolved.get("warehouses"), "warehouses"), "weeks": weeks}
     if selector:
         scope["selector"] = selector
     if selector and resolved.get("products") == [] and rtype not in ("data_change",):
@@ -453,9 +456,17 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
                     add("capacity_pct", {"warehouse": w, "weeks": weeks, "pct": pct})
         elif kind in ("demand", "demand_pct"):
             p = _one(ch.get("product"), "product", issues, understood)
+            r = _one(ch.get("retailer"), "retailer", issues, understood) if ch.get("retailer") else None
             w = _one(ch.get("warehouse"), "warehouse", issues, understood) if ch.get("warehouse") else None
-            if p is None or (ch.get("warehouse") and w is None):
+            if p is None or (ch.get("warehouse") and w is None) or (ch.get("retailer") and r is None):
                 continue
+            if r is not None:           # a retailer's demand: its own warehouse (code knows it, the model doesn't)
+                if kind == "demand_pct":
+                    pct = _pct(ch, issues)
+                    if pct is not None:
+                        add("demand_pct", {"product": p, "warehouse": None, "retailer": r, "weeks": weeks, "pct": pct})
+                    continue
+                w = (rules.load_names().get("retailers") or {}).get(str(r), {}).get("warehouse") or w
             if kind == "demand":
                 v = _num(ch.get("value"))
                 if v is None:
