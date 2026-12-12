@@ -1,0 +1,43 @@
+{
+ "id": "x-306",
+ "level": 3,
+ "title": "New prices from a date in an email",
+ "core": false,
+ "turns": [
+  {
+   "say": "Wiszelka sent their new prices. Please plan with them.",
+   "files": ["wiszelka_price_update.eml"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266013.73,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "From week 6, Wiszelka Partners charges 1.62 euros for Hand Soap 300 ml and 1.38 euros for Dish Soap 500 ml.",
+      "checks": []
+     }
+    ],
+    "data_changes": {
+     "price": [
+      {
+       "supplier": 5,
+       "product": 22,
+       "price": 1.62,
+       "weeks": [6, 7, 8, 9, 10, 11, 12, 13]
+      },
+      {
+       "supplier": 5,
+       "product": 25,
+       "price": 1.38,
+       "weeks": [6, 7, 8, 9, 10, 11, 12, 13]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

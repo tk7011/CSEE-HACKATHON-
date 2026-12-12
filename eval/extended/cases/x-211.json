@@ -1,0 +1,33 @@
+{
+ "id": "x-211",
+ "level": 2,
+ "title": "No deliveries in one week",
+ "core": false,
+ "turns": [
+  {
+   "say": "Munich has its inventory count in week 9 and cannot receive any deliveries that week.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265654.67,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "No new order arrives in Munich in week 9.",
+      "checks": [
+       {
+        "type": "line_max",
+        "items": [[1, 1, 2, 3, 0, null], [1, 2, 2, 3, 0, null], [1, 5, 2, 3, 0, null], [1, 7, 2, 3, 0, null], [1, 13, 2, 3, 0, null], [1, 14, 2, 3, 0, null], [1, 15, 2, 3, 0, null], [2, 8, 2, 7, 0, null], [2, 9, 2, 7, 0, null], [2, 10, 2, 7, 0, null], [2, 12, 2, 7, 0, null], [2, 14, 2, 7, 0, null], [2, 19, 2, 7, 0, null], [2, 21, 2, 7, 0, null], [2, 23, 2, 7, 0, null], [2, 24, 2, 7, 0, null], [2, 26, 2, 7, 0, null], [3, 1, 2, 4, 0, null], [3, 3, 2, 4, 0, null], [3, 4, 2, 4, 0, null], [3, 5, 2, 4, 0, null], [3, 9, 2, 4, 0, null], [3, 13, 2, 4, 0, null], [3, 28, 2, 4, 0, null], [3, 30, 2, 4, 0, null], [4, 3, 2, 3, 0, null], [4, 6, 2, 3, 0, null], [4, 19, 2, 3, 0, null], [4, 20, 2, 3, 0, null], [5, 10, 2, 6, 0, null], [5, 16, 2, 6, 0, null], [5, 18, 2, 6, 0, null], [5, 22, 2, 6, 0, null], [5, 24, 2, 6, 0, null], [5, 25, 2, 6, 0, null], [5, 26, 2, 6, 0, null], [5, 27, 2, 6, 0, null], [5, 29, 2, 6, 0, null], [5, 30, 2, 6, 0, null], [6, 7, 2, 6, 0, null], [6, 11, 2, 6, 0, null], [6, 17, 2, 6, 0, null], [6, 18, 2, 6, 0, null], [6, 27, 2, 6, 0, null]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

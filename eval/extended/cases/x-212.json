@@ -1,0 +1,33 @@
+{
+ "id": "x-212",
+ "level": 2,
+ "title": "A closure given as dates",
+ "core": false,
+ "turns": [
+  {
+   "say": "Brenkhof's plant is closed from 15 to 26 February 2027. Don't place any orders with them in that period.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265930.62,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "No order line goes to Brenkhof Produktion in weeks 7 and 8.",
+      "checks": [
+       {
+        "type": "line_max",
+        "items": [[2, 8, 1, 7, 0, null], [2, 8, 1, 8, 0, null], [2, 8, 2, 7, 0, null], [2, 8, 2, 8, 0, null], [2, 9, 1, 7, 0, null], [2, 9, 1, 8, 0, null], [2, 9, 2, 7, 0, null], [2, 9, 2, 8, 0, null], [2, 10, 1, 7, 0, null], [2, 10, 1, 8, 0, null], [2, 10, 2, 7, 0, null], [2, 10, 2, 8, 0, null], [2, 12, 1, 7, 0, null], [2, 12, 1, 8, 0, null], [2, 12, 2, 7, 0, null], [2, 12, 2, 8, 0, null], [2, 14, 1, 7, 0, null], [2, 14, 1, 8, 0, null], [2, 14, 2, 7, 0, null], [2, 14, 2, 8, 0, null], [2, 19, 1, 7, 0, null], [2, 19, 1, 8, 0, null], [2, 19, 2, 7, 0, null], [2, 19, 2, 8, 0, null], [2, 21, 1, 7, 0, null], [2, 21, 1, 8, 0, null], [2, 21, 2, 7, 0, null], [2, 21, 2, 8, 0, null], [2, 23, 1, 7, 0, null], [2, 23, 1, 8, 0, null], [2, 23, 2, 7, 0, null], [2, 23, 2, 8, 0, null], [2, 24, 1, 7, 0, null], [2, 24, 1, 8, 0, null], [2, 24, 2, 7, 0, null], [2, 24, 2, 8, 0, null], [2, 26, 1, 7, 0, null], [2, 26, 1, 8, 0, null], [2, 26, 2, 7, 0, null], [2, 26, 2, 8, 0, null]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

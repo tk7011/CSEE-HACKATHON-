@@ -3,6 +3,9 @@
 **Updated:** 2026-12-12 01:35 (CET) by Claude Code
 
 ## Now
+- **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
+  `eval/extended/` (README there). Run with `python eval/run_eval.py --start --set extended`; log it next to examples
+  and reworded after every merge.
 - Evaluation + delivery scaffolding (this PR): `service/llm.py` (OpenAI config + client with retry/deadline),
   `eval/run_eval.py` (score log incl. 51 reworded cases), `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`,
   `EVALUATION.md`, jury `README.md`, `docs/DEMO_SCRIPT.md`, `docs/presentation/SLIDES_OUTLINE.md`,

@@ -4,6 +4,8 @@
     python eval/run_eval.py --url http://localhost:8000     # against a running service (e.g. the Docker container)
     python eval/run_eval.py --start --set both --note "parser v1"   # examples + reworded
     python eval/run_eval.py --start --set reworded --only ex-05     # the 3 rewordings of ex-05 only
+    python eval/run_eval.py --start --set extended          # our 52 extra cases (eval/extended/README.md)
+    python eval/run_eval.py --start --set all               # examples + reworded + extended
     python eval/run_eval.py --last                          # print the last logged runs, no new run
 
 Sets:
@@ -11,6 +13,8 @@ Sets:
   reworded  51 cases = each example case 3 times, every `say` swapped for a rewording from shared/reword_fixtures.json
             (99 rewordings of 33 turns). Same meaning, so the checks and reference cost stay valid (KIT_README.md,
             "Tests and Scoring"). The final test rewords everything, so THIS is the number that predicts the score.
+  extended  52 new cases with new rules, documents, data gaps, conflicts and two long cases (eval/extended/cases),
+            reference costs from really solving; the final test has other rules, so this checks generalisation.
 
 Every run appends one JSON line per set to eval/score_log.jsonl (date, commit, score, per-case points, failed calls,
 minutes) and one row to eval/scores.md, and prints the cases whose points changed since the last run of that set.
@@ -38,6 +42,7 @@ LOG = REPO / "eval" / "score_log.jsonl"
 SCORES_MD = REPO / "eval" / "scores.md"
 CASES = REPO / "examples" / "cases"
 DOCUMENTS = REPO / "examples" / "documents"
+EXTENDED = REPO / "eval" / "extended" / "cases"
 REWORDS = REPO / "shared" / "reword_fixtures.json"
 DB = REPO / "data" / "db.sqlite"
 
@@ -96,7 +101,7 @@ def run_set(name: str, cases_dir: Path, url: str, only: str, work: Path, max_min
     report_path = work / f"report-{name}.json"
     command = [sys.executable, str(REPO / "tests" / "run_tests.py"), "--url", url, "--cases", str(cases_dir),
                "--db", str(DB), "--report", str(report_path)]
-    if only and name == "examples":
+    if only and name in ("examples", "extended"):
         command += ["--only", only]
     if max_minutes:
         command += ["--max-minutes", str(max_minutes)]
@@ -162,6 +167,8 @@ def log(entry: dict, note: str, docker: bool) -> None:
     saved.update(note=note, docker=docker)
     with LOG.open("a") as f:
         f.write(json.dumps(saved) + "\n")
+    if entry["set"] == "extended":
+        note = f"extended set: {100 * entry['score']:.1f}% over {entry['turns']} turns. {note}"
     examples = f"{100 * entry['score']:.1f}%" if entry["set"] == "examples" else "–"
     reworded = f"{100 * entry['score']:.1f}%" if entry["set"] == "reworded" else "–"
     failed = f"{len(entry['failed_calls'])} failed calls" if entry["failed_calls"] else "0 failed calls"
@@ -186,7 +193,7 @@ def main() -> int:
     parser.add_argument("--url", default=None, help="a running service (default: --start one)")
     parser.add_argument("--start", action="store_true", help="start service/server.py here on --port")
     parser.add_argument("--port", type=int, default=8766)
-    parser.add_argument("--set", choices=["examples", "reworded", "both"], default="examples")
+    parser.add_argument("--set", choices=["examples", "reworded", "both", "extended", "all"], default="examples")
     parser.add_argument("--only", default="", help="case ids, e.g. ex-01,ex-05 (reworded: their variants)")
     parser.add_argument("--note", default="", help="what changed, for the log")
     parser.add_argument("--docker", action="store_true", help="say in the log that --url is the Docker container")
@@ -206,12 +213,14 @@ def main() -> int:
     only = set(filter(None, args.only.split(",")))
     entries = []
     try:
-        if args.set in ("examples", "both"):
+        if args.set in ("examples", "both", "all"):
             entries.append(run_set("examples", CASES, url, args.only, work, args.max_minutes))
-        if args.set in ("reworded", "both"):
+        if args.set in ("reworded", "both", "all"):
             count = write_reworded(work / "reworded", only)
             print(f"wrote {count} reworded cases to {work / 'reworded' / 'cases'}")
             entries.append(run_set("reworded", work / "reworded" / "cases", url, "", work, args.max_minutes))
+        if args.set in ("extended", "all"):
+            entries.append(run_set("extended", EXTENDED, url, args.only, work, args.max_minutes))
     finally:
         if server is not None:
             server.terminate()

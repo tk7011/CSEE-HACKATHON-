@@ -1,0 +1,46 @@
+{
+ "id": "x-307",
+ "level": 3,
+ "title": "A capacity cut given as dates",
+ "core": false,
+ "turns": [
+  {
+   "say": "The Munich warehouse sent this notice. Make sure the plan respects it.",
+   "files": ["munich_facility_notice.txt"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266950.5,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "In weeks 6 to 8, Munich can hold at most 30,000 units.",
+      "checks": []
+     }
+    ],
+    "data_changes": {
+     "capacity": [
+      {
+       "warehouse": 2,
+       "week": 6,
+       "capacity": 30000
+      },
+      {
+       "warehouse": 2,
+       "week": 7,
+       "capacity": 30000
+      },
+      {
+       "warehouse": 2,
+       "week": 8,
+       "capacity": 30000
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

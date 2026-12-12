@@ -1,0 +1,33 @@
+{
+ "id": "x-301",
+ "level": 3,
+ "title": "A corrected closure in an email thread",
+ "core": false,
+ "turns": [
+  {
+   "say": "Castorella sent us this thread about their maintenance. Please make the plan follow their latest information.",
+   "files": ["castorella_maintenance.eml"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265939.17,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "No order line goes to Castorella Alimentos in weeks 6 and 7.",
+      "checks": [
+       {
+        "type": "line_max",
+        "items": [[6, 7, 1, 6, 0, null], [6, 7, 1, 7, 0, null], [6, 7, 2, 6, 0, null], [6, 7, 2, 7, 0, null], [6, 11, 1, 6, 0, null], [6, 11, 1, 7, 0, null], [6, 11, 2, 6, 0, null], [6, 11, 2, 7, 0, null], [6, 17, 1, 6, 0, null], [6, 17, 1, 7, 0, null], [6, 17, 2, 6, 0, null], [6, 17, 2, 7, 0, null], [6, 18, 1, 6, 0, null], [6, 18, 1, 7, 0, null], [6, 18, 2, 6, 0, null], [6, 18, 2, 7, 0, null], [6, 27, 1, 6, 0, null], [6, 27, 1, 7, 0, null], [6, 27, 2, 6, 0, null], [6, 27, 2, 7, 0, null]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

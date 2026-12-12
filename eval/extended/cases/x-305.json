@@ -1,0 +1,51 @@
+{
+ "id": "x-305",
+ "level": 3,
+ "title": "Pack sizes from a supplier list",
+ "core": false,
+ "turns": [
+  {
+   "say": "Purchasing keeps this list of pack sizes. Use the confirmed ones.",
+   "files": ["supplier_pack_sizes.csv"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1", "R2"],
+    "reference_cost": 270395.91,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Each order line to Mekoralis Trading is a multiple of 100 units.",
+      "checks": [
+       {
+        "type": "multiple",
+        "suppliers": [3],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "multiple": 100
+       }
+      ]
+     },
+     {
+      "rule": "R2",
+      "description": "Each order line of Shampoo 300 ml to Siamelle Naturals is a multiple of 240 units.",
+      "checks": [
+       {
+        "type": "multiple",
+        "suppliers": [4],
+        "products": [19],
+        "warehouses": null,
+        "weeks": null,
+        "multiple": 240
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "id": "x-302",
+ "level": 3,
+ "title": "Two decisions in meeting notes",
+ "core": false,
+ "turns": [
+  {
+   "say": "Here are the notes of today's operations meeting. Put the decisions into the plan, nothing else.",
+   "files": ["ops_meeting_2027-01-11.txt"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1", "R2"],
+    "reference_cost": 266262.36,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "All orders of Coconut Milk 400 ml to Lotavana Foods in weeks 1 to 13 together have at most 2,500 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [1],
+        "products": [14],
+        "warehouses": null,
+        "weeks": null,
+        "op": "<=",
+        "value": 2500,
+        "penalty": null
+       }
+      ]
+     },
+     {
+      "rule": "R2",
+      "description": "Hamburg has at least 600 units of Seaweed Snack 40 g at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[6, 1, 7, 600], [6, 1, 8, 600], [6, 1, 9, 600], [6, 1, 10, 600], [6, 1, 11, 600], [6, 1, 12, 600], [6, 1, 13, 600]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

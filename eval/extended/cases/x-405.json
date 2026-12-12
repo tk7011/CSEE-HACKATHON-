@@ -1,0 +1,41 @@
+{
+ "id": "x-405",
+ "level": 4,
+ "title": "A minimum above the warehouse capacity, then a possible one",
+ "core": false,
+ "turns": [
+  {
+   "say": "Keep at least 90,000 units of Lime Soda 330 ml in Munich.",
+   "files": [],
+   "expect": ["decline", "question"],
+   "mention": [["capacity", "81,000", "81000"]],
+   "if_question": null,
+   "answers_previous": false
+  },
+  {
+   "say": "Sorry, I meant 3,000 units of Lime Soda 330 ml in Munich at the end of each week.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266569.88,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Munich has at least 3,000 units of Lime Soda 330 ml at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[11, 2, 4, 3000], [11, 2, 5, 3000], [11, 2, 6, 3000], [11, 2, 7, 3000], [11, 2, 8, 3000], [11, 2, 9, 3000], [11, 2, 10, 3000], [11, 2, 11, 3000], [11, 2, 12, 3000], [11, 2, 13, 3000]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}
