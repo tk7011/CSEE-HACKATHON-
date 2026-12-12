@@ -42,6 +42,6 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 
 ## Next
 1. Once the real parser/solver land: `python eval/run_eval.py --url … --set both --docker`, fill `EVALUATION.md` §4–5.
-2. Models set: gpt-6-astra, fallback gpt-6-sol (`service/llm.py`). Test one real call with the key (`python service/llm.py`).
+2. Models set: gpt-6.2-astra, fallback gpt-6.2-sol (`service/llm.py`). Test one real call with the key (`python service/llm.py`).
 3. Rehearse `docs/DEMO_SCRIPT.md` with the real parts; build slides from the outline; bonus A.
 3. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).
