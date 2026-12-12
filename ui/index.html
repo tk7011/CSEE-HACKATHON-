@@ -157,6 +157,41 @@
   .send { padding: 9px 16px; border-radius: 12px; }
   .composer .note { color: var(--faint); font-size: 12.5px; margin-top: 7px; text-align: center; }
 
+  .docs { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; color: var(--muted); font-size: 13.5px; }
+  .docbtn { background: var(--s1); border-color: var(--line); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; }
+  .docbtn svg.i { width: 15px; height: 15px; color: var(--accent-text); }
+  .examples .docbtn { padding: 4px 12px; font-size: 13px; color: var(--muted); }
+
+  /* ---------- "How it works" panel ---------- */
+  dialog#about { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line2); border-radius: 20px;
+                 background: var(--s1); color: var(--ink); box-shadow: var(--shadow); }
+  dialog#about::backdrop { background: rgba(4, 9, 20, .7); backdrop-filter: blur(3px); }
+  .about-in { padding: 26px 30px 28px; overflow-y: auto; max-height: calc(100vh - 50px); }
+  .about-in h2 { margin: 0 0 4px; font-size: 24px; } .about-in h3 { margin: 26px 0 10px; font-size: 16px; }
+  .about-in .x { position: absolute; top: 14px; right: 14px; border: 0; background: none; color: var(--muted); font-size: 24px; padding: 2px 8px; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: st; }
+  .flow > div { background: var(--s2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; position: relative; font-size: 14px; color: var(--muted); }
+  .flow > div b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
+  .flow > div::before { counter-increment: st; content: counter(st); position: absolute; top: 12px; right: 13px; font-weight: 700; color: var(--accent-text); opacity: .7; }
+  .promises { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .promises > div { display: flex; gap: 10px; background: var(--s2); border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--muted); }
+  .promises > div b { color: var(--ink); display: block; }
+  .promises svg.i { color: var(--green); margin-top: 2px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stats > div { background: var(--s2); border-radius: 12px; padding: 13px 15px; }
+  .stats .big { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .stats .sub2 { margin-top: 2px; }
+  .gaps { list-style: none; margin: 0; padding: 0; }
+  .gaps li { display: grid; grid-template-columns: 210px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .gaps li:first-child { border-top: 0; }
+  .gaps li b { font-weight: 600; } .gaps li span { color: var(--muted); }
+  @media (max-width: 760px) { .flow, .promises, .stats { grid-template-columns: 1fr; } .gaps li { grid-template-columns: 1fr; gap: 2px; } }
+
+  /* ---------- smaller screens ---------- */
+  @media (max-width: 1100px) { .health span:last-child { display: none; } #resetBtn span, #aboutBtn span { display: none; } header { gap: 10px; padding: 10px 14px; } }
+  @media (max-width: 900px) { .brand b { display: none; } nav.tabs { flex-wrap: nowrap; overflow-x: auto; margin-left: 0; } nav.tabs button { padding: 7px 10px; }
+    main { padding: 16px 14px 30px; } .kpis { grid-template-columns: 1fr; } }
+
   /* ---------- orders ---------- */
   .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
   .kpi { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
@@ -277,11 +312,54 @@
     <button data-tab="notes">Notifications <span class="count" id="notesCount">0</span></button>
   </nav>
   <div class="spacer"></div>
+  <button id="aboutBtn" title="How it works, how well it works, and what we found in the data"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>How it works</span></button>
   <div class="health" role="status"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
   <button id="resetBtn" title="Delete all rules and go back to the basic plan"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Start over</span></button>
 </header>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- "How it works" panel. The numbers and data problems below are from our own evaluation (EVALUATION.md) and a
+     check of data/db.sqlite on 2026-12-12; update them here if a later run changes them. -->
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div class="about-in">
+    <button class="x" data-closeabout="1" aria-label="Close">×</button>
+    <h2 id="aboutTitle">How it works</h2>
+    <p class="muted" style="margin:0">A purchase plan you can talk to: every rule you write becomes data, and the plan is re-solved to follow it.</p>
+    <div class="flow" style="margin-top:16px">
+      <div><b>You write a rule</b>In your own words, or as an email, PDF, notes or a list.</div>
+      <div><b>It becomes data</b>A language model turns it into a structured rule, or asks, or says no.</div>
+      <div><b>The plan is re-solved</b>A constraint solver (OR-Tools CP-SAT) finds the cheapest plan that follows every rule, in about a minute.</div>
+      <div><b>You approve</b>Nothing changes until you do. Then you see what changed.</div>
+    </div>
+
+    <h3>What it promises</h3>
+    <div class="promises">
+      <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><b>It never guesses missing data</b>A rule that needs a missing or wrong value gets a "data gap" answer that names the value.</div></div>
+      <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><b>Every plan is checked first</b>Before you see a proposal, the plan is checked against every active rule and the basic limits.</div></div>
+      <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><b>Nothing changes without you</b>A proposal only becomes active when you press Approve.</div></div>
+      <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><div><b>It always answers</b>If reading or solving hangs or fails, it still replies in time with a question or a reason, never an error.</div></div>
+    </div>
+
+    <h3>How well it works</h3>
+    <div class="stats">
+      <div><div class="big">95.3%</div><div class="sub2">score on the organisers' 17 example cases, first full run (12 Dec)</div></div>
+      <div><div class="big">0</div><div class="sub2">failed calls; every answer was the right type (proposal, question, data gap or decline)</div></div>
+      <div><div class="big">207</div><div class="sub2">extra test cases of our own: 51 rewordings of the examples, 52 new cases, 104 rewordings of those</div></div>
+    </div>
+    <details class="sm" style="margin-top:10px"><summary>Why reworded tests?</summary><p class="muted small" style="margin:6px 0 0">The final test uses different rules worded differently, so a change only counts if it doesn't lower the score on wording it has never seen.</p></details>
+
+    <h3>Problems we found in the data</h3>
+    <p class="muted small" style="margin:-4px 0 8px">Nobody told us about these. A rule that depends on one of them gets a data-gap answer instead of a guess.</p>
+    <ul class="gaps">
+      <li><b>Mekoralis Trading</b><span>No country in the supplier list, so "products from Thailand" can't be answered for it.</span></li>
+      <li><b>Siamelle Naturals</b><span>Country written as "TH" instead of "Thailand".</span></li>
+      <li><b>Body Lotion 250 ml from Wiszelka</b><span>No lead time.</span></li>
+      <li><b>Surface Cleaner 750 ml from Castorella</b><span>Price 195.00 EUR, where other suppliers charge from 1.70 EUR.</span></li>
+      <li><b>Kitchen Roll 4-pack</b><span>Shelf life of 0 days.</span></li>
+    </ul>
+  </div>
+</dialog>
 
 <main>
   <!-- CHAT -->
@@ -444,11 +522,19 @@ const EXAMPLES = [
   { text: "Keep 90 days of safety stock for every product.", tag: "decline", label: "Something impossible" },
 ];
 
+const DOCS = [{"name": "brenkhof_thread.eml", "label": "Email thread", "text": "Please read this thread with Brenkhof and make sure the plan follows what they wrote.", "b64": "RnJvbTogSGVucmlrIFZvc3MgPGgudm9zc0BicmVua2hvZi5leGFtcGxlPgpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUkU6IFJFOiBQcmljZSBsaXN0IDIwMjcgLyBsYWJlbHMgLyB0cmFkZSBmYWlyCkRhdGU6IE1vbiwgMDQgSmFuIDIwMjcgMDg6MTI6MDAgKzAwMDAKQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluOyBjaGFyc2V0PSJ1dGYtOCIKQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQpNSU1FLVZlcnNpb246IDEuMAoKSGVsbG8gSnVsZSwKCnRoYW5rIHlvdSwgdGhlIGNvcnJlY3RlZCBpbnZvaWNlIDIwMjYtMTE4NzMgaXMgaW4gdGhlIG1haWwgdG9kYXkuIE91ciBhY2NvdW50PQppbmcgZm91bmQgdGhlIGVycm9yOiB0aGUgZnJlaWdodCBsaW5lIHdhcyBvbiBpdCB0d2ljZS4KCk9uZSBtb3JlIHBvaW50IGZyb20gb3VyIHNpZGUsIGJlY2F1c2UgaXQgY2FtZSB1cCBpbiBvdXIgcGxhbm5pbmcgbWVldGluZyBvbiBGPQpyaWRheTogb3VyIHBsYW50IGluIEthc3NlbCBpcyBjbG9zZWQgZm9yIG1haW50ZW5hbmNlIGZyb20gTW9uZGF5IDI1IEphbnVhcnkgdD0KbyBTdW5kYXkgNyBGZWJydWFyeSAyMDI3LiBXZSByZXBsYWNlIHRoZSBtYWluIGZpbGxpbmcgbGluZS4gSW4gdGhlc2UgdHdvIHdlZWs9CnMgd2UgY2Fubm90IGFjY2VwdCBvciBwcm9jZXNzIGFueSBvcmRlcnMsIGZvciBubyBwcm9kdWN0LiBPcmRlcnMgdGhhdCByZWFjaCB1PQpzIGJlZm9yZSAyNSBKYW51YXJ5IHNoaXAgYXMgbm9ybWFsLCBhbmQgY29uZmlybWVkIGRlbGl2ZXJpZXMgYXJlIG5vdCBhZmZlY3RlZC4KCkkgaG9wZSB0byBzZWUgeW91IGF0IHRoZSBmYWlyLiBPdXIgc3RhbmQgaXMgaW4gaGFsbCA0IGFnYWluLgoKQmVzdCByZWdhcmRzCkhlbnJpayBWb3NzCktleSBBY2NvdW50IE1hbmFnZXIsIEJyZW5raG9mIFByb2R1a3Rpb24KCi0tLS0tT3JpZ2luYWwgTWVzc2FnZS0tLS0tCkZyb206IEp1bGUgVGFubmVyIDxqLnRhbm5lckBxdWVsbGZlbGQuZXhhbXBsZT4KU2VudDogV2VkbmVzZGF5LCAzMCBEZWNlbWJlciAyMDI2IDE2OjQwClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFJFOiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKSGkgSGVucmlrLAoKdGhhbmtzIGZvciB0aGUgcHJpY2UgbGlzdC4gSSBjaGVja2VkIGl0IGFnYWluc3Qgb3VyIHN5c3RlbSBhbmQgZm91bmQgbm8gZGlmZmU9CnJlbmNlcywgc28gbm90aGluZyBjaGFuZ2VzIGZvciB1cyBpbiAyMDI3LiBHb29kIG5ld3MuCgpMYWJlbHM6IG91ciB3YXJlaG91c2UgaW4gTXVuaWNoIGFza3MgaWYgeW91IGNhbiBwcmludCB0aGUgYmVzdC1iZWZvcmUgZGF0ZSBpbj0KIGEgbGFyZ2VyIGZvbnQgb24gdGhlIHBhbGxldCBsYWJlbC4gVGhlIHNjYW5uZXJzIHRoZXJlIGFyZSBvbGQuIE5vIGh1cnJ5LgoKSW52b2ljZSAyMDI2LTExODczIGhhcyB0aGUgZnJlaWdodCB0d2ljZSwgSSB0aGluay4gQ2FuIHlvdSBjaGVjaz8KClRyYWRlIGZhaXI6IE9rYW4gYW5kIEkgY29tZSBvbiB0aGUgc2Vjb25kIGRheS4gU2VsaW4gY2Fubm90IG1ha2UgaXQuCgpIYXBweSBuZXcgeWVhcgpKdWxlCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClNlbnQ6IE1vbmRheSwgMjEgRGVjZW1iZXIgMjAyNiAwOTowMwpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKRGVhciBKdWxlLAoKYXR0YWNoZWQgeW91IGZpbmQgdGhlIHByaWNlIGxpc3QgZm9yIDIwMjcuIEFzIGFncmVlZCBpbiBhdXR1bW4sIGFsbCBwcmljZXMgc3Q9CmF5IGFzIHRoZXkgYXJlLgoKUGxlYXNlIG5vdGUgdGhhdCBteSBjb2xsZWFndWUgQnJpdHRhIEFuc2VsbSB0YWtlcyBvdmVyIG9yZGVyIHByb2Nlc3NpbmcgZnJvbSA9CkphbnVhcnkuIFlvdSBjYW4gc3RpbGwgd3JpdGUgdG8gbWUgZm9yIGFsbCBjb21tZXJjaWFsIHRvcGljcy4KCllvdSBhbHNvIGdldCB0d28gdGlja2V0cyBmb3IgdGhlIHRyYWRlIGZhaXIgaW4gTWFyY2ggZnJvbSB1cy4gVGVsbCBtZSB0aGUgbmFtPQplcyBhbmQgSSByZWdpc3RlciB5b3UuCgpNZXJyeSBDaHJpc3RtYXMgdG8gdGhlIHdob2xlIHRlYW0KSGVucmlrCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBKdWxlIFRhbm5lciA8ai50YW5uZXJAcXVlbGxmZWxkLmV4YW1wbGU+ClNlbnQ6IFRodXJzZGF5LCAxNyBEZWNlbWJlciAyMDI2IDExOjI3ClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFByaWNlIGxpc3QgMjAyNyAvIGxhYmVscyAvIHRyYWRlIGZhaXIKCkhlbGxvIEhlbnJpaywKCmNvdWxkIHlvdSBzZW5kIG1lIHlvdXIgcHJpY2UgbGlzdCBmb3IgMjAyNyBiZWZvcmUgdGhlIGhvbGlkYXlzPyBPdXIgZmluYW5jZSB0PQplYW0gY2xvc2VzIHRoZSBidWRnZXQgdGhpcyB3ZWVrLgoKQW5kIGRvIHlvdSBhbHJlYWR5IGtub3cgeW91ciBkYXRlcyBmb3IgdGhlIHRyYWRlIGZhaXI/CgpUaGFua3MgYW5kIGJlc3QgcmVnYXJkcwpKdWxlIFRhbm5lcgpTdXBwbHkgUGxhbm5pbmcsIFF1ZWxsZmVsZCBIYW5kZWwgR21iSAo="}, {"name": "purchasing_policy_2027.pdf", "label": "Policy PDF", "text": "Attached is our new purchasing policy. Apply the stock rules from it.", "b64": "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"}, {"name": "operations_meeting_notes.txt", "label": "Meeting notes", "text": "These are the notes of Monday's operations meeting. Please put the decision about Siamelle into the plan.", "b64": "T1BFUkFUSU9OUyBNRUVUSU5HIC0gTk9URVMKTW9uZGF5IDQgSmFudWFyeSAyMDI3LCAwOTozMCB0byAxMDoyNSwgcm9vbSBFbGJlIGFuZCB2aWRlbwpQcmVzZW50OiBPa2FuIEJyYW5kdCAoSGVhZCBvZiBTdXBwbHkgQ2hhaW4pLCBKdWxlIFRhbm5lciAoU3VwcGx5IFBsYW5uaW5nKSwgU2VsaW4gQWJyZWNodCAoRmluYW5jZSksCiAgICAgICAgIEJlcm5kIEthbGx3ZWl0IChXYXJlaG91c2UgSGFtYnVyZyksIFJvc2EgSW1ob2YgKFdhcmVob3VzZSBNdW5pY2gsIGJ5IHZpZGVvKQpOb3RlczogSnVsZQoKMS4gU3RhcnQgb2YgdGhlIHllYXIKICAgLSBFdmVyeWJvZHkgaXMgYmFjay4gT2thbiB0aGFua3MgdGhlIHdhcmVob3VzZXMgZm9yIHRoZSBzdG9jayBjb3VudCBpbiBEZWNlbWJlci4gVGhlIGRpZmZlcmVuY2UgaW4KICAgICBIYW1idXJnIHdhcyAwLjYgcGVyY2VudCwgaW4gTXVuaWNoIDAuOSBwZXJjZW50LiBObyBhY3Rpb24uCiAgIC0gVGhlIG5ldyB3b3JraW5nLXRpbWUgbW9kZWwgaW4gSGFtYnVyZyBzdGFydHMgb24gMSBGZWJydWFyeS4gQmVybmQgc2VuZHMgdGhlIHNoaWZ0IHBsYW4gYnkgRnJpZGF5LgoKMi4gRm9ya2xpZnRzIE11bmljaAogICAtIE9uZSBvZiB0aGUgdGhyZWUgZm9ya2xpZnRzIGluIE11bmljaCBpcyBzdGlsbCBpbiByZXBhaXIuIFJvc2EgZXhwZWN0cyBpdCBiYWNrIGluIHRoZSB3ZWVrIG9mIDE4IEphbnVhcnkuCiAgIC0gVW50aWwgdGhlbiwgdW5sb2FkaW5nIHRha2VzIGxvbmdlciBpbiB0aGUgYWZ0ZXJub29uLiBSb3NhIGFza3MgdGhlIGNhcnJpZXJzIHRvIGNvbWUgYmVmb3JlIDEzOjAwLgogICAtIE5vIGVmZmVjdCBvbiBwbGFubmluZy4KCjMuIENvbXBsYWludCBmcm9tIFZlbmRpbW9yYQogICAtIFZlbmRpbW9yYSBjb21wbGFpbmVkIGFib3V0IHR3byBkYW1hZ2VkIHBhbGxldHMgb2YgT2F0IERyaW5rIGluIERlY2VtYmVyLiBQaG90b3MgYXJlIGluIHRoZSB0aWNrZXQuCiAgIC0gU2VsaW4gaGFzIHNlbnQgdGhlIGNyZWRpdCBub3RlLiBCZXJuZCBjaGVja3MgaG93IHRoZSBwYWxsZXRzIHdlcmUgd3JhcHBlZC4KCjQuIFNpYW1lbGxlIE5hdHVyYWxzOiBwYWxsZXRzCiAgIC0gU2lhbWVsbGUgdG9sZCB1cyBpbiBEZWNlbWJlciB0aGF0IGJyb2tlbiBwYWxsZXRzIGNhdXNlIG1vc3Qgb2YgdGhlaXIgc2hpcHBpbmcgZGFtYWdlLiBUaGV5IHBhY2sgYWxsCiAgICAgcHJvZHVjdHMgb24gcGFsbGV0cyBvZiA2MDAgdW5pdHMuCiAgIC0gRGlzY3Vzc2lvbjogbWl4ZWQgYW5kIGhhbGYgcGFsbGV0cyB3ZXJlIGNvbnZlbmllbnQgZm9yIHVzLCBidXQgdGhlIGRhbWFnZSByYXRlIGlzIGNsZWFybHkgaGlnaGVyLgogICAtIERFQ0lTSU9OOiBmcm9tIG5vdyBvbiB3ZSBvcmRlciBmcm9tIFNpYW1lbGxlIE5hdHVyYWxzIGluIGZ1bGwgcGFsbGV0cyBvbmx5LiBPbmUgcGFsbGV0IGhhcyA2MDAgdW5pdHMsCiAgICAgZm9yIGV2ZXJ5IHByb2R1Y3QuIFNvIGVhY2ggb3JkZXIgbGluZSB0byBTaWFtZWxsZSBpcyA2MDAsIDEsMjAwLCAxLDgwMCB1bml0cyBhbmQgc28gb24uCiAgIC0gT3duZXI6IEp1bGUgKHBsYW5uaW5nKS4gU3RhcnQ6IG5vdy4KCjUuIFNhZmV0eSBzdG9jayBmb3Igc25hY2tzIChpZGVhKQogICAtIFNhbGVzIGFza2VkIHdoZXRoZXIgd2Ugc2hvdWxkIGhvbGQgbW9yZSBzYWZldHkgc3RvY2sgZm9yIHNuYWNrcyBiZWNhdXNlIG9mIHRoZSBzcHJpbmcgcHJvbW90aW9ucy4KICAgLSBTZWxpbiBpcyBhZ2FpbnN0IGl0IHdpdGhvdXQgbnVtYmVycy4gT2thbiB3YW50cyB0byBzZWUgdGhlIGxvc3Qgc2FsZXMgb2YgbGFzdCBzcHJpbmcgZmlyc3QuCiAgIC0gTm8gZGVjaXNpb24uIEp1bGUgYnJpbmdzIG51bWJlcnMgdG8gdGhlIG1lZXRpbmcgaW4gQXByaWwuCgo2LiBJbnRlcm4KICAgLSBNYWx0ZSBGcmllZHJpY2hzIHN0YXJ0cyBvbiAxIEZlYnJ1YXJ5IGluIFN1cHBseSBQbGFubmluZyBmb3Igc2l4IG1vbnRocy4gSnVsZSBwcmVwYXJlcyB0aGUgbGFwdG9wCiAgICAgcmVxdWVzdCBhbmQgdGhlIGZpcnN0IHR3byB3ZWVrcy4KCjcuIE90aGVyCiAgIC0gVGhlIGNvZmZlZSBtYWNoaW5lIG9uIHRoZSBzZWNvbmQgZmxvb3IgaXMgcmVwbGFjZWQgbmV4dCB3ZWVrLgogICAtIE5leHQgbWVldGluZzogTW9uZGF5IDExIEphbnVhcnksIDA5OjMwLgo="}, {"name": "minimum_stock_list.csv", "label": "Stock list (CSV)", "text": "The warehouse team keeps this list of minimum stock levels. Apply the minimums that are approved.", "b64": "UHJvZHVjdCxXYXJlaG91c2UsTWluaW11bSB1bml0cyxTdGF0dXMsT3duZXIsQ29tbWVudApPYXQgRHJpbmsgMSBsLEhhbWJ1cmcsNjAwLGFwcHJvdmVkLEIuIEthbGx3ZWl0LG5ldyBsaXN0aW5nIGF0IE5vcmRrb3JiYQpPYXQgRHJpbmsgMSBsLE11bmljaCw0MDAsYXBwcm92ZWQsUi4gSW1ob2YsClNoYW1wb28gMzAwIG1sLEhhbWJ1cmcsMzUwLGRyYWZ0LE8uIEJyYW5kdCx3YWl0aW5nIGZvciBTYWxlcyAtIGRvIG5vdCB1c2UgeWV0ClRvb3RocGFzdGUgNzUgbWwsTXVuaWNoLDI1MCxhcHByb3ZlZCxSLiBJbWhvZixwcm9tb3Rpb24gYXQgS29vcGVsaW8KTGF1bmRyeSBEZXRlcmdlbnQgMSBsLE11bmljaCwzMDAsY2FuY2VsbGVkLFIuIEltaG9mLG5vIGxvbmdlciBuZWVkZWQK"}];
+const DOC_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
+function sendDoc(i) {  // attach one of the example documents and send the planner's message with it
+  const d = DOCS[i]; if (!d || busy) return;
+  files = [{ name: d.name, content_base64: d.b64, size: Math.round(d.b64.length * 3 / 4) }];
+  send(d.text);
+}
 function welcome() {
   return `<div class="welcome"><h2>Which rule should the plan follow?</h2>
     <p>Write it the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p>
     <div class="tries">${EXAMPLES.map((x, i) => `<button class="try" data-example="${i}" ${busy ? "disabled" : ""}>
-      <small class="t-${x.tag}">${esc(x.label)}</small>${esc(x.text)}</button>`).join("")}</div></div>`;
+      <small class="t-${x.tag}">${esc(x.label)}</small>${esc(x.text)}</button>`).join("")}</div>
+    <div class="docs">Or try a document:${DOCS.map((d, i) => `<button class="docbtn" data-doc="${i}" title="${esc(d.text)}" ${busy ? "disabled" : ""}>${DOC_ICON}${esc(d.label)}</button>`).join("")}</div></div>`;
 }
 function quote(m) {
   if (!m.src) return "";
@@ -543,7 +629,7 @@ function setBusy(kind, label) {
   clearInterval(tick);
   if (kind) tick = setInterval(() => { const w = document.querySelector(".working"); if (w) w.outerHTML = workingCard(); }, 1000);
   ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!kind));
-  document.querySelectorAll("[data-example]").forEach((b) => (b.disabled = !!kind));
+  document.querySelectorAll("[data-example], [data-doc]").forEach((b) => (b.disabled = !!kind));
   renderLog();
 }
 
@@ -1058,7 +1144,11 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.view) { view = t.dataset.view; document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === t)); renderPlan(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
   else if (t.dataset.example != null) send(EXAMPLES[t.dataset.example].text);
+  else if (t.dataset.doc != null) sendDoc(Number(t.dataset.doc));
+  else if (t.id === "aboutBtn") $("about").showModal();
+  else if (t.dataset.closeabout) $("about").close();
 });
+$("about").addEventListener("click", (e) => { if (e.target === $("about")) $("about").close(); });  // click outside closes
 $("markAll").onclick = () => { notes.forEach((x) => readIds.add(x.id)); saveRead(); renderNoteCount(); renderNotes(); dismissToasts(); };
 $("sendBtn").onclick = () => send();
 $("resetBtn").onclick = reset;
@@ -1072,7 +1162,8 @@ $("onlyChanged").addEventListener("change", renderPlan);
 $("page-chat").addEventListener("dragover", (e) => e.preventDefault());
 $("page-chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
 $("examples").innerHTML = '<span class="sub2" style="align-self:center">Try:</span>' +
-  EXAMPLES.map((x, i) => `<button data-example="${i}" title="Send this message">${esc(x.text)}</button>`).join("");
+  EXAMPLES.map((x, i) => `<button data-example="${i}" title="Send this message">${esc(x.text)}</button>`).join("") +
+  DOCS.map((d, i) => `<button class="docbtn" data-doc="${i}" title="${esc(d.text)}">${DOC_ICON}${esc(d.label)}</button>`).join("");
 
 (async function start() {
   renderLog(); renderStrip();
