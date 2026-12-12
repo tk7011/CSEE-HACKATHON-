@@ -1,7 +1,7 @@
 """Service: the six calls of INTERFACE.md, the conversation state and the wiring.
 
 Built from the kit's service_skeleton/server.py (kept unchanged for reference).
-The service never contains rule logic: it calls parse() (parsing/) and solve()
+The service never contains rule logic: it calls parse() (parsing/, or the stub: PARSER, parser_loader.py) and solve()
 (solver/) as CONTRACT.md defines them; the flow is CONTRACT.md section 5.
 
     python service/server.py
@@ -38,6 +38,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import basic_plan  # noqa: E402  (service/basic_plan.py)
+import parser_loader  # noqa: E402  (service/parser_loader.py: PARSER=real|stub)
 import rules  # noqa: E402  (shared/rules.py: validate_rule, normalize_rule, describe)
 from solve_worker import SolverProcess, SolveTimeout  # noqa: E402
 
@@ -307,8 +308,8 @@ def handle_message(state: State, text, files_in) -> dict:
     if not text.strip() and not files:
         return {"type": "question", "text": "Your message was empty. Which rule should I add?"}
 
-    from parsing import parse
     try:
+        parse = parser_loader.get_parse()  # PARSER=real (default) or stub; never raises
         answer = call_with_timeout(parse, PARSE_TIMEOUT_S, text, files, list(state.rules), str(DB_PATH),
                                    pending, list(state.history))
     except TimeoutError:
@@ -563,6 +564,10 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()  # /health answers 503 meanwhile
     STATE.solver = SolverProcess(str(REPO))
     STATE.solver.start()  # imports CP-SAT in the background
+    try:
+        print(parser_loader.describe(), flush=True)  # imports the parser now: a broken import shows here
+    except Exception:
+        traceback.print_exc()
     with LOCK:
         load_basic_plan(started)
         try:
