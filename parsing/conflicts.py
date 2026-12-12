@@ -27,6 +27,37 @@ def _clash_keys(new: dict, old: dict, data: dict) -> set:
     return {(p, w) for (p, w, wk), u in mins.items() if (p, w, wk) in maxs and u > maxs[p, w, wk]}
 
 
+def _split(new: dict, clash: set, data: dict) -> list[dict]:
+    """The new rule kept wherever it doesn't contradict: per warehouse, without the products that clash THERE.
+    "30 days of drinks" against "at most 10 days of drinks in Hamburg" -> 30 days of drinks in Munich only."""
+    whs = new["scope"].get("warehouses") or sorted(data["warehouses"])
+    by_set: dict = {}
+    for w in whs:
+        drop = frozenset(p for p, w2 in clash if w2 == w)
+        by_set.setdefault(drop, []).append(w)
+    out = []
+    for drop, ws in by_set.items():
+        part = copy.deepcopy(new)
+        part["scope"]["warehouses"] = None if sorted(ws) == sorted(data["warehouses"]) else sorted(ws)
+        sel = part["scope"].get("selector")
+        if sel and part["scope"]["warehouses"] is not None:
+            part["scope"]["selector"] = {**sel, "warehouse_names": [data["warehouses"][w]["name"] for w in sorted(ws)]}
+        r = _narrowed(part, set(drop), data) if drop else _finish(part, data)
+        if r is not None:
+            out.append(r)
+    return out
+
+
+def _finish(r: dict, data: dict) -> dict | None:
+    r.pop("id", None)
+    r["description"] = rules.describe(r)
+    r["label"] = rules.label_of({k: v for k, v in r.items() if k != "label"})
+    if rules.validate_rule(r, data):
+        r["scope"].pop("selector", None)            # the selector can't say it: keep the id lists only
+        r["description"] = rules.describe(r)
+    return r if not rules.validate_rule(r, data) else None
+
+
 def _narrowed(new: dict, clash_products: set, data: dict) -> dict | None:
     """The new rule without the clashing products (selector + exclude when it has one), or None if nothing is left."""
     r = copy.deepcopy(new)
@@ -80,10 +111,17 @@ def conflict_answer(ops: list[dict], active_rules: list[dict], data: dict) -> tu
         replace = {"label": f"replace {', '.join(hits)} with the new rule",
                    "ops": [{"op": "remove", "rule_id": h} for h in hits] + others + [op]}
         options = [replace]
-        narrowed = _narrowed(new, clash_products, data) if clash_products else None
-        if narrowed is not None:
-            options.append({"label": f"keep {', '.join(hits)} and leave its products out of the new rule",
-                            "ops": others + [{"op": "add", "rule": narrowed}]})
+        keys = set()
+        for o in olds:
+            if new["type"] in ("stock_min", "stock_max_on_arrival"):
+                keys |= _clash_keys(new, o, data)
+        parts = _split(new, keys, data) if keys else []
+        narrowed = parts or None
+        if parts and not any(rules.find_conflicts(r, active_rules, data) for r in parts):
+            options.append({"label": f"keep {', '.join(hits)} and apply the new rule only where it doesn't clash",
+                            "ops": others + [{"op": "add", "rule": r} for r in parts]})
+        else:
+            narrowed = None
         where = ""
         if clash_products:
             names = [data["products"][p]["name"] for p in sorted(clash_products)]
@@ -92,7 +130,7 @@ def conflict_answer(ops: list[dict], active_rules: list[dict], data: dict) -> tu
                      f"{', …' if len(names) > 6 else ''}) in {' and '.join(wh)}.")
         text = (f"Your new rule ({new['description']}) contradicts the active rule {'; '.join(lines)}: no plan "
                 f"can meet both.{where} Should I replace {', '.join(hits)} with the new rule"
-                + (", or keep it and leave those products out of the new rule?" if narrowed else "?"))
+                + (", or keep it and apply the new rule only where it doesn't clash?" if narrowed else "?"))
         mention = list(hits) + ([data["warehouses"][w]["name"] for w in sorted(warehouses)] if warehouses else [])
         cause = {"kind": "conflict", "rules": hits, "products": sorted(clash_products), "mention": mention,
                  "evidence": "; ".join(lines)}

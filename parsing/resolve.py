@@ -209,8 +209,8 @@ _ALL_WORDS = re.compile(r"\b(all|every|each|whole|entire|range|both|any)\b", re.
 
 def _pick(name: str, candidates: list[str], message: str) -> list[str] | None:
     """A4: several data names fit what the planner wrote; code decides from the words when it can.
-    A size written ("coconut water 500 ml") -> the one product of that size. "all / every / the whole range of X",
-    or X written in the plural ("coconut chips") while every candidate shares X -> all of them. Else None (repair)."""
+    A size written ("coconut water 500 ml") -> the one product of that size. "all / every / the whole range of"
+    just before the name -> all of them. Else None (the model looks again)."""
     size = _size(name)
     if size:
         same = [c for c in candidates if _size(c) == size]

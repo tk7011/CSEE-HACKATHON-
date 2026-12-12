@@ -14,6 +14,7 @@ questions and remove/replace come in later slices. Never raises: the service nee
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -107,6 +108,24 @@ def _where(i: int, row: dict) -> str:
     return f"row {i + 1} ({row.get('action', 'add')} {row.get('type')}, quote '{row.get('quote') or ''}')"
 
 
+# A7 needs the change to be said in the row's own sentence, without words that ADD ("either", "also"), and when
+# the weeks differ, a word that says the old weeks no longer hold ("instead", "change of plan", "moved").
+_ADDITION_WORDS = re.compile(r"\b(also|too|either|additionally|as well|in addition|another)\b", re.I)
+_REPLACE_WORDS = re.compile(r"\b(instead|replace[sd]?|replacing|rather than|change of plan|moved?|no longer|"
+                            r"now (?:is|are)|postponed|shifted)\b", re.I)
+
+
+def _sentence_of(quote: str, text: str) -> str:
+    """The sentence of the message the quote is in (up to the previous . ! ? or line break), or the quote."""
+    low, q = text.lower(), (quote or "").lower()[:40]
+    at = low.find(q) if q else -1
+    if at < 0:
+        return quote or ""
+    start = max(low.rfind(c, 0, at) for c in ".!?\n") + 1
+    ends = [i for i in (low.find(c, at + len(q)) for c in ".!?\n") if i >= 0]
+    return text[start:min(ends) if ends else len(text)]
+
+
 def _same_scope(a: dict, b: dict) -> bool:
     """Same type, same products, suppliers and warehouses (weeks may differ)."""
     if a.get("type") != b.get("type"):
@@ -128,11 +147,26 @@ def _match_active(text: str, active_rules: list[dict]) -> str | None:
     """A6: the one active rule whose description shares the most distinctive words with the planner's words,
     if it is the only one with that many (no tie, at least one word). Else None (we ask which)."""
     said = _words(text)
-    scored = sorted(((len(said & _words(f"{r.get('description', '')} {r.get('label', '')}")), r.get("id"))
-                     for r in active_rules), reverse=True)
-    if scored and scored[0][0] >= 1 and (len(scored) == 1 or scored[0][0] > scored[1][0]):
-        return scored[0][1]
+    names = _name_words()
+    scored = sorted(((len(common := said & _words(f"{r.get('description', '')} {r.get('label', '')}")),
+                      bool(common & names), r.get("id")) for r in active_rules), reverse=True)
+    if not scored:
+        return None
+    n, has_name, rid = scored[0]
+    clear = n >= 2 or (n == 1 and has_name)
+    if clear and (len(scored) == 1 or n > scored[1][0]):
+        return rid
     return None
+
+
+def _name_words() -> set:
+    """Distinctive words of supplier, product and category names ('lotavana', 'castorella', 'shampoo')."""
+    names = rules.load_names()
+    out = set()
+    for table in ("suppliers", "products"):
+        for v in names.get(table, {}).values():
+            out |= _words(v["name"])
+    return out - {"hamburg", "munich"} - _STOP
 
 
 def _closest(name: str, kind: str | None, data: dict) -> list[str]:
@@ -183,7 +217,8 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         signal = _rule_signal(text, data)
         if first and signal:            # A1: try once more before asking "what should change?"
             return [], [f"your table has no rule, but the message says {signal}: read it again; if the planner "
-                        "states a rule there, fill its row"], [], [], []
+                        "states a rule there, fill its row; if it is a question, thanks or small talk, answer "
+                        "intent not_a_rule again"], [], [], []
         return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": files}], [], []
     active = {r.get("id"): r for r in active_rules}
     ops, problems, issues, understood, notes = [], [], [], [], []
@@ -291,13 +326,16 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         # A7: the planner talks about changing, and exactly one active rule of the same type has the same
         # products, suppliers and warehouses (weeks may differ: "Castorella is closed in weeks 6-7 instead")
         # -> replace it. Partly overlapping -> ask below.
-        if _CHANGE_WORDS.search(text):
-            same = [rid for rid, r in active.items() if _same_scope(rule, r)]
+        sentence = _sentence_of(quote, text)
+        if _CHANGE_WORDS.search(sentence) and not _ADDITION_WORDS.search(sentence):
+            same = [rid for rid, r in active.items() if _same_scope(rule, r)
+                    and ((r.get("scope") or {}).get("weeks") == rule["scope"].get("weeks")
+                         or _REPLACE_WORDS.search(sentence))]
             if len(same) == 1:
                 ops += [{"op": "remove", "rule_id": same[0]}, {"op": "add", "rule": rule}]
                 continue
         clash = [rid for rid, r in active.items() if _overlaps(rule, r)]
-        if clash and _CHANGE_WORDS.search(text):
+        if clash and _CHANGE_WORDS.search(sentence):
             issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
             continue
         ops.append({"op": "add", "rule": rule})
@@ -332,12 +370,24 @@ def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list
             "pending": _pending(text, q, pending, files, draft_ops)}
 
 
-_AS_WRITTEN = re.compile(r"\b(as (i|it was|we) (wrote|written|said|stated)|as written|as stated|literally|"
-                         r"exactly as)\b", re.I)
+_AS_WRITTEN = re.compile(r"^\W*(please\W+)?(just\W+)?(apply|use|take|keep|go with)\b[^.?!]{0,40}\bas (i |it was |we )?"
+                         r"(wrote|written|stated)\b[^.?!]{0,10}[.!]?\W*$", re.I)
 
 
 def _proposal(ops: list[dict], understood, active_rules, notes) -> dict:
     return {"type": "proposal", "text": reply.proposal(ops, understood, active_rules, notes), "ops": ops}
+
+
+def _same_rule(a: dict, b: dict) -> bool:
+    if a.get("op") != b.get("op"):
+        return False
+    if a["op"] == "remove":
+        return a.get("rule_id") == b.get("rule_id")
+    ra, rb = a["rule"], b["rule"]
+    key = lambda r: (r.get("type"), json.dumps(r.get("params"), sort_keys=True),
+                     json.dumps({k: (r.get("scope") or {}).get(k) for k in ("warehouses", "weeks", "selector")},
+                                sort_keys=True))
+    return key(ra) == key(rb)
 
 
 def _reresolved(ops: list[dict], data: dict) -> list[dict]:
@@ -353,6 +403,7 @@ def _reresolved(ops: list[dict], data: dict) -> list[dict]:
                                                 **{k: v for k, v in ids.items() if k in ("products", "suppliers",
                                                                                          "warehouses")}}}
                 rule["description"] = rules.describe(rule)
+                rule["label"] = rules.label_of({k: v for k, v in rule.items() if k != "label"})
                 op = {"op": "add", "rule": rule}
         out.append(op)
     return out
@@ -434,6 +485,8 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         if ops and all(op["op"] == "add" and op["rule"]["type"] == "data_change" for op in ops):
             changed = rules.apply_rule_changes(data, [op["rule"] for op in ops])
             ops = ops + _reresolved(pending.get("literal_ops") or [], changed)
+        # The model re-reads the original message too: a draft rule it wrote again is not added twice.
+        drafts = [d for d in drafts if not any(_same_rule(d, op) for op in ops)]
         ops = _reresolved(drafts, rules.apply_rule_changes(data, [op["rule"] for op in ops
                           if op["op"] == "add" and op["rule"]["type"] == "data_change"])) + ops
     elif pending and (pending.get("questions_asked") or 0) >= 2 and pending.get("literal_ops"):
@@ -444,7 +497,7 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
     # A batch: ask only about the unclear part, keep the clear rules for the proposal that answers the question.
-    keep = drafts + [op for op in ops if op["op"] == "add"]
+    keep = drafts + ops
     new = [i for i in issues if i["kind"] == "new_supplier"]
     if new:     # A3 -> T1: a supplier the data doesn't have: ask for what we'd need to plan with it
         g_text, cause, missing = gap_answer([new_supplier_gap(new[0]["names"][0])])
@@ -496,11 +549,15 @@ def _careful(text, ops, active_rules, data, doubts, db_path, pending, files, lef
         if r["type"] == "lost_sales_max":
             found = lost_sales_answer(r, now)
             if found:
+                others = [op for op in ops if not (op["op"] == "add" and op["rule"] is r)]
                 if asked >= 2:          # no third question: take the first option (each product's first week)
-                    return _proposal(found[2]["options"][0]["ops"], [], active_rules, [])
+                    opts = found[2].get("options") or [{"ops": [{"op": "add", "rule": r}]}]
+                    return _proposal(others + opts[0]["ops"], [], active_rules, [])
                 q_text, cause, extra = found
-                return held("question", q_text, cause, extra)
-    found = impossible_answer([r for r in adds if r["type"] != "data_change"], active_rules, now)
+                return held("question", q_text, cause, {**extra, "draft_ops": others})
+    removed = {op["rule_id"] for op in ops if op["op"] == "remove"}
+    found = impossible_answer([r for r in adds if r["type"] != "data_change"],
+                              [r for r in active_rules if r.get("id") not in removed], now)
     if found:
         d_text, cause = found
         return {"type": "decline", "text": d_text, "ops": [], "cause": cause}
@@ -549,8 +606,12 @@ def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
         return _parse(text, files or [], active_rules or [], db_path, pending, history or [],
                       _call or llm.chat_json, started)
     except llm.LLMError as error:
-        return llm.fallback_answer(text, str(error))
+        out = llm.fallback_answer(text, str(error))
     except Exception as error:  # never crash a call: a question costs at most this rule
         traceback.print_exc()
-        return _ask(text, [{"kind": "error", "detail": f"an internal error ({type(error).__name__})", "names": []}],
-                    pending)
+        out = _ask(text, [{"kind": "error", "detail": f"an internal error ({type(error).__name__})", "names": []}],
+                   pending)
+    if pending:     # keep what the open question needs: "as I wrote it" next turn still has the rule
+        out["pending"] = {**_pending(text, out["text"], pending, files, pending.get("draft_ops")),
+                          "options": pending.get("options") or [], "missing": pending.get("missing") or []}
+    return out
