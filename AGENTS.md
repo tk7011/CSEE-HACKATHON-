@@ -36,7 +36,7 @@ Read this whole file before doing anything.
 
 | Role | Owns | Person |
 |---|---|---|
-| **Solver** | rule types → CP-SAT constraints, solve time | _fill in_ |
+| **Solver** | rule types → CP-SAT constraints, solve time | Yassine |
 | **Parser** | message + attachments → rule JSON or one of the four answers; conflicts; data gaps | Taha |
 | **Service** | HTTP service (`service/server.py`, from the kit skeleton), state, Dockerfile, chat UI, evaluation, README, decision log, presentation, bonus A | _fill in_ |
 
@@ -52,16 +52,16 @@ Read this whole file before doing anything.
 
 ## Ownership: never edit files you don't own
 
-| Path | Owner |
-|---|---|
-| `solver/**`, `planner/**` (the kit allows changing the planner), `docs/SOLVER.md`, `status/solver.md` | Solver's agent |
-| `parsing/**`, `docs/PARSER.md`, `status/parser.md` | Parser's agent |
-| `service/**`, `ui/**`, `eval/**`, `Dockerfile`, `.dockerignore`, `README.md`, `bonus_work/**`, `docs/SERVICE.md`, `status/service.md` | Service's agent |
-| `shared/**` (`rules.py` helpers + rule validation, fixtures, tools), `CONTRACT.md` | **shared**: change only via the contract process below |
-| `KIT_README.md`, `INTERFACE.md`, `challenge.pdf`, `data/`, `examples/`, `tests/`, `bonus/`, `service_skeleton/` | the organisers' kit: **read only, never edit** |
-| `docs/**` (others), `DECISIONS.md` | anyone, append-only for DECISIONS |
+| Path                                                                                                                                  | Owner                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `solver/**`, `planner/**` (the kit allows changing the planner), `docs/SOLVER.md`, `status/solver.md`                                 | Solver's agent                                         |
+| `parsing/**`, `docs/PARSER.md`, `status/parser.md`                                                                                    | Parser's agent                                         |
+| `service/**`, `ui/**`, `eval/**`, `Dockerfile`, `.dockerignore`, `README.md`, `bonus_work/**`, `docs/SERVICE.md`, `status/service.md` | Service's agent                                        |
+| `shared/**` (`rules.py` helpers + rule validation, fixtures, tools), `CONTRACT.md`                                                    | **shared**: change only via the contract process below |
+| `KIT_README.md`, `INTERFACE.md`, `challenge.pdf`, `data/`, `examples/`, `tests/`, `bonus/`, `service_skeleton/`                       | the organisers' kit: **read only, never edit**         |
+| `docs/**` (others), `DECISIONS.md`                                                                                                    | anyone, append-only for DECISIONS                      |
 
-If you need something from another role, write it under **Requests** in *your own* status file and tell your human.
+If you need something from another role, write it under **Requests** in _your own_ status file and tell your human.
 Don't touch their code.
 
 ## Contract process (changing `shared/` or `CONTRACT.md`)
