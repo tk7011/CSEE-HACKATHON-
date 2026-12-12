@@ -4,6 +4,9 @@ Written for Iram and his AI agent, by Taha's parser agent (2026-12-12). You don'
 says what the parser does, why, what it returns, and which moments are worth showing. Code: `parsing/`. Decisions
 with dates: `DECISIONS.md`. Scores: `status/parser.md`.
 
+**State (2026-12-12 20:30):** the parser is merged on `main` (754e71f, tagged `last-good`) and runs inside the
+Docker image with the real solver (`Parser: real`, `Solver: real` at startup).
+
 ## 1. The idea in one paragraph
 
 A planner writes rules in plain language (or attaches an email, a PDF, a CSV). The parser turns each rule into a
@@ -60,6 +63,9 @@ The service then solves the plan with the proposal (trial solve), and the planne
 | Impossible rules | `impossible.py` | limits no plan can meet; lost-sales limits that can't hold in the first weeks | decline with numbers; lost sales → a question with the earliest week per product |
 | Conflicts | `conflicts.py` | a new rule that contradicts an active one | question naming the active rule, with two options |
 | Two readings | `readings.py` | the model saw two readings | asks only if the two readings give different plans |
+| Numbers in words | `numagent.py` | "two thousand", "a dozen": a number that isn't literally in the quote | a second reading lists each number with its exact words; the words must be in the quote and both readings must agree, else repair |
+| Document vs our data | `docvalues.py` | a file states a price/lead time/forecast that differs from `db.sqlite` | same value → dropped; the planner asked to use the file → proposal naming old and new value; else a question with both values |
+| Change history | `parse.py` (`_undo`) | "undo the last change", "go back to before the Wiszelka closure" | the model sees the numbered approved changes and names the point; code reverses every later change, newest first, and proposes the difference; unclear point → question listing the changes |
 | Replies | `parse.py` | the planner answers our question: "as written", "the second one", a value ("Mekoralis is in Vietnam"), a changed rule | the rule we asked about is kept or replaced; values fill the gap we asked about |
 | Answers | `reply.py` | the text the planner reads | names the products, suppliers, values and weeks involved |
 
@@ -99,8 +105,9 @@ Each takes one message; all are real behaviours with tests behind them.
    two independent readings that must agree.
 6. **Groups the data doesn't name.** "Stop ordering from suppliers outside the EU." → decided per supplier; the one
    without a country becomes a data gap.
-7. **Changing your mind.** Add a rule, then "Castorella is closed in weeks 6 to 8 instead" → the old rule is
-   replaced; "undo the last change" brings it back.
+7. **Changing your mind, like git.** Add a rule, then "Castorella is closed in weeks 6 to 8 instead" → the old rule
+   is replaced. Every approved change is numbered: "undo the last change" or "go back to before the Castorella
+   closure" reverses the later changes and proposes the difference.
 8. **Impossible rules.** "Keep 90 days of stock for every product." → decline with the numbers (stock needed vs
    warehouse capacity). "No lost sales of conditioner" → a question with the earliest week each product can arrive.
 9. **Conflicts.** An active maximum and a new minimum that contradict → a question naming the active rule, with
@@ -118,12 +125,23 @@ Each takes one message; all are real behaviours with tests behind them.
 | Drafts and cancelled rows in documents | rules that aren't decided | the row judge reads each row and the planner's instruction |
 | "Replace or add?" | duplicate or lost rules | the relation agent; replace only for the same scope; unclear → ask |
 | Questions nobody needed | 0 points instead of 1 | ask only when the input truly lacks the answer, or two readings give different plans |
+| Numbers inside tables ("6,900" in a CSV) | a forecast of 6900 instead of 6 and 900 | a quote found in a table is read cell by cell, with or without the `row N:` prefix |
+| Numbers written in words | rule rejected or a wrong value | the number agent; its words must be in the quote and agree with the main reading |
+| A file value that differs from our data | the plan silently uses one of them | named as "X: old in our data, new in the document"; used only if the planner asks |
 | A crash or a slow call | the rest of the case scores 0 | parse() never raises; every model call has a deadline inside the 5-minute limit |
 
-**Scores** (live, Taha's laptop; details in `status/parser.md`): practice (kit 17 cases + 3 rewordings each)
-117/132 before the fixes and agents → **129/132 with them** (original 33/33, rewordings 33, 30, 33; every question,
-data gap, decline and attachment turn right; median 6.4 s per message); exam (52 cases we never developed on)
-70/86 before the agents — the run with the agents is in progress. Offline: 265 tests, all on invented sentences.
+**Scores** (parser only, live, Taha's laptop; details in `status/parser.md`):
+
+| Set | Before the agents | With the agents | After the last fixes |
+|---|---|---|---|
+| Practice: kit 17 cases + 3 rewordings each (132 turns) | 117/132 | 128–129/132 | — |
+| Exam: 52 cases we never developed on (86 turns) | 70/86 | **79/86** | the 4 failed cases rerun: **15/15 turns** |
+
+Every question, data gap, decline and attachment turn of the practice set is right. Speed: median ~8 s per message,
+max ~21 s (limit 300 s). Offline: 292 tests, all on invented sentences.
+
+**Full system in Docker** (`--cpus=4 --memory=6g`, parser + solver, main 754e71f): image builds in 30 s, ready in
+0.5 s; exam run in progress (solves use the 60 s cap, ~67 s per message).
 
 ## 7. For Iram's agent: the facts that matter
 
