@@ -1,6 +1,6 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 19:20 by Claude (for Taha)
+**Updated:** 2026-12-12 21:55 by Claude (for Taha)
 
 ## Now
 - **Parser is merged into main (f142981):** agents instead of word matching, slices 1–5. 287 tests pass, the service
@@ -21,7 +21,11 @@
 | 5 | New concepts: every data change kind, translator ("only from X", "% of shelf life"), group agent ("outside the EU"), time agent, number agent (numbers in words), document values vs our data | done |
 
 ## Last score
-- **Offline:** 287 parser tests pass (f142981); fixture and conversation validators hold.
+- **Full system in Docker** (main 754e71f = `last-good`, `--cpus=4 --memory=6g`, real parser + real solver, Taha's
+  laptop, 2026-12-12 21:50): **exam set 100% (86/86 turns), 0 failed calls, 88.1 min**; longest `/message` 80.8 s;
+  every solve uses the 60 s cap. Iram: this is the Docker run from your Next list (issue #33).
+- **Exam, parser only, with the agents:** 79/86; the 4 failed cases fixed and rerun: 15/15 turns.
+- **Offline:** 292 parser tests pass (754e71f); fixture and conversation validators hold.
 - **Practice** (kit 17 cases + 3 rewordings, live, parser only): 117/132 → 129/132 (fixes) → 128/132 with the agents;
   the 4 misses fixed and rerun: ex-05 + ex-11 16/16.
 - **Exam** (52 extended cases, never developed on, parser only): 70/86 this afternoon; every failed case passes in

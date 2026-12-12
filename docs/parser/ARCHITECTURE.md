@@ -141,7 +141,8 @@ Every question, data gap, decline and attachment turn of the practice set is rig
 max ~21 s (limit 300 s). Offline: 292 tests, all on invented sentences.
 
 **Full system in Docker** (`--cpus=4 --memory=6g`, parser + solver, main 754e71f): image builds in 30 s, ready in
-0.5 s; exam run in progress (solves use the 60 s cap, ~67 s per message).
+0.5 s; **exam set 86/86 turns right (100%), 0 failed calls, 88.1 min** (`eval/run_eval.py --docker --set
+extended`, 2026-12-12 21:50). Longest `/message` 80.8 s (limit 300 s); every solve uses the 60 s cap.
 
 ## 7. For Iram's agent: the facts that matter
 
