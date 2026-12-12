@@ -1,6 +1,6 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 06:30 by Claude (for Taha)
+**Updated:** 2026-12-12 07:00 by Claude (for Taha)
 
 ## Now
 - Slice 1 (clear one-sentence rules, ex-01..07 turn 0) built on branch `parser/slice-1`: extract → ground → resolve →
@@ -12,9 +12,9 @@
 - DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
-`Offline: 67/67 parser tests pass (recorded tables for ex-01..07 give exactly the fixtures' checks; 17 tests pin the review's findings). Live: not run yet (no key here).`
+`Offline: 76/76 parser tests pass. Live: not run yet (no key here).`
 
-Known limits until slice 4: remove/replace/undo, and messages with change words ("instead", "replace", "change") while rules are active, get a question asking for the full new rule (never an add-only proposal).
+Add / replace / remove / undo are handled (pulled forward from slice 4). Review findings and everything left for later: `docs/parser/review-slice-1.md`.
 
 ## Blocked / Requests to the other roles
 - **Anyone with the OpenAI key:** run `python parsing/tools/live_check.py` and `python parsing/tools/live_check.py --reworded`
