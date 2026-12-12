@@ -42,6 +42,7 @@ def relation_says(monkeypatch):
     parse_module = importlib.import_module("parsing.parse")
 
     def set_answer(decision):
+        # the reason is the planner's own words (the start of the message), as the real agent must give it
         monkeypatch.setattr(parse_module, "relation",
-                            lambda *a, **k: {"decision": decision, "because": "test"})
+                            lambda message, *a, **k: {"decision": decision, "because": message[:25]})
     return set_answer

@@ -88,11 +88,21 @@ def test_nobody_in_the_group_is_a_question():
     assert out["type"] == "question" and "African suppliers" in out["text"]
 
 
-def test_cant_tell_with_the_value_present_is_a_question_naming_it():
+def test_borderline_member_with_the_data_present_is_proposed_without_it_and_named():
+    # live x-508 (invented here): the data is all there, only the meaning is borderline -> propose, say so
     row = _row("line_max", "No orders to our overseas partners", params={"max_units": 0},
                group={"of": "suppliers", "said": "overseas partners"})
     out = parse("No orders to our overseas partners.", [], [], DB,
                 _call=fake([_table([row])], [members(Lotavana_Foods="in", Castorella_Alimentos="cant_tell")]))
+    assert out["type"] == "proposal" and "Castorella Alimentos" in out["text"]
+    assert adds(out)[0]["scope"]["suppliers"] == [SUPPLIERS["Lotavana Foods"]]
+
+
+def test_only_borderline_members_is_a_question():
+    row = _row("line_max", "No orders to our overseas partners", params={"max_units": 0},
+               group={"of": "suppliers", "said": "overseas partners"})
+    out = parse("No orders to our overseas partners.", [], [], DB,
+                _call=fake([_table([row])], [members(Castorella_Alimentos="cant_tell")]))
     assert out["type"] == "question" and "Castorella Alimentos" in out["text"]
 
 

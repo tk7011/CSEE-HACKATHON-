@@ -30,7 +30,8 @@ Decide what the planner wants:
   date, a new value for the same thing)
 - "both": the new rule comes in addition; the active one still holds
 - "unclear": the message truly leaves it open
-because: one short sentence quoting the planner's words that decide it."""
+because: the planner's words that decide it, copied exactly from the message (for "replace" these must be words
+that say the old rule no longer holds or is changed; a new rule that merely contradicts the old one is "unclear")."""
 
 
 def relation(message: str, new_description: str, old: dict, deadline_s: float, call=llm.chat_json,

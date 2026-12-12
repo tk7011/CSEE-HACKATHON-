@@ -379,6 +379,7 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             problems.append(f"{where}: quote: this text is not in the message" + (" or the files" if files else ""))
             continue
         row = {**row, "source": match["source"]}     # where the quote really is, not where the model says it is
+        in_table = is_table(match["source"], sources.get(match["source"], ""))   # read numbers cell by cell
         line = _row_line(match, sources)
         if line is not None and action == "add":
             n = int(line.split(":", 1)[0].split()[1]) if line.startswith("row ") else None
@@ -412,9 +413,10 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                  issues.append({"kind": "time_disagree", "detail": differ["text"],
                                 "names": [quote, differ["mine"], differ["theirs"]]}))
                 continue
-            found_problems = change_problems(row, quote, name_text or text)
-            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None:
-                found_problems = change_problems(row, quote, name_text or text, number_fn(quote))
+            found_problems = change_problems(row, quote, name_text or text, table=in_table)
+            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None \
+                    and not in_table:     # numbers in words are a sentence thing; table cells are read as cells
+                found_problems = change_problems(row, quote, name_text or text, number_fn(quote), table=in_table)
             problems += [f"{where}: {p}" for p in found_problems]
             rule, row_issues, names = change_to_rule(row, data)
             understood += names
@@ -451,11 +453,14 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                 issues.append({"kind": "group_gap", "detail": f"'{group['said']}'", "names": [group["said"]],
                                "items": gaps, "row": tbl["rows"][i]})
                 continue
-            if unclear:
+            if unclear and not res["in"]:
                 issues.append({"kind": "group_unclear", "detail": "; ".join(f"{u['name']} ({u['because']})"
                                                                             for u in unclear),
                                "names": [group["said"]] + [u["name"] for u in unclear]})
                 continue
+            if unclear:     # the data is there, only the meaning is borderline: propose the clear members, say so
+                notes.append(f"I didn't count {', '.join(u['name'] for u in unclear)} as '{group['said']}'; "
+                             "tell me if it should be.")
             if not res["in"]:
                 issues.append({"kind": "empty_scope", "detail": f"no {of[:-1]} in the data that is '{group['said']}'",
                                "names": [group["said"]]})
@@ -466,10 +471,12 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             sel[key] = [table[x]["name"] for x in sorted(res["in"])]
             row = {**row, "selector": sel, "_code_names": list(row.get("_code_names") or []) + [key]}
         derived = set(row.get("_derived") or [])
-        missing = [(path, value) for path, value in number_problems(row, quote) if path not in derived]
-        if missing and number_fn is not None:     # numbers in words: a second reading of the quote's numbers
+        missing = [(path, value) for path, value in number_problems(row, quote, table=in_table)
+                   if path not in derived]
+        if missing and number_fn is not None and not in_table:   # numbers in words: a second reading
             also = number_fn(quote)
-            missing = [(path, value) for path, value in number_problems(row, quote, also) if path not in derived]
+            missing = [(path, value) for path, value in number_problems(row, quote, also, table=in_table)
+                       if path not in derived]
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in missing]
         if row.get("_translated"):      # names the translator added (the other suppliers): checked in the data
             problems += [f"{where}: {p}" for p in suppliers_fit(row, data)]
@@ -526,13 +533,23 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         # suppliers and warehouses: replace -> replace, unclear -> ask. A partial overlap: replace -> ask (replacing
         # would drop the old rule elsewhere); unclear or both -> add next to it, as written, the stricter binds where
         # they meet (D7; live 18:40 ex-05 "One more thing: from week 8 on, 35 days in both warehouses").
-        related = [r for r in active.values() if _same_scope(rule, r) or _overlaps(rule, r)]
+        # Rules this same message already replaces or removes are not asked about again (live x-L01 turn 6).
+        handled = {t.get("target") for t in tbl.get("rows") or [] if t.get("action") in ("replace", "remove")}
+        related = [r for r in active.values() if r.get("id") not in handled
+                   and (_same_scope(rule, r) or _overlaps(rule, r))]
         if related and relation_fn is not None:
             asked = []
             for r in related:
                 same = _same_scope(rule, r)
                 d = relation_fn(text, rule["description"], r, same)
                 decision = (d or {}).get("decision", "unclear")
+                # "replace" counts only with its evidence: the planner's own words, found in the message
+                # (live x-410: "We promised at least 5,000" contradicts "at most 3,000" but says nothing about
+                # dropping it -> ask). Checking the reason against the input, not matching words.
+                if decision == "replace" and not _norm((d or {}).get("because") or "") in _norm(text):
+                    decision = "unclear"
+                if decision == "replace" and not _norm((d or {}).get("because") or ""):
+                    decision = "unclear"
                 if decision == "replace" and same:
                     asked.append(("replace", r["id"]))
                 elif decision == "replace" or (decision == "unclear" and same):

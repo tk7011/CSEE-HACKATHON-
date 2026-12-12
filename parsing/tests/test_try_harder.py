@@ -175,3 +175,30 @@ def test_replace_or_both_question_saves_both_answers(relation_says):
     again = parse("Apply the rule exactly as I wrote it.", [], [closed], DB, pending=p,
                   _call=fake(_table([], reply="as_written")))
     assert again["type"] == "proposal" and [op["op"] for op in again["ops"]] == ["add"]
+
+
+def test_replace_without_the_planners_own_words_is_asked(monkeypatch):
+    # live x-410 (invented here): a contradicting new rule, the agent says replace but its reason isn't in the message
+    import importlib
+    parse_module = importlib.import_module("parsing.parse")
+    monkeypatch.setattr(parse_module, "relation",
+                        lambda *a, **k: {"decision": "replace", "because": "the new limit replaces the old one"})
+    cap = _active(_row("sum_limit", "at most 3,000 units from Lotavana", selector={"supplier_names": ["Lotavana Foods"]},
+                       params={"measure": "quantity", "op": "<=", "value": 3000}), "R1")
+    row = _row("sum_limit", "We promised Lotavana at least 5,000 units", selector={"supplier_names": ["Lotavana Foods"]},
+               params={"measure": "quantity", "op": ">=", "value": 5000})
+    out = parse("We promised Lotavana at least 5,000 units.", [], [cap], DB, _call=fake(_table([row])))
+    assert out["type"] == "question" and "R1" in out["text"]
+
+
+def test_a_rule_this_message_already_replaces_is_not_asked_about_again(relation_says):
+    relation_says("replace")
+    both = _active(_row("stock_min", "snacks 25 days", selector={"category": ["Snacks"]}, params={"days": 25}), "R1")
+    munich = _row("stock_min", "Snacks in Munich now need 30 days", selector={"category": ["Snacks"],
+                  "warehouse_names": ["Munich"]}, params={"days": 30}, action="replace", target="R1")
+    hamburg = _row("stock_min", "Hamburg stays at 25 days", selector={"category": ["Snacks"],
+                   "warehouse_names": ["Hamburg"]}, params={"days": 25})
+    out = parse("Snacks in Munich now need 30 days instead of 25. Hamburg stays at 25 days.", [], [both], DB,
+                _call=fake(_table([munich, hamburg])))
+    assert out["type"] == "proposal"
+    assert [op["op"] for op in out["ops"]] == ["remove", "add", "add"]
