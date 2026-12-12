@@ -95,7 +95,7 @@ def static_checks(repo: Path) -> None:
     kit = [name for name in KIT_FILES if (repo / name).exists()]
     if kit:
         report("WARN", "organisers' kit still in the repo",
-               f"{', '.join(kit)}; remove incl. history before 2026-12-12 23:59 (AGENTS.md)")
+               f"{', '.join(kit)}; fine while the repo is private, never make it public with the kit (AGENTS.md)")
     else:
         report("OK", "organisers' kit removed")
 

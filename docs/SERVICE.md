@@ -56,4 +56,4 @@ hand-in (evaluation, decision log, presentation, README) is complete.
    outline, code walkthrough.
 4. Bonus A (`bonus/a_planner_changes/`): mine the suggestion log for unwritten rules, with evidence. Not started.
 5. README (where each deliverable is), decision log, presentation. README and log kept current; presentation not started.
-6. Remove the organisers' kit from the repo and its history before 2026-12-12 23:59 (see `AGENTS.md`).
+6. (Dropped 2026-12-12) The organisers' kit stays; keep the repo private while it is in it (see `AGENTS.md`).

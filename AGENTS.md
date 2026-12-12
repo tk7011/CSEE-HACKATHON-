@@ -3,13 +3,14 @@
 Every agent (Claude Code, Codex, Cursor, Gemini CLI, ChatGPT, …) working in this repo follows these rules.
 Read this whole file before doing anything.
 
-> [!IMPORTANT]
-> **Remove the organisers' kit before we publish our work (deadline: 2026-12-12 23:59).**
-> The kit is in this repo only so we can build and test against it. Before the repo is made public, check the
-> challenge rules for what may stay, then remove the kit's files: `KIT_README.md`, `INTERFACE.md`, `challenge.pdf`,
-> `data/`, `examples/`, `tests/`, `bonus/`, `service_skeleton/` and the kit's `planner/` (our service needs the
-> planner and the data to run, so decide together what replaces them), and purge them from the git history too,
-> not just the latest commit. Every agent: remind your human of this if the deadline is near.
+> [!NOTE]
+> **The organisers' kit stays in this repo, and the repo stays private** (Iram, 2026-12-12; DECISIONS.md).
+> The challenge documents neither ask us to remove the kit nor forbid keeping it, and a private repo is allowed
+> (KIT_README "What You Hand In": give read access to the account the organisers name). The kit has no licence,
+> so **do not make this repo public while the kit is in it or in its history.** If we ever want to publish it,
+> `/mnt/project-files/kit-removal/` in the Claude project holds a patch that makes our code run with the kit
+> outside git (our own checker, `shared/plancheck.py`, proven to grade like `tests/checker.py`), and the history
+> still needs cleaning.
 
 ## Project
 
