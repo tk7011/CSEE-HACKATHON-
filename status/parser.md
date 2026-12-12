@@ -1,6 +1,6 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 01:00 by Claude (for Taha)
+**Updated:** 2026-12-12 04:20 by Claude (for Taha)
 
 ## Now
 - Designing the parser (brainstorming): LLM extracts, code decides. Read contract v0.5 and `docs/RULE_MANUAL.md`.
@@ -41,7 +41,22 @@
   - real-life noise: typos in names ("Brenkof", "Germay"), lower case, abbreviations ("HH" for Hamburg)
   Keep the expected output the same as the original turn, so scores stay comparable.
 
-## Contract change proposal
+## Contract change proposal (v0.7 candidates, both optional and additive)
+
+**1. `source.span`: where the quote sits, for highlighting.** On each rule's `source` (CONTRACT §2), add
+`"span": {"file": "thread.eml" | null, "start": 812, "end": 850}` (character offsets into the message text, or into the
+file's extracted text when `file` is set). The parser fills it from its grounding check (every quote must be found in
+the input). The chat UI can then highlight the exact sentence in the message/PDF/email. Solver and checker ignore it.
+
+**2. `cause.evidence`: the proof behind a question, data_gap or decline.** In `ParseResult.cause` (CONTRACT §3), add
+`"evidence": [{"kind": "quote" | "data" | "rule" | "reason", "text": "...", "span": {...} | null}]`, e.g.
+`{"kind": "data", "text": "Supplier.Country is empty for Mekoralis Trading"}` or
+`{"kind": "rule", "text": "R1: snacks keep at least 45 days of stock"}`. Logs, `GET /rules` and the UI can show why we
+asked or declined. The grader still reads only `text`; nothing else changes.
+
+(Accepted in v0.6, thanks: `scope.selector`.)
+
+## Earlier contract change proposal
 **Optional `scope.selector`: remember how a scope was chosen, not only the ids.** (additive, for Iram to review)
 
 - **What:** an optional key `selector` inside `scope`. It records the planner's own grouping, for display, audit and
