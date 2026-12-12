@@ -415,6 +415,88 @@ def propose_ops(state: State, ops: list, reply_text: str, text: str, files: list
     return {"type": "proposal", "text": reply_text}
 
 
+# ---------------------------------------------------------------- chat UI only: history, undo, open proposal
+# Not part of INTERFACE.md (the final test never calls these). They let the demo UI list the approved changes,
+# undo them without a language model call, and quote the words of an attached file next to a proposal.
+
+def _brief(rule: dict) -> dict:
+    src = rule.get("source") if isinstance(rule.get("source"), dict) else {}
+    return {"id": rule.get("id"), "type": rule.get("type"), "description": rule.get("description") or rule.get("type"),
+            "quote": src.get("quote"), "file": src.get("file")}
+
+
+def history_view(state: State) -> dict:
+    """Every approved change, oldest first: what it added and what it removed."""
+    changes = []
+    for n, entry in enumerate(state.history, start=1):
+        ops = entry.get("ops") or []
+        changes.append({"n": n,
+                        "added": [_brief(op["rule"]) for op in ops if op.get("op") == "add" and isinstance(op.get("rule"), dict)],
+                        "removed": [_brief(op["rule"]) for op in ops if op.get("op") == "remove" and isinstance(op.get("rule"), dict)]})
+    return {"changes": changes, "active": [r.get("id") for r in state.rules]}
+
+
+def proposal_view(state: State) -> dict:
+    """The open proposal's added and removed rules, with the quote each rule comes from (for the UI)."""
+    if state.proposal is None:
+        return {"open": False}
+    ops = state.proposal.get("ops") or []
+    return {"open": True,
+            "added": [_brief(op["rule"]) for op in ops if op.get("op") == "add" and isinstance(op.get("rule"), dict)],
+            "removed": [_brief(op["rule"]) for op in ops if op.get("op") == "remove" and isinstance(op.get("rule"), dict)]}
+
+
+def handle_undo(state: State, body: dict) -> dict:
+    """Propose going back to the rules right after change `back_to` (None = undo only the last change; 0 = before
+    every change). Same idea as the parser's undo (rules.invert_ops, newest first), but without a model call.
+    It becomes the open proposal: nothing changes until the planner approves it."""
+    started = time.monotonic()
+    state.proposal, state.pending, state.pending_files = None, None, []
+    n = len(state.history)
+    if not n:
+        return {"type": "decline", "text": "There is no approved change to undo yet."}
+    if body.get("change") is not None:   # undo only that one change; later changes stay
+        return undo_one(state, body.get("change"), started)
+    back_to = body.get("back_to")
+    target = n - 1 if back_to is None else back_to
+    if not isinstance(target, int) or not 0 <= target < n:
+        return {"type": "decline", "text": f"There is no change {back_to} to go back to."}
+    wanted = {r.get("id"): r for r in state.rules}
+    for entry in reversed(state.history[target:]):
+        for op in rules.invert_ops(entry):
+            if op["op"] == "remove":
+                wanted.pop(op["rule_id"], None)
+            else:
+                wanted[op["rule"].get("id")] = op["rule"]
+    now = {r.get("id"): r for r in state.rules}
+    ops = [{"op": "remove", "rule_id": rid} for rid in sorted(set(now) - set(wanted))]
+    ops += [{"op": "add", "rule": wanted[rid]} for rid in sorted(set(wanted) - set(now))]
+    if not ops:
+        return {"type": "decline", "text": "Going back that far would not change any active rule."}
+    said = [f"remove {op['rule_id']} ({now[op['rule_id']].get('description')})" if op["op"] == "remove"
+            else f"bring back {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
+    back = "before any change" if target == 0 else f"right after change {target}"
+    text = f"Going back to the rules {back}: " + "; ".join(said) + ". Approve to activate."
+    return propose_ops(state, ops, text, "undo", [], started)
+
+
+def undo_one(state: State, change, started: float) -> dict:
+    """Undo a single approved change: remove the rules it added that are still active, and bring back the rules
+    it removed that are not active again. Every other change stays as it is."""
+    n = len(state.history)
+    if not isinstance(change, int) or not 1 <= change <= n:
+        return {"type": "decline", "text": f"There is no change {change} to undo."}
+    now = {r.get("id"): r for r in state.rules}
+    ops = [op for op in rules.invert_ops(state.history[change - 1])
+           if (op["op"] == "remove" and op["rule_id"] in now) or (op["op"] == "add" and op["rule"].get("id") not in now)]
+    if not ops:
+        return {"type": "decline", "text": f"Change {change} is already undone: none of its rules is active any more."}
+    said = [f"remove {op['rule_id']} ({now[op['rule_id']].get('description')})" if op["op"] == "remove"
+            else f"bring back {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
+    text = f"Undoing only change {change}: " + "; ".join(said) + ". Every other rule stays. Approve to activate."
+    return propose_ops(state, ops, text, "undo", [], started)
+
+
 # ---------------------------------------------------------------- bonus track B (bonus_work/track_b)
 # Not part of the graded interface: the chat UI's "Supplier news" tab. GET /bonus/b returns the analysis
 # (news risks, inquiry drafts, replies, rule proposals); POST /bonus/b/propose {"id": "B3"} makes one of
@@ -713,6 +795,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"rules": list(STATE.rules)})
             elif path in ("/", "/ui") and UI_FILE.exists():
                 self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
+            elif path == "/history":
+                self.reply(history_view(STATE))
+            elif path == "/proposal":
+                self.reply(proposal_view(STATE))
             elif path == "/discoveries":
                 self.reply(discoveries_view(STATE))
             elif path == "/bonus/b/found":
@@ -750,7 +836,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.route()
         body = self.read_body()
         if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject",
-                        "/bonus/b/propose", "/bonus/b/scenario", "/bonus/b/find"):
+                        "/bonus/b/propose", "/bonus/b/scenario", "/bonus/b/find", "/undo"):
             self.reply({"error": "unknown path"}, 404)
             return
         with LOCK:
@@ -775,6 +861,13 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     traceback.print_exc()
                     answer = {"type": "decline", "text": "Something went wrong with this found rule."}
+            elif path == "/undo":
+                try:
+                    answer = handle_undo(STATE, body)
+                except Exception as error:
+                    traceback.print_exc()
+                    STATE.proposal = None
+                    answer = {"type": "decline", "text": f"The undo could not be prepared ({error})."}
             elif path == "/bonus/b/find":
                 try:
                     answer = bonus_found_view(STATE, live=True, source=str(body.get("source", "rss")))
