@@ -46,6 +46,11 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
   `service/llm.py` (`MODELS`, or env `OPENAI_MODEL` / `OPENAI_MODEL_FALLBACKS`). Don't name a model anywhere else.
   **Not yet tested with a real key:** whoever first has the OpenAI key, run `python service/llm.py` once and post the
   result (it also shows whether structured output works on these models).
+- **Everyone, new test set (PR 13):** `eval/extended/` has 52 new cases (new rules, documents, data gaps, conflicts).
+  Taha: test the parser on them (`python eval/run_eval.py --start --set extended`), the final test changes the rules,
+  not just the words. Yassine: the reference costs come from `eval/extended/tools/reference_solve.py` (kit model +
+  one constraint per check), a handy cross-check for solve.py. 6 debatable expectations are listed in
+  `eval/extended/README.md`: tell Iram if you read one differently.
 - **Everyone, scores:** after every merge run `python eval/run_eval.py --start --set both --note "..."` (logs to
   `eval/score_log.jsonl` + `eval/scores.md`). The reworded score is the one that predicts the final test.
 - **Before the code freeze:** `python eval/freeze_check.py` on `main` must say PASS (`docs/FREEZE_CHECKLIST.md`).
