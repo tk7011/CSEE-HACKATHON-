@@ -1,11 +1,15 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 10:30 by Claude (for Taha, slice 2 head start)
+**Updated:** 2026-12-12 13:20 by Claude (for Taha)
 
 ## Now
 - **Slice 1** (clear one-sentence rules, ex-01..07; add / replace / remove / undo) built by Taha on `parser/slice-1`.
-- **Slice 2** (documents, ex-08, 09, 10, 17) built on branch `claude/project-thread-yroqu4` as a head start for Taha
-  (PR into `parser/slice-1`, not merged). Waiting for a **live run with a real key** for both slices.
+- **Slice 2** (documents, ex-08, 09, 10, 17) done: Iram's head start (PR #15) reviewed and merged into `parser/slice-1`,
+  plus the "ignore the drafts" fix and the **row judge** (`parsing/rowcheck.py`: a small parallel model call decides
+  which table rows are in force; its reason may come from the row or the planner's message). 121 offline tests pass.
+  Live (Taha, 12:00, before the row judge): 44/44 on ex-01..10 + ex-17 with 3 rewordings, median 6.1 s, max 14.4 s.
+  Next: live re-check of ex-17 with the row judge, then **slice 3** (plan first, built after Taha's OK).
+- Decisions on when to ask (1-in-3 principle, try harder first), B5, 8e: `DECISIONS.md` 13:15, `docs/parser/question-cases.md`.
 
 ## Handoff from Claude (2026-12-12 morning): slice 2, what is done and what is left for Taha
 Done (offline, mocked model answers; `python -m pytest parsing/tests -q` → **101 passed**, was 76):
