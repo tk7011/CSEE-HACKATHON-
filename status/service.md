@@ -3,6 +3,10 @@
 **Updated:** 2026-12-12 12:45 (CET) by Claude Code
 
 ## Now
+- **Never propose a plan that fails our own check (branch `claude/project-thread-5z0n91`):** solver plan that
+  `check_plan` says breaks a rule/basic constraint -> checked older plan, else decline naming it (was: proposed anyway).
+  Check error -> plan kept. Non-infeasible declines no longer claim "No plan can follow". Stub score 11.1% before/after.
+  Full real-stack run: `python eval/freeze_check.py` on Iram's PC with the key, once the parser is on main.
 - **Solver switch + 60 s cap + one-command run (PR from `claude/project-thread-7st7su`):** `SOLVER=real` (default) |
   `stub` (`service/solver_loader.py`, stub in `service/stub_solver.py`); failed import -> stub; failed/timeout/empty
   solve -> last approved or basic plan if `check_plan` passes, else decline. `SOLVE_TIME_LIMIT_S` 60 s default.

@@ -137,7 +137,14 @@ def fallback_tests() -> None:
     answer, _ = propose(LOOSE, "infeasible")
     check("infeasible is never replaced -> decline", answer["type"] == "decline", str(answer))
     answer, _ = propose(BAN, "wrong")
-    check("ok plan failing the check, no better plan -> solver's plan kept", answer["type"] == "proposal"
+    check("ok plan failing the check, no better plan -> honest decline (never a wrong plan as if correct)",
+          answer["type"] == "decline" and "still breaks" in answer["text"] and state.proposal is None,
+          str(answer))
+    real_check = server.solver_loader.plan_check
+    server.solver_loader.plan_check = lambda *a, **k: (None, None, [])  # the check itself fails: unknown
+    answer, _ = propose(BAN, "wrong")
+    server.solver_loader.plan_check = real_check
+    check("ok plan, check could not run -> solver's plan kept", answer["type"] == "proposal"
           and "so I kept" not in answer["text"], str(answer))
 
     propose(LOOSE, "crash")
