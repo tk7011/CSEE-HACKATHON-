@@ -72,6 +72,9 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
         text = (f"I couldn't match the rule to your words ({first['detail']}). "
                 "Could you say the rule again, with the products, weeks and numbers?")
         return text, {"kind": "ambiguous", "mention": []}
+    if kind == "empty_scope":
+        text = f"I found {first['detail']}. Which products do you mean?"
+        return text, {"kind": "ambiguous", "mention": names[:2]}
     if kind == "unreadable_file":
         name = names[0] if names else "the attached file"
         text = (f"I couldn't read the attached file {name} ({first['detail']}). Could you send it again as text, "

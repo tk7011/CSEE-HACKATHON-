@@ -25,20 +25,21 @@ def _table(result) -> dict:
 
 
 def extract(text: str, sources: dict[str, str], active_rules: list[dict], deadline_s: float,
-            call=llm.chat_json) -> dict:
+            call=llm.chat_json, pending: dict | None = None) -> dict:
     """The extraction table for one message. Raises llm.LLMError when the model can't be used."""
-    messages = build_messages(text, sources, rules.load_names(), active_rules)
+    messages = build_messages(text, sources, rules.load_names(), active_rules, pending)
     return _table(call(messages, schema=EXTRACTION_SCHEMA, deadline_s=deadline_s))
 
 
 def repair(previous: dict, problems: list[str], text: str, sources: dict[str, str], active_rules: list[dict],
-           deadline_s: float, call=llm.chat_json) -> dict:
+           deadline_s: float, call=llm.chat_json, pending: dict | None = None) -> dict:
     """A corrected table, given our checks' problems with the previous one."""
-    messages = build_messages(text, sources, rules.load_names(), active_rules)
+    messages = build_messages(text, sources, rules.load_names(), active_rules, pending)
     messages.append({"role": "assistant", "content": json.dumps(previous)})
     messages.append({"role": "user", "content": (
         "Our checks found problems with your table:\n- " + "\n- ".join(problems) +
         "\n\nAnswer the corrected table. Quotes must be copied exactly from the message or file. "
         "Numbers must be the ones stated; leave a number null if the planner didn't give it. "
-        "Use only the names listed above.")})
+        "Use only the names listed above, unless the planner introduces something the data doesn't have yet "
+        "(a new supplier): then keep the planner's name exactly as written.")})
     return _table(call(messages, schema=EXTRACTION_SCHEMA, deadline_s=deadline_s))

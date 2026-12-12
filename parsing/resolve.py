@@ -204,7 +204,26 @@ def _other_kind(name: str, kind: str) -> tuple[str, str] | None:
     return None
 
 
-def _canonical_selector(selector: dict) -> tuple[dict, list[dict], list[tuple[str, str]]]:
+_ALL_WORDS = re.compile(r"\b(all|every|each|whole|entire|range|both|any)\b", re.I)
+
+
+def _pick(name: str, candidates: list[str], message: str) -> list[str] | None:
+    """A4: several data names fit what the planner wrote; code decides from the words when it can.
+    A size written ("coconut water 500 ml") -> the one product of that size. "all / every / the whole range of X",
+    or X written in the plural ("coconut chips") while every candidate shares X -> all of them. Else None (repair)."""
+    size = _size(name)
+    if size:
+        same = [c for c in candidates if _size(c) == size]
+        return same if len(same) == 1 else None
+    low = " ".join(message.lower().split())
+    at = low.find(name.lower())
+    before = low[max(0, at - 40):at] if at >= 0 else ""
+    if at >= 0 and _ALL_WORDS.search(before):
+        return candidates
+    return None
+
+
+def _canonical_selector(selector: dict, message: str = "") -> tuple[dict, list[dict], list[tuple[str, str]]]:
     sel, issues, understood = {}, [], []
 
     def fix(block: dict, out: dict):
@@ -234,10 +253,16 @@ def _canonical_selector(selector: dict) -> tuple[dict, list[dict], list[tuple[st
                     real.append(name)
                     if typo_of and n.strip().lower() != name.lower():
                         understood.append((n, name))
+                elif candidates and _pick(n, candidates, message):
+                    picked = _pick(n, candidates, message)
+                    real += picked
+                    understood.append((n, ", ".join(picked)))
                 elif candidates:
-                    issues.append(_issue("ambiguous_name", f"'{n}' could be {', '.join(candidates)}", [n] + candidates))
+                    issues.append({**_issue("ambiguous_name", f"'{n}' could be {', '.join(candidates)}",
+                                            [n] + candidates), "key": key})
                 else:
-                    issues.append(_issue("unknown_name", f"no {kind} called '{n}' in the data", [n]))
+                    issues.append({**_issue("unknown_name", f"no {kind} called '{n}' in the data", [n]),
+                                   "key": key, "kind_of_name": kind})
             if real:
                 out[key] = sorted(set(out.get(key, [])) | set(real), key=(out.get(key, []) + real).index)
 
@@ -253,7 +278,7 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
     if rtype not in rules.RULE_TYPES:
         return None, [_issue("unsupported", f"'{row.get('quote', '')}' fits no rule type we can plan with")], []
 
-    selector, issues, understood = _canonical_selector(row.get("selector") or {})
+    selector, issues, understood = _canonical_selector(row.get("selector") or {}, message)
     weeks, week_problems = weeks_of(continue_rhythm(row.get("when") or {}, row.get("quote") or ""))
     issues += [_issue("invalid", p) for p in week_problems]
 
@@ -280,7 +305,19 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
              "warehouses": resolved.get("warehouses"), "weeks": weeks}
     if selector:
         scope["selector"] = selector
-    source_file = row.get("source") if row.get("source") not in (None, "", "message") else None
+    if selector and resolved.get("products") == [] and rtype not in ("data_change",):
+        # The selector matches no product in the data. Not a slip for the model to repair: either a value the
+        # selection depends on is missing (a supplier with no country -> data_gap, decided by parse with gaps.py)
+        # or the planner names a group the data doesn't have (-> question). `rule` is the provisional rule.
+        provisional = rules.normalize_rule({"type": rtype, "scope": {**scope, "selector": selector},
+                                            "params": params})
+        provisional["description"] = row.get("quote", "")
+        provisional["source"] = {"kind": "planner", "text": message, "file": None, "quote": row.get("quote", "")}
+        said = ", ".join(f"{k} {v}" for k, v in selector.items() if k != "exclude")
+        return None, [{"kind": "empty_scope", "detail": f"no product in the data matches {said}",
+                       "names": [str(x) for v in selector.values() if isinstance(v, list) for x in v][:3],
+                       "rule": provisional}], understood
+    source_file = row.get("source") if row.get("source") not in (None, "", "message", "original message") else None
     rule = {"type": rtype, "scope": scope, "params": params,
             "source": {"kind": "document" if source_file else "planner", "text": message, "file": source_file,
                        "quote": row.get("quote", "")}}
@@ -288,6 +325,79 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
     errors = rules.validate_rule(rule, data)
     if errors:
         return None, [_issue("invalid", e) for e in errors], understood
+    rule["description"] = rules.describe(rule)
+    rule["label"] = rules.label_of(rule)
+    return rule, [], understood
+
+
+# ---------------------------------------------------------------- data_change rows (values the planner gives)
+
+_CHANGE_VALUE = {"price": "price", "lead_time": "lead_time_weeks", "min_order_quantity": "min_order_quantity"}
+
+
+def _one(name: str | None, kind: str, issues: list, understood: list) -> int | None:
+    """The id of one supplier/product name; an issue when it is unknown or could be several."""
+    if not name:
+        issues.append(_issue("missing_number", f"which {kind} the value is for", [kind]))
+        return None
+    hits = rules.resolve_name(name, (kind,))
+    if not hits:
+        issues.append(_issue("unknown_name", f"'{name}' is not a {kind} in the data", [name]))
+        return None
+    if len({h["id"] for h in hits}) > 1 or not hits[0]["exact"]:
+        if not (len({h["id"] for h in hits}) == 1 and _small_slip(name, hits[0]["name"])):
+            issues.append(_issue("ambiguous_name", f"'{name}' could be {', '.join(h['name'] for h in hits)}",
+                                 [h["name"] for h in hits]))
+            return None
+    if hits[0]["name"].lower() != name.lower():
+        understood.append((name, hits[0]["name"]))
+    return hits[0]["id"]
+
+
+def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list[tuple[str, str]]]:
+    """A data_change row -> (data_change rule, issues, understood names). Names -> ids here; the checker's format."""
+    issues, understood, changes = [], [], {}
+    for ch in row.get("changes") or []:
+        kind = ch.get("kind")
+        if kind == "attribute":
+            entity = "supplier" if ch.get("supplier") else "product"
+            ident = _one(ch.get(entity), entity, issues, understood)
+            if ident is None or not ch.get("field") or ch.get("value") in (None, ""):
+                if ident is not None:
+                    issues.append(_issue("missing_number", f"the new {ch.get('field') or 'value'} of "
+                                                           f"{ch.get(entity)}", ["value"]))
+                continue
+            changes.setdefault("attribute", []).append({"entity": entity, "id": ident,
+                                                        "field": str(ch["field"]).lower(), "value": ch["value"]})
+        elif kind in _CHANGE_VALUE:
+            s = _one(ch.get("supplier"), "supplier", issues, understood)
+            p = _one(ch.get("product"), "product", issues, understood)
+            if s is None or p is None:
+                continue
+            if (s, p) not in data["lanes"]:
+                issues.append(_issue("invalid", f"changes: {ch.get('supplier')} doesn't supply {ch.get('product')}"))
+                continue
+            value = ch.get("value")
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                issues.append(_issue("missing_number", f"the new {kind.replace('_', ' ')} of {ch.get('product')} "
+                                                       f"from {ch.get('supplier')}", ["value"]))
+                continue
+            if kind != "price" and float(value).is_integer():
+                value = int(value)
+            item = {"supplier": s, "product": p, _CHANGE_VALUE[kind]: value}
+            if kind == "price" and ch.get("weeks"):
+                item["weeks"] = sorted(set(ch["weeks"]))
+            changes.setdefault(kind, []).append(item)
+        else:
+            issues.append(_issue("unsupported", f"'{row.get('quote', '')}': changing {kind} isn't supported yet"))
+    if issues or not changes:
+        return None, issues or [_issue("missing_number", "which value changes", ["value"])], understood
+    rule = rules.normalize_rule({"type": "data_change", "scope": {"suppliers": None, "products": None,
+                                                                  "warehouses": None, "weeks": None},
+                                 "params": {"changes": changes}})
+    problems = rules.validate_rule(rule, data)
+    if problems:
+        return None, [_issue("invalid", p) for p in problems], understood
     rule["description"] = rules.describe(rule)
     rule["label"] = rules.label_of(rule)
     return rule, [], understood

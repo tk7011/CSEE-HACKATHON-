@@ -37,6 +37,10 @@ Rule types (field "type"):
 - lost_sales_max: at most N units (max_units) or a share (max_share 0..1) of demand may go unmet.
 - stock_value_max: stock of a warehouse worth at most N euros -> max_value N.
 - surcharge: a fee that only adds cost -> measure, amount (euros per unit/euro/order), above.
+- data_change: the planner gives or corrects a VALUE in the data ("Mekoralis is in Vietnam", "Brenkhof's lead time
+  for oat drink is now 3 weeks", "the price of X from Y is 1.20 from week 5"). Put each value in "changes":
+  kind attribute (supplier/product + field like country or category + value), price (supplier, product, value,
+  weeks), lead_time (supplier, product, value in weeks), min_order_quantity (supplier, product, value).
 - cost_max: the total plan cost at most N euros -> max_cost N.
 - unsupported: a wish that none of the types can express.
 
@@ -74,6 +78,12 @@ Rules for every row:
   events, staff). In an email, "we" / "our plant" is the sender's company (see From and the signature).
   The quote is copied from the file and holds the rule's numbers and dates, even if that takes two sentences;
   "source" is the file name. A table gives one row per table line that is in force; quote that line.
+- When we asked the planner a question (shown before the message), the message is their reply. Fill the rows for the
+  COMPLETE rules as they now want them (their original message + the reply; quote from either, source "message"
+  for the reply or "original message"), plus data_change rows for values they give. reply.kind: "as_written"
+  ("apply it as I wrote it"), "option" (they picked one of our numbered options: reply.option = its number),
+  "value" (they gave the missing value), "changed" (they changed the rule), "unrelated" (they ignore our question
+  and say something else). reply.kind "none" when we asked nothing.
 - intent (whole message): "rules" when it states rules (add, replace or remove); "undo" for "undo the last change";
   "answer" when it answers a question we asked; "withdraw" for "never mind / forget it"; "not_a_rule" otherwise.
   "targets": every active rule id the message refers to.
@@ -81,7 +91,7 @@ Rules for every row:
 
 
 def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, source="message", action="add",
-         target=None):
+         target=None, changes=None):
     from .schema import EXTRACTION_SCHEMA
     sel_keys = EXTRACTION_SCHEMA["schema"]["properties"]["rows"]["items"]["properties"]["selector"]["properties"]
     sel = {k: None for k in sel_keys}
@@ -93,11 +103,15 @@ def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, s
     prm = {k: None for k in PARAM_NAMES}
     prm.update(params or {})
     return {"action": action, "target": target, "type": type_, "selector": sel, "when": w, "params": prm,
-            "quote": quote, "source": source, "unclear": unclear or []}
+            "changes": changes, "quote": quote, "source": source, "unclear": unclear or []}
 
 
-def _table(rows, intent="rules", targets=None):
-    return {"intent": intent, "rows": rows, "targets": targets or []}
+def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=None):
+    return {"kind": kind, "supplier": supplier, "product": product, "field": field, "value": value, "weeks": weeks}
+
+
+def _table(rows, intent="rules", targets=None, reply="none", option=None):
+    return {"intent": intent, "rows": rows, "targets": targets or [], "reply": {"kind": reply, "option": option}}
 
 
 # Invented examples (never the kit's sentences). They teach the format, units, rhythms and doubts.
@@ -172,16 +186,27 @@ def _rules_block(active_rules: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def build_messages(text: str, sources: dict[str, str], names: dict, active_rules: list[dict]) -> list[dict]:
+def _pending_block(pending: dict | None) -> str:
+    if not pending:
+        return ""
+    lines = [f"We asked the planner: {pending.get('question', '')}",
+             f"Their original message was:\n{pending.get('original_text', '')}"]
+    for i, opt in enumerate(pending.get("options") or [], start=1):
+        lines.append(f"Option {i}: {opt.get('label', '')}")
+    return "\n".join(lines) + "\n\nTheir reply follows."
+
+
+def build_messages(text: str, sources: dict[str, str], names: dict, active_rules: list[dict],
+                   pending: dict | None = None) -> list[dict]:
     """Chat messages for one extraction: system instructions + names, the invented examples, then the input."""
     msgs = [{"role": "system", "content": SYSTEM + "\n" + _names_block(names)}]
     for ex_text, ex_table in EXAMPLES:
         content = ex_text if ex_text.startswith("Active rules") else f"Message:\n{ex_text}"
         msgs.append({"role": "user", "content": content})
         msgs.append({"role": "assistant", "content": json.dumps(copy.deepcopy(ex_table))})
-    parts = [_rules_block(active_rules), f"Message:\n{text}"]
+    parts = [_rules_block(active_rules)] + ([_pending_block(pending)] if pending else []) + [f"Message:\n{text}"]
     for name, body in sources.items():
-        if name != "message":
+        if name not in ("message", "original message"):
             parts.append(f"Attached file {name}:\n{body}")
     msgs.append({"role": "user", "content": "\n\n".join(parts)})
     return msgs

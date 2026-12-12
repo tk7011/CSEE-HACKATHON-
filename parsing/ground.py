@@ -316,3 +316,26 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
                     problems.append(f"selector.{prefix}{key} = '{name}': this name is not in the message")
     walk(row.get("selector"), "")
     return problems
+
+
+def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
+    """data_change rows: each number in the quote, each text value in the quote (a stem: 'Vietnamese' states
+    Vietnam), each supplier/product name in the input or in the question we asked (name_text)."""
+    problems, found = [], _numbers_in(quote)
+    low = " ".join(quote.lower().translate(_QUOTE_MARKS).split())
+    for i, ch in enumerate(row.get("changes") or []):
+        value = ch.get("value")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if not _present(value, found, quote):
+                problems.append(f"changes[{i}].value = {value}: this number is not in the quote")
+        elif isinstance(value, str) and value:
+            words = [w for w in re.findall(r"[a-zà-ÿ]+", value.lower()) if len(w) > 2]
+            if words and not all(w[:max(4, len(w) - 2)] in low for w in words):
+                problems.append(f"changes[{i}].value = '{value}': this value is not in the quote")
+        for key in ("supplier", "product"):
+            if ch.get(key) and not _name_in(str(ch[key]), name_text):
+                problems.append(f"changes[{i}].{key} = '{ch[key]}': this name is not in the message")
+        for w in ch.get("weeks") or []:
+            if not _present(w, found, quote):
+                problems.append(f"changes[{i}].weeks = {w}: this week is not in the quote")
+    return problems

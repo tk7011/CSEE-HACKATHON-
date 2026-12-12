@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from .deps import rules
 
-ROW_TYPES = sorted(t for t in rules.RULE_TYPES if t != "data_change") + ["unsupported"]
+ROW_TYPES = sorted(t for t in rules.RULE_TYPES) + ["unsupported"]     # incl. data_change (a value the planner gives)
+CHANGE_KINDS = ["attribute", "price", "lead_time", "min_order_quantity"]   # capacity / demand / lane: slice 5
+REPLY_KINDS = ["none", "as_written", "option", "value", "changed", "unrelated"]
 INTENTS = ["rules", "undo", "answer", "withdraw", "not_a_rule"]
 
 _NUM = {"type": ["number", "null"]}
@@ -35,6 +37,7 @@ _PARAM_SHAPES = {
 }
 
 PARAM_NAMES = sorted({k for t, keys in rules.PARAM_KEYS.items() if t != "data_change" for k in keys})
+# (data_change's own param "changes" is filled by code from the row's `changes` list)
 
 
 def _obj(props: dict) -> dict:
@@ -66,6 +69,16 @@ _WHEN = _obj({
 
 ACTIONS = ["add", "replace", "remove"]
 
+# One value the planner gives or corrects (data_change rows): names as said, code finds the ids.
+_CHANGE = _obj({
+    "kind": {"type": "string", "enum": CHANGE_KINDS},
+    "supplier": _STR,          # supplier name (attribute of a supplier, or the supplier of a lane)
+    "product": _STR,           # product name (attribute of a product, or the product of a lane)
+    "field": _STR,             # attribute only: "country", "category", ...
+    "value": {"type": ["string", "number", "null"]},
+    "weeks": {"type": ["array", "null"], "items": {"type": "integer"}},   # price only, null = all weeks
+})
+
 _ROW = _obj({
     "action": {"type": "string", "enum": ACTIONS},   # add a new rule; replace an active rule; remove an active rule
     "target": _STR,                                  # the active rule's id for replace/remove ("R1"), else null
@@ -73,8 +86,9 @@ _ROW = _obj({
     "selector": _selector(),
     "when": _WHEN,
     "params": _obj({k: _PARAM_SHAPES.get(k, _NUM) for k in PARAM_NAMES}),
+    "changes": {"type": ["array", "null"], "items": _CHANGE},   # data_change rows only, else null
     "quote": {"type": "string"},
-    "source": {"type": "string"},   # "message" or the attached file's name
+    "source": {"type": "string"},   # "message", "original message" (in a reply to our question) or a file name
     "unclear": {"type": "array", "items": _obj({"what": {"type": "string"}, "reading_a": {"type": "string"},
                                                   "reading_b": {"type": "string"}})},
 })
@@ -86,5 +100,7 @@ EXTRACTION_SCHEMA = {
         "intent": {"type": "string", "enum": INTENTS},
         "rows": {"type": "array", "items": _ROW},
         "targets": {"type": "array", "items": {"type": "string"}},  # all active rule ids the message refers to
+        # Only when we asked a question: what kind of reply this is (CONTRACT §3 follow-up order).
+        "reply": _obj({"kind": {"type": "string", "enum": REPLY_KINDS}, "option": _INT}),
     }),
 }

@@ -64,10 +64,20 @@ def test_unknown_target_asks_which_rule():
     assert out["type"] == "question" and "R2" in out["text"]
 
 
-def test_add_that_talks_about_change_and_overlaps_asks():
+def test_add_that_talks_about_change_with_the_same_scope_replaces():
+    # Slice 3, A7 (plan approved 13:40): same type, same supplier/products/warehouses, change words -> replace.
     msg = "Change of plan: no orders from Castorella Alimentos in weeks 3 to 5."
     row = _row("line_max", "no orders from Castorella Alimentos in weeks 3 to 5",
                selector={"supplier_names": ["Castorella Alimentos"]},
+               when={"mode": "during", "from_week": 3, "to_week": 5}, params={"max_units": 0})
+    out = parse(msg, [], [R1], DB, _call=fake(table([row])))
+    assert out["type"] == "proposal" and out["ops"][0] == {"op": "remove", "rule_id": "R1"}
+
+
+def test_add_that_talks_about_change_and_partly_overlaps_asks():
+    msg = "Change of plan: no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5."
+    row = _row("line_max", "no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5",
+               selector={"supplier_names": ["Castorella Alimentos"], "product_names": ["Olive Oil 500 ml"]},
                when={"mode": "during", "from_week": 3, "to_week": 5}, params={"max_units": 0})
     out = parse(msg, [], [R1], DB, _call=fake(table([row])))
     assert out["type"] == "question" and "R1" in out["text"]
