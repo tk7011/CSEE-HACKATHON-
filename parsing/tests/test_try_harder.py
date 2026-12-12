@@ -97,11 +97,14 @@ LOTAVANA = _active(_row("line_max", "no orders from Lotavana in week 4", selecto
 SNACKS = _active(_row("stock_min", "20 days for snacks", selector={"category": ["Snacks"]}, params={"days": 20}), "R2")
 
 
-def test_a6_code_finds_the_rule_meant():
-    row = _row("line_max", "Drop the Lotavana block", action="remove", target=None)
-    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB,
-                _call=fake(_table([row], targets=[])))
+def test_a6_the_reading_names_the_rule_meant():
+    # the model names the target from the active rules it sees; code no longer guesses by shared words
+    row = _row("line_max", "Drop the Lotavana block", action="remove", target="R1")
+    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB, _call=fake(_table([row], targets=["R1"])))
     assert out["type"] == "proposal" and out["ops"] == [{"op": "remove", "rule_id": "R1"}]
+    row = _row("line_max", "Drop the Lotavana block", action="remove", target=None)
+    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB, _call=fake(_table([row])))
+    assert out["type"] == "question"
 
 
 def test_a6_two_equally_likely_rules_still_ask():

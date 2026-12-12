@@ -68,8 +68,9 @@ For each numbered rule below, answer the weeks its time words NAME, as a full li
 Read the planner's meaning, not single words. Answer every rule number exactly once."""
 
 
-def _row_line(i: int, row: dict, sentence: str) -> str:
-    return f"Rule {i}: \"{row.get('quote', '')}\"" + (f"\n   (in the sentence: \"{sentence}\")" if sentence else "")
+def _row_line(i: int, row: dict, context: str) -> str:
+    kind = row.get("type") or "rule"
+    return f"Rule {i} ({kind}): \"{row.get('quote', '')}\""
 
 
 def judge_weeks(rows: list[tuple[int, dict, str]], deadline_s: float, call=llm.chat_json) -> dict[int, dict]:
@@ -78,8 +79,16 @@ def judge_weeks(rows: list[tuple[int, dict, str]], deadline_s: float, call=llm.c
     if not rows:
         return {}
     model = (llm.MODELS.get("fallbacks") or [None])[0]
+    # The whole text each rule comes from (message or file): time words can sit in a heading or an earlier line
+    # ("From week 5 on:" above a list, "valid February-March" on a PDF's first page).
+    contexts = []
+    for _, _, ctx in rows:
+        if ctx and ctx not in contexts:
+            contexts.append(ctx)
+    text = "\n\n".join(f"Text {n + 1}:\n{c[:6000]}" for n, c in enumerate(contexts))
     messages = [{"role": "system", "content": SYSTEM.format(calendar=calendar_text())},
-                {"role": "user", "content": "\n".join(_row_line(i, r, s) for i, r, s in rows)}]
+                {"role": "user", "content": text + "\n\nRules (read each one's time in its text above):\n" +
+                 "\n".join(_row_line(i, r, c) for i, r, c in rows)}]
     result = call(messages, schema=WEEKS_SCHEMA, model=model, deadline_s=deadline_s)
     data = result.data if hasattr(result, "data") else result
     wanted = {i for i, _, _ in rows}
@@ -120,7 +129,7 @@ def phrase(weeks: list[int] | None) -> str:
     return "weeks " + ", ".join(map(str, weeks[:-1])) + f" and {weeks[-1]}"
 
 
-def disagreement(row: dict, verdict: dict | None) -> str | None:
+def disagreement(row: dict, verdict: dict | None) -> dict | None:
     """None if the two readings agree (or there is no second reading); else what each one says."""
     if not verdict:
         return None
@@ -131,5 +140,6 @@ def disagreement(row: dict, verdict: dict | None) -> str | None:
             mine = None if listed == list(range(1, 14)) else listed
     if mine == verdict["weeks"]:
         return None
-    return (f"your time fields give {phrase(mine)}, but a second reading of '{row.get('quote', '')}' gives "
-            f"{phrase(verdict['weeks'])} ({verdict['why']})")
+    return {"mine": phrase(mine), "theirs": phrase(verdict["weeks"]), "why": verdict["why"],
+            "text": f"your time fields give {phrase(mine)}, a second reading gives {phrase(verdict['weeks'])} "
+                    f"({verdict['why']}); keep yours if the planner's words support it"}

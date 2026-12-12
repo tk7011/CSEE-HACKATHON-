@@ -79,9 +79,8 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
                 f"I couldn't work out who counts as '{said}'. Which suppliers or products do you mean?")
         return text, {"kind": "ambiguous", "mention": names[:4]}
     if kind == "time_disagree":
-        said = names[0] if names else "your rule"
-        return (f"I read the time in '{said}' in two ways: {first['detail'].split(', but a second reading of')[0].replace('your time fields give ', '')} "
-                f"or {first['detail'].split(' gives ', 2)[-1]}. Which weeks do you mean?",
+        said, mine, theirs = (names + ["", "", ""])[:3]
+        return (f"I can read the time in '{said}' in two ways: {mine} or {theirs}. Which weeks do you mean?",
                 {"kind": "ambiguous", "mention": [said]})
     if kind == "empty_scope":
         text = f"I found {first['detail']}. Which products do you mean?"

@@ -200,13 +200,5 @@ def test_after_the_deadline_only_exact_quotes_count():
     assert find_quote("One palet has 600 units", src, deadline=0) is None
 
 
-def test_drafts_named_to_exclude_stay_out():
-    """Review of PR #15: naming the drafts to leave them out must not switch the filter off."""
-    from parsing.parse import _asks_to_include
-    for msg in ("Apply only the approved entries, ignore the drafts.", "Skip the drafts and the cancelled ones.",
-                "Use the list, but not the draft rows.", "Only approved minimums, please. Drafts are not final.",
-                "Apply the list without the pending entries."):
-        assert not _asks_to_include("draft", msg) and not _asks_to_include("pending", msg), msg
-    for msg in ("Apply the drafts too.", "Please include the pending entries as well.", "Use all rows, drafts included too."):
-        word = "pending" if "pending" in msg else "draft"
-        assert _asks_to_include(word, msg), msg
+# (removed: which rows count is decided by the row judge reading the planner's message, not a word list;
+#  see test_rowcheck.py test_planner_overrides_a_row_in_the_message)

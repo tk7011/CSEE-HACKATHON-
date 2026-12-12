@@ -179,9 +179,6 @@ def _stated_values(row: dict) -> list[tuple[str, float]]:
     return vals
 
 
-_RANGE = re.compile(r"(\d+)\s*(?:-|to|through|thru|until|till)\s*(?:week\s*)?(\d+)")
-_FROM_WORDS = re.compile(r"\b(from|after|onwards?|starting|beginning|since|later)\b|\bon\b\s*[,.]|\bon$")
-_UNTIL_WORDS = re.compile(r"\b(before|until|till|up to|prior to|through|to|by)\b")
 _NUM_WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen".split())}
 
 
@@ -197,33 +194,6 @@ def _relative_weeks(quote: str) -> set[int]:
     for m in re.finditer(r"\b(before|until|till|prior to)\s+(?:week\s*)?(\d+)", q):
         out.add(int(m.group(2)) - 1)
     return out
-
-
-def _week_missing(when: dict, quote: str, nums: set[float]) -> list[tuple[str, str]]:
-    """Week numbers of a row that the quote doesn't state. A list or range is grounded only by the weeks the quote
-    names, a range the quote spells out ("weeks 3 to 9", "3-9"), or relative words (before, last, first)."""
-    q = quote.lower()
-    stated = {int(n) for n in nums if n == int(n) and 1 <= n <= 13} | _relative_weeks(q)
-    ranges = [(int(a), int(b)) for a, b in _RANGE.findall(q)]
-    covered = lambda w: w in stated or any(a <= w <= b for a, b in ranges)
-    missing: list[tuple[str, str]] = []
-    for i, w in enumerate(when.get("weeks") or []):
-        if not covered(w):
-            missing.append((f"when.weeks[{i}]", str(w)))
-    for key in ("before_week", "until_week", "after_week", "first_n_weeks", "last_n_weeks"):
-        v = when.get(key)
-        if isinstance(v, int) and not (v in {int(n) for n in nums} or
-                                       (v == 1 and re.search(r"\b(final|last|first)\s+week\b", q))):
-            missing.append((f"when.{key}", str(v)))
-    fw, tw = when.get("from_week"), when.get("to_week")
-    for key, v in (("from_week", fw), ("to_week", tw)):
-        if isinstance(v, int) and not covered(v):
-            missing.append((f"when.{key}", str(v)))
-    if isinstance(fw, int) and tw is None and not _FROM_WORDS.search(q):
-        missing.append(("when.from_week", f"{fw} (an open range 'from week {fw} on', but the quote doesn't say from/on)"))
-    if isinstance(tw, int) and fw is None and not _UNTIL_WORDS.search(q) and tw not in _relative_weeks(q):
-        missing.append(("when.to_week", f"{tw} (the quote doesn't say until/before)"))
-    return missing
 
 
 def _present(v: float, nums: set[float], quote: str) -> bool:
@@ -260,19 +230,6 @@ _MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", 
                 "november", "december"]
 _GENERIC = {"foods", "food", "trading", "partners", "produktion", "naturals", "alimentos", "ml", "g", "l", "kg",
             "the", "and", "of", "mix", "pack"}
-
-
-def _date_stated(iso: str, quote: str) -> bool:
-    """A date is stated if its day number and its month (name, 3-letter or number) are in the quote."""
-    try:
-        y, m, d = (int(x) for x in iso.split("-"))
-    except (ValueError, AttributeError):
-        return False
-    q = quote.lower()
-    day = re.search(rf"(?<!\d){d}(st|nd|rd|th)?(?!\d)", q)
-    month = _MONTH_NAMES[m - 1]
-    mon = month in q or re.search(rf"\b{month[:3]}\b", q) or re.search(rf"(?<!\d)0?{m}(?!\d)", q)
-    return bool(day and mon)
 
 
 def _name_in(name: str, text: str) -> bool:

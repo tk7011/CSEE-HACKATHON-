@@ -141,3 +141,33 @@ def test_a6_one_common_word_is_not_enough():
     row = _row("stock_min", "Remove the warehouse rule please", action="remove", target=None)
     out = parse("Remove the warehouse rule please.", [], [hh, snacks], DB, _call=fake(_table([row])))
     assert out["type"] == "question"
+
+
+# ---- review of the agents change (17:15), invented sentences
+
+def test_translator_lane_fact_without_supplier_does_not_crash():
+    from parsing.translator import apply_derived
+    row = _row("order_size_min", "x", selector={"product_names": ["Coconut Chips 100 g"]}, params={"min_units": 1})
+    rows, problems, gaps = apply_derived([row], [{"row": 0, "field": "params.min_units", "factor": 2,
+                                                  "fact": "min_order_quantity", "product": None, "supplier": None}], DATA)
+    assert rows and (problems or not gaps)          # a problem or a value, never a KeyError
+
+
+def test_retailer_absolute_demand_changes_only_that_retailers_part():
+    from parsing.resolve import change_to_rule
+    r, issues, _ = change_to_rule(_row("data_change", "x", changes=[
+        _change("demand", product="Mango Chips 80 g", retailer="Nordkorba", weeks=[4], value=200)]), DATA)
+    assert not issues
+    item = r["params"]["changes"]["demand"][0]
+    rd = rules._retailer_data(rules.DEFAULT_DB)
+    own = rd["retailer_forecast"].get((2, 1, 4), 0)
+    assert item == {"product": 2, "warehouse": 1, "week": 4, "quantity": max(DATA["demand"][(2, 1, 4)] - own + 200, 0)}
+
+
+def test_replace_on_a_partial_overlap_asks(relation_says):
+    relation_says("replace")
+    everything = active(_row("stock_min", "10 days for everything", params={"days": 10}), "R1")
+    row = _row("stock_min", "Coconut Chips need 20 days instead", selector={"product_names": ["Coconut Chips 100 g"]},
+               params={"days": 20})
+    out = parse("Coconut Chips need 20 days instead.", [], [everything], DB, _call=fake(_table([row])))
+    assert out["type"] == "question" and "R1" in out["text"]

@@ -7,7 +7,7 @@ from conftest import DB
 from parsing.deps import rules
 from parsing.parse import parse
 from parsing.prompt import _change, _row, _table
-from parsing.resolve import continue_rhythm, row_to_rule, weeks_of
+from parsing.resolve import row_to_rule, weeks_of
 
 DATA = rules.load_data(DB)
 
@@ -38,7 +38,7 @@ def test_even_weeks_2_to_8_only():
     q = "Lotavana may only deliver in the even weeks 2 to 8"
     for when in ({"mode": "only_in", "from_week": 2, "to_week": 8, "every_n_weeks": 2, "start_week": 2},
                  {"mode": "only_in", "weeks": [2, 4, 6, 8]}):
-        weeks, _ = weeks_of(continue_rhythm(when, q))
+        weeks, _ = weeks_of(when)
         assert weeks == [1, 3, 5, 7, 9, 10, 11, 12, 13]
 
 
@@ -47,9 +47,7 @@ def test_every_third_week_after_week_3():
     assert weeks == [4, 7, 10, 13]
 
 
-def test_odd_weeks_with_a_list_that_goes_on_still_runs_to_13():
-    weeks, _ = weeks_of(continue_rhythm({"mode": "only_in", "weeks": [1, 3, 5]}, "only in odd weeks (1, 3, 5, ...)"))
-    assert weeks == [2, 4, 6, 8, 10, 12]
+# (removed: rhythm words are no longer read by code; the time agent's second reading checks weeks)
 
 
 # ---- C: a 13-week list is "all weeks"

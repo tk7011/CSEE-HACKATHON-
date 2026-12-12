@@ -133,7 +133,7 @@ def test_judge_weeks_cleans_its_answer_and_names_no_model():
     out = judge_weeks([(0, {"quote": "a"}, ""), (1, {"quote": "b"}, "")], 30, call=call)
     assert out == {0: {"weeks": [2, 3], "why": "x"}, 1: {"weeks": None, "why": "all"}}
     assert calls[0][0] == "rule_weeks" and calls[0][1] == (llm.MODELS.get("fallbacks") or [None])[0]
-    assert calls[0][2] == 30 and 'Rule 0: "a"' in calls[0][3]
+    assert calls[0][2] == 30 and 'Rule 0 (rule): "a"' in calls[0][3]
 
 
 def test_phrases_and_stated_weeks():

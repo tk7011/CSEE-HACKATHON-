@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 
 from .deps import llm, rules
 from .schema import EXTRACTION_SCHEMA
@@ -100,11 +101,22 @@ def translate(system: str, quotes: list[str], data: dict, deadline_s: float, cal
     return out
 
 
+class _Unclear(Exception):
+    """The fact depends on a supplier the translation didn't name (lanes differ)."""
+
+
 def _fact(data: dict, fact: str, product: int | None, supplier: int | None):
     if fact == "shelf_life_days":
         return data["products"][product].get("shelf_life_days")
     if fact == "order_cost":
+        if supplier is None:
+            raise _Unclear("order cost without a supplier")
         return data["suppliers"][supplier].get("order_cost")
+    if supplier is None:                # every lane of the product must give the same value, else it's unclear
+        values = {(l or {}).get(fact) for (s, p), l in data["lanes"].items() if p == product}
+        if len(values) != 1:
+            raise _Unclear(f"{fact} differs between the suppliers of the product")
+        return values.pop()
     return (data["lanes"].get((supplier, product)) or {}).get(fact)
 
 
@@ -146,8 +158,13 @@ def apply_derived(rows: list[dict], derived: list[dict], data: dict) -> tuple[li
             problems.append(f"derived {d.get('field')}: product or factor not found")
             continue
         groups: dict = {}
+        unclear = False
         for p in products:
-            v = _fact(data, fact, p, sup)
+            try:
+                v = _fact(data, fact, p, sup)
+            except (_Unclear, KeyError):
+                unclear = True
+                break
             if v in (None, 0, 0.0):
                 entity = "product" if fact == "shelf_life_days" else ("supplier" if fact == "order_cost" else "lane")
                 ident = p if entity == "product" else (sup if entity == "supplier" else [sup, p])
@@ -157,12 +174,17 @@ def apply_derived(rows: list[dict], derived: list[dict], data: dict) -> tuple[li
                              "why": f"{fact.replace('_', ' ')} is {v!r}", "products": [p]})
                 continue
             groups.setdefault(v, []).append(p)
+        if unclear:
+            problems.append(f"derived {d.get('field')}: the {fact} depends on which supplier")
+            continue
         if gaps:
             continue
         values = sorted(groups)
         for n, v in enumerate(values):
             computed = factor * v
-            computed = int(round(computed)) if d.get("field", "").endswith(("days", "units", "max_units")) else computed
+            if d.get("field", "").endswith(("days", "units", "max_units", "min_units")):
+                is_max = "max" in str(row.get("type")) or "max" in d.get("field", "") or row.get("type") == "line_max"
+                computed = math.floor(computed + 1e-9) if is_max else math.ceil(computed - 1e-9)
             target = row if n == 0 else copy.deepcopy(row)
             if len(values) > 1:
                 sel = dict(target.get("selector") or {})

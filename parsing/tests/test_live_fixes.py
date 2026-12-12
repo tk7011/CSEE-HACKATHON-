@@ -10,7 +10,7 @@ import pytest
 from conftest import DB
 from parsing.parse import parse
 from parsing.prompt import _row
-from parsing.resolve import continue_rhythm, weeks_of
+from parsing.resolve import weeks_of
 from test_parse_offline import fake_returning, table
 from test_resolve import expected_rules, same_checks
 
@@ -21,16 +21,4 @@ ODD = "Brenkhof gets orders only in odd weeks (1, 3, 5, ...), unless a product i
 #  see test_timeagent.py)
 
 
-@pytest.mark.parametrize("quote,weeks,expected", [
-    ("weeks 2, 5, 8, ...", [2, 5, 8], [2, 5, 8, 11]),
-    ("in weeks 2, 4, 6 etc.", [2, 4, 6], [2, 4, 6, 8, 10, 12]),
-    ("only in even weeks", None, [2, 4, 6, 8, 10, 12]),
-    ("only in odd-numbered weeks", None, [1, 3, 5, 7, 9, 11, 13]),
-    ("in weeks 1, 3 and 5", [1, 3, 5], [1, 3, 5]),                     # a closed list stays as said
-    ("weeks 1, 2, 7, ...", [1, 2, 7], [1, 2, 7]),                     # no single step: keep as said
-])
-def test_rhythm_is_counted_by_code(quote, weeks, expected):
-    """`expected` = the weeks where ordering is allowed; weeks_of returns the blocked ones for "only_in"."""
-    when = {"mode": "only_in", "weeks": weeks}
-    blocked = weeks_of(continue_rhythm(when, quote))[0]
-    assert sorted(set(range(1, 14)) - set(blocked)) == expected
+# (removed: rhythm words are no longer read by code; the time agent's second reading checks weeks)
