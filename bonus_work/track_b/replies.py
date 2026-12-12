@@ -254,7 +254,7 @@ class Reader:
             hit = True
 
         # --- closures
-        if re.search(r"\b(closure|closed|break|holiday|shutdown|accept no orders|no orders)\b", low):
+        if re.search(r"\b(closure|closed?|closing|break|holiday|shutdown|maintenance stop|accept no orders|no orders)\b", low):
             rng = _date_range(low)
             if rng:
                 self.closure(s, low, rng)

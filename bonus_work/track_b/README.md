@@ -78,3 +78,23 @@ usual `POST /approve` activates it). The graded calls are unchanged; `/message`,
   the general one; it is untested until we get a key.
 - It reads `bonus/b_external_signal/` from the kit. When the kit leaves the repo (AGENTS.md), point `TRACK_B_DIR` at
   wherever the news and replies end up, or the tab shows an error.
+
+## Our own reply test set (slice 4)
+
+`corpus/reply_corpus.py`: 30 supplier replies we wrote ourselves (not the kit's), labelled with the contract rules they
+should give: caps per week / month / in total, prices absolute and in %, pack sizes, closures by date, new products,
+several constraints in one email, replies that must give a question, and replies with nothing useful. Half are `dev`
+(may be looked at while improving a reader), half `holdout` (only scored, never used to tune wording).
+
+```
+python bonus_work/track_b/eval_replies.py                  # offline pattern reader, no key
+python bonus_work/track_b/eval_replies.py --reader parser  # the real parser (reply attached as .eml), needs the key
+python bonus_work/track_b/eval_replies.py --reader llm     # track B's own OpenAI path, needs the key
+```
+
+Rules are compared by meaning (the checker checks they produce), not by JSON spelling.
+
+Baseline 2026-12-12, offline pattern reader: **dev 15/15, holdout 8/15**. The gap is the point: the patterns were
+written against the kit's six emails (and the dev half), and they miss half of the unseen wordings ("at the most",
+"8% more expensive", "full boxes only", a price + minimum + lead time spread over one sentence, a per-week cap with a
+start date). That is why replies should go through the real parser, with the patterns only as the offline fallback.
