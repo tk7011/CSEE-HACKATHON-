@@ -1,9 +1,10 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 04:20 by Claude (for Taha)
+**Updated:** 2026-12-12 05:40 by Claude (for Taha)
 
 ## Now
-- Designing the parser (brainstorming): LLM extracts, code decides. Read contract v0.5 and `docs/RULE_MANUAL.md`.
+- Slice 1 (clear one-sentence rules, ex-01..07 turn 0) built on branch `parser/slice-1`: extract → ground → resolve →
+  validate → one repair round → reply. Waiting for a **live run with a real key** (`python parsing/tools/live_check.py`).
 
 ## Done (since last update)
 - `docs/parser/scoring.md`: where the parser wins and loses points.
@@ -11,9 +12,13 @@
 - DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
-`Examples –, reworded –` (parser not started; the stub answers from fixtures).
+`Offline: 50/50 parser tests pass (recorded tables for ex-01..07 give exactly the fixtures' checks). Live: not run yet (no key here).`
 
 ## Blocked / Requests to the other roles
+- **Anyone with the OpenAI key:** run `python parsing/tools/live_check.py` and `python parsing/tools/live_check.py --reworded`
+  with `OPENAI_API_KEY` set in the shell, and paste the output to Taha. This is also the first real-key test of
+  `service/llm.py` (gpt-6.2-astra structured output).
+- **Service (Iram): add `pypdf` to the image** (`planner/requirements.txt` or the Dockerfile) for slice 2 (PDF attachments).
 - **Service (Iram): solve before answering.** When `parse()` returns a `proposal`, the service tries a solve with all
   active rules + the new one, before it replies to `/message`:
 
