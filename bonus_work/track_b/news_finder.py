@@ -2,6 +2,7 @@
 
     python bonus_work/track_b/news_finder.py --queries          # the search terms built from the data, no network
     python bonus_work/track_b/news_finder.py --fetch            # search now (about a minute) and save data/found_news.json
+    python bonus_work/track_b/news_finder.py --refilter         # apply data/noise_rules.json to the saved snapshot
     python bonus_work/track_b/news_finder.py --source gdelt     # GDELT instead of Google News' RSS feed (strict rate limit)
 
 1. Search terms come from the company's own data, never from code: each supplier's country x what the products bought
@@ -12,7 +13,9 @@
 2. Headlines come from a free, keyless news service: Google News' public RSS search feed (default) or GDELT's DOC API
    (GDELT allows one call per 5 s per address and answers 429 when it is busy, so it is the second choice).
    No scraping. Every call has a short timeout; a failed query is skipped and reported, never fatal.
-3. Code drops duplicates (same normalised title) and items older than `max_age_days`.
+3. Code drops duplicates (same normalised title), items older than `max_age_days`, and noise (data/noise_rules.json:
+   directory and price-chart pages, off-topic stories, nuts we don't buy, freight routes that don't reach Europe).
+   Dropped items stay in the snapshot under "dropped" with their reason.
 4. Each item goes through the same assessment as the kit's news (news.assess, plus the OpenAI judge when a key is
    set), so found news gets the same warnings, scenarios and inquiries.
 5. The result is saved to data/found_news.json, so the demo works offline with a snapshot. The kit's six news items
@@ -38,6 +41,7 @@ import news  # noqa: E402
 from world import Document, World, load_world  # noqa: E402
 
 SNAPSHOT = Path(__file__).resolve().parent / "data" / "found_news.json"
+NOISE_FILE = Path(__file__).resolve().parent / "data" / "noise_rules.json"
 GDELT = "https://api.gdeltproject.org/api/v2/doc/doc"
 RSS = "https://news.google.com/rss/search"
 TIMEOUT_S = 10
@@ -179,6 +183,44 @@ def clean(items: list[dict], max_age_days: int, now: datetime | None = None) -> 
     return out
 
 
+def _has(text: str, word: str) -> bool:
+    return re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text) is not None
+
+
+def noise_reason(item: dict, emap: dict, rules: dict) -> str | None:
+    """Why this headline is not supply news, or None to keep it. Title only: snippets often list other stories."""
+    title = item["title"].lower()
+    pt = rules.get("page_types", {})
+    if any(re.search(p, title) for p in pt.get("patterns", [])):
+        return pt.get("why", "not a news event")
+    ot = rules.get("off_topic", {})
+    if any(_has(title, w) for w in ot.get("words", [])):
+        return ot.get("why", "off topic")
+    for inp, rule in rules.get("inputs", {}).items():
+        if any(_has(title, w) for w in rule.get("keep_if", [])):
+            continue  # names the kind we buy (cashew), even if it also names another (almond)
+        if any(_has(title, w) for w in rule.get("drop_if", [])):
+            return rule["why"]  # names only a look-alike we don't buy (walnut, areca nut)
+        about = any(_has(title, w) for w in emap["inputs"].get(inp, []))
+        if about and rule.get("require") and not any(_has(title, w) for w in rule["require"]):
+            return rule["why"]
+    return None
+
+
+def drop_noise(items: list[dict], emap: dict | None = None, rules: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(kept, dropped); each dropped item carries `why`."""
+    emap = emap or exposure.load_map()
+    rules = rules if rules is not None else json.loads(NOISE_FILE.read_text(encoding="utf-8"))
+    kept, dropped = [], []
+    for it in items:
+        why = noise_reason(it, emap, rules)
+        if why:
+            dropped.append({"title": it["title"], "url": it.get("url", ""), "query": it.get("query", ""), "why": why})
+        else:
+            kept.append(it)
+    return kept, dropped
+
+
 def assess(items: list[dict], world: World, use_llm: bool = False) -> list[dict]:
     """news.assess on each found item (title + snippet), best first; the OpenAI judge only adds when a key is set."""
     import llm
@@ -214,10 +256,10 @@ def find(world: World | None = None, source: str = "rss", days: int = 14, limit:
         items += [dict(it, query=q["q"]) for it in got]
         if fetcher is fetch_rss:
             time.sleep(1)  # be polite (GDELT paces itself in fetch_gdelt)
-    cleaned = clean(items, max_age_days=days)
+    cleaned, dropped = drop_noise(clean(items, max_age_days=days))
     result = {"searched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
               "days": days, "queries": qs, "fetched": len(items), "kept": len(cleaned), "errors": errors,
-              "news": assess(cleaned, world, use_llm)}
+              "news": assess(cleaned, world, use_llm), "dropped": dropped}
     return result
 
 
@@ -239,8 +281,21 @@ def main() -> None:
     ap.add_argument("--fetch", action="store_true", help="search now and save the snapshot")
     ap.add_argument("--source", choices=["rss", "gdelt"], default="rss")
     ap.add_argument("--days", type=int, default=14)
+    ap.add_argument("--refilter", action="store_true", help="apply data/noise_rules.json to the saved snapshot, no search")
     ap.add_argument("--llm", action="store_true", help="let the OpenAI judge re-read each item (needs the key)")
     args = ap.parse_args()
+    if args.refilter:
+        snap = load_snapshot()
+        if not snap:
+            print(f"No snapshot at {SNAPSHOT}; run --fetch first.")
+            return
+        kept, dropped = drop_noise(snap["news"])
+        snap.update(news=kept, kept=len(kept), dropped=snap.get("dropped", []) + dropped)
+        save(snap)
+        print(f"{len(dropped)} more dropped as noise, {len(kept)} kept -> {SNAPSHOT}")
+        for d in dropped:
+            print(f"  noise {d['title']}  ({d['why']})")
+        return
     world = load_world()
     if args.queries or not args.fetch:
         for q in queries(world):
@@ -252,12 +307,15 @@ def main() -> None:
         print(f"Every search failed (first: {result['errors'][0]}); the saved snapshot was kept.")
         return
     save(result)
-    print(f"{result['fetched']} fetched, {result['kept']} kept, {len(result['errors'])} failed queries -> {SNAPSHOT}")
+    print(f"{result['fetched']} fetched, {result['kept']} kept, {len(result['dropped'])} dropped as noise, "
+          f"{len(result['errors'])} failed queries -> {SNAPSHOT}")
     for e in result["errors"][:3]:
         print("  failed:", e)
     for a in result["news"]:
         if a["level"] != "none":
             print(f"  {a['level']:5s} {a['title']}  [{a['query']}]")
+    for d in result["dropped"]:
+        print(f"  noise {d['title']}  ({d['why']})")
 
 
 if __name__ == "__main__":

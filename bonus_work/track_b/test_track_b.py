@@ -178,6 +178,17 @@ def main():
         raise TimeoutError("no answer")
     res2 = nf.find(world, fetcher=broken, limit=2)
     check("finder: failed searches are reported, never fatal", len(res2["errors"]) == 2 and res2["news"] == [])
+    noisy = [{"title": t} for t in [
+        "Walnut prices slump as growers face glut",                         # a nut we don't buy
+        "Peanut and almond harvests both shrink in drought",                # names a nut we buy: kept
+        "Sugar Suppliers, Trade & Prices | Market Overview 2027",           # directory page
+        "Coconut sugar recipes for the holidays",                           # off topic
+        "Transpacific container rates slide on weak demand",                # freight route not to Europe
+        "Red Sea detours push container rates to Europe higher",            # kept
+        "Rice exports from Thailand fall after floods"]]                    # kept
+    kept, dropped = nf.drop_noise(noisy)
+    check("finder noise: directory pages, off-topic stories, nuts we don't buy and non-European routes are dropped",
+          [k["title"][:6] for k in kept] == ["Peanut", "Red Se", "Rice e"] and all(d["why"] for d in dropped))
 
     from replies import read_reply
     from world import Document
