@@ -1,8 +1,13 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 11:15 (CET) by Claude Code
+**Updated:** 2026-12-12 12:45 (CET) by Claude Code
 
 ## Now
+- **Solver switch + 60 s cap + one-command run (PR from `claude/project-thread-7st7su`):** `SOLVER=real` (default) |
+  `stub` (`service/solver_loader.py`, stub in `service/stub_solver.py`); failed import -> stub; failed/timeout/empty
+  solve -> last approved or basic plan if `check_plan` passes, else decline. `SOLVE_TIME_LIMIT_S` 60 s default.
+  `scripts/run_local.ps1` / `run_local.sh`. Tested with `solver/setup` merged locally: ex-01/02/03 3/3 at 60 s each;
+  ex-01/02/03/06 at 15 s cap 95.0%, at 2 s cap 83.2% (all plans valid). Main runs the placeholder until Yassine's PR.
 - **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
   `eval/extended/` (README there). Run with `python eval/run_eval.py --start --set extended`; log it next to examples
   and reworded after every merge.

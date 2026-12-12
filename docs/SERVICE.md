@@ -20,8 +20,8 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 > (`python service/basic_plan.py` rewrites it), so `/health` is 200 under 1 s after `docker run`. If the data ever
 > differs, the service solves it at startup (~55 s in Docker, 4 CPUs) and `/health` stays 503 meanwhile.
 > `/message` has a 270 s budget: `parse()` gets 110 s, `solve()` runs in a separate process (`service/solve_worker.py`),
-> gets `time_limit_s` ≤ 120 s and is killed 30 s after it; a timeout, crash, out-of-memory or broken plan becomes a
-> `decline`. On `infeasible`, a second solve (data changes + the new rule only, capped at 60 s and inside the same
+> gets `time_limit_s` (60 s by default since 2026-12-12) and is killed 20 s after it; a timeout, crash, out-of-memory or
+> broken plan becomes a `decline` unless a plan we have already follows every rule (see the solver switch below). On `infeasible`, a second solve (data changes + the new rule only, capped at 60 s and inside the same
 > budget) tells a clash with active rules (question naming them) from an impossible rule (decline), as CONTRACT v0.5 says.
 > Knobs: `MESSAGE_BUDGET_S`, `PARSE_TIMEOUT_S`, `SOLVE_TIME_LIMIT_S`, `CONFLICT_SOLVE_CAP_S`.
 > Parser switch (`service/parser_loader.py`): `PARSER=real` (default) calls the `parsing` package, whatever version
@@ -29,6 +29,17 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 > `PARSER=stub` calls the fixture stub kept in `service/stub_parser.py` (escape hatch). A `parsing` package that fails
 > to import is logged once and the stub answers, so the service still starts. The startup log names the parser in use.
 > Check: `python eval/test_parser_switch.py` (offline; with the real parser it also runs a recorded model answer).
+> **Solver switch and time cap (2026-12-12, `service/solver_loader.py`).** `SOLVER=real` (default) runs the `solver`
+> package on the branch, `SOLVER=stub` the placeholder kept in `service/stub_solver.py` (the basic plan from
+> `service/cache/`, instant). A `solver` that fails to import (e.g. ortools missing) is logged and the stub answers.
+> After a solve that crashes, answers `timeout`, gives a broken or empty plan or is killed (and after an `ok` plan that
+> fails the check; if nothing passes then, the solver's plan is kept), the service checks with
+> `shared/rules.py check_plan` whether the last approved plan, then the basic plan, already follows every rule; if one
+> does, it is the proposal (the reply and the explanation say it was not re-optimised), otherwise `decline`.
+> `infeasible` is never replaced. Per-solve cap: `SOLVE_TIME_LIMIT_S` (default **60 s**, was 120), killed
+> `SOLVE_GRACE_S` (default 20 s) later; the clash check uses the same cap (`CONFLICT_SOLVE_CAP_S`). The startup log
+> names the solver and the cap. Check: `python eval/test_solver_switch.py` (offline, no ortools needed).
+> Local run in one command: `scripts/run_local.ps1` (Windows) or `scripts/run_local.sh`.
 > Checks: `python eval/test_service_guards.py` (fake hanging/crashing parse and solve) and
 > `python eval/smoke_test.py --url … --db …` (odd input, `/reset` restores the file byte for byte).
 
