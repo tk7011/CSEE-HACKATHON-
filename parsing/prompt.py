@@ -52,6 +52,9 @@ Rule types (field "type"):
 - unsupported: a wish that none of the types can express.
 
 Who the rule is about (field "selector", names as listed below, null = not said):
+group: when the planner names a group of suppliers or products that is not a name in the lists (a region like
+"outside the EU" or "Asian suppliers", a kind of product like "toiletries" or "chips"), set group = {of:
+"suppliers" or "products", said: their words} and leave those selector keys empty: code decides the members.
 category, product_names, product_name_contains (a word like "coconut" when no category fits),
 product_supplier_country (products bought from a country), supplier_names, supplier_country, warehouse_names,
 exclude (products that do NOT count: same product keys). Map typos and synonyms to the listed names
@@ -99,7 +102,7 @@ Rules for every row:
 
 
 def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, source="message", action="add",
-         target=None, changes=None):
+         target=None, changes=None, group=None):
     from .schema import EXTRACTION_SCHEMA
     sel_keys = EXTRACTION_SCHEMA["schema"]["properties"]["rows"]["items"]["properties"]["selector"]["properties"]
     sel = {k: None for k in sel_keys}
@@ -111,7 +114,7 @@ def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, s
     prm = {k: None for k in PARAM_NAMES}
     prm.update(params or {})
     return {"action": action, "target": target, "type": type_, "selector": sel, "when": w, "params": prm,
-            "changes": changes, "quote": quote, "source": source, "unclear": unclear or []}
+            "changes": changes, "group": group, "quote": quote, "source": source, "unclear": unclear or []}
 
 
 def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=None, warehouse=None, change=None,

@@ -94,6 +94,9 @@ _ROW = _obj({
     "when": _WHEN,
     "params": _obj({k: _PARAM_SHAPES.get(k, _NUM) for k in PARAM_NAMES}),
     "changes": {"type": ["array", "null"], "items": _CHANGE},   # data_change rows only, else null
+    # A group the data has no name for ("suppliers outside the EU", "toiletries"): the group agent decides members.
+    "group": {"anyOf": [_obj({"of": {"type": "string", "enum": ["suppliers", "products"]},
+                              "said": {"type": "string"}}), {"type": "null"}]},
     "quote": {"type": "string"},
     "source": {"type": "string"},   # "message", "original message" (in a reply to our question) or a file name
     "unclear": {"type": "array", "items": _obj({"what": {"type": "string"}, "reading_a": {"type": "string"},

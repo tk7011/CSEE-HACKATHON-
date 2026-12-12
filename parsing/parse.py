@@ -31,6 +31,7 @@ from .files import read_files
 from .rowcheck import is_table, judge_tables
 from .timeagent import disagreement, judge_weeks
 from .translator import apply_derived, suppliers_fit, translate
+from .groups import gap_items as group_gap_items, judge_group
 from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
@@ -286,7 +287,7 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
               deadline: float | None = None, verdicts: dict | None = None, name_text: str | None = None,
-              doubts: list | None = None, first: bool = False, times: dict | None = None):
+              doubts: list | None = None, first: bool = False, times: dict | None = None, group_fn=None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
@@ -378,6 +379,33 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         if differ:
             issues.append({"kind": "time_disagree", "detail": differ, "names": [quote]})
             continue
+        group = row.get("group") or {}
+        if group.get("said"):           # a group the data has no name for: the group agent decides the members
+            of = "suppliers" if group.get("of") == "suppliers" else "products"
+            res = group_fn(group["said"], of, data) if group_fn else None
+            if res is None:
+                issues.append({"kind": "group_unclear", "detail": f"which {of} '{group['said']}' means",
+                               "names": [group["said"]]})
+                continue
+            gaps, unclear = group_gap_items(of, res["cant_tell"], data, group["said"])
+            if gaps:
+                issues.append({"kind": "group_gap", "detail": f"'{group['said']}'", "names": [group["said"]],
+                               "items": gaps, "row": tbl["rows"][i]})
+                continue
+            if unclear:
+                issues.append({"kind": "group_unclear", "detail": "; ".join(f"{u['name']} ({u['because']})"
+                                                                            for u in unclear),
+                               "names": [group["said"]] + [u["name"] for u in unclear]})
+                continue
+            if not res["in"]:
+                issues.append({"kind": "empty_scope", "detail": f"no {of[:-1]} in the data that is '{group['said']}'",
+                               "names": [group["said"]]})
+                continue
+            key = "supplier_names" if of == "suppliers" else "product_names"
+            table = data["suppliers"] if of == "suppliers" else data["products"]
+            sel = dict(row.get("selector") or {})
+            sel[key] = [table[x]["name"] for x in sorted(res["in"])]
+            row = {**row, "selector": sel, "_code_names": list(row.get("_code_names") or []) + [key]}
         derived = set(row.get("_derived") or [])
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
                      number_problems(row, quote) if path not in derived]
@@ -388,7 +416,9 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                 k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, sources)]
             problems += [f"{where}: {p}" for p in scope_problems]
         else:
-            problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
+            made = set(row.get("_code_names") or [])
+            problems += [f"{where}: {p}" for p in ungrounded_scope({**row, "selector": {
+                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, sources)]
         if action == "replace":
             row = _inherit_scope(row, active.get(row.get("target")), data)
         rule, row_issues, names = row_to_rule(row, data, text)
@@ -609,10 +639,23 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
 
     doubts: list = []
     times = _time_readings(tbl, text, left, call)
+    group_cache: dict = {}
 
-    def evaluate(t, first=False):
+    def group_fn(said, of, current):
+        """The group agent's members, once per group and data version; None if it can't be used."""
+        key = (said.lower(), of, id(current))
+        if key not in group_cache:
+            try:
+                group_cache[key] = judge_group(said, of, current, min(MODEL_CAP_S, left() - 10), call=call) \
+                    if left() > REPAIR_MIN_S else None
+            except Exception:
+                group_cache[key] = None
+        return group_cache[key]
+
+    def evaluate(t, first=False, on=None):
         doubts.clear()
-        return _evaluate(t, sources, text, data, active_rules, deadline, verdicts, name_text, doubts, first, times)
+        return _evaluate(t, sources, text, on or data, active_rules, deadline, verdicts, name_text, doubts, first,
+                         times, group_fn)
 
     ops, problems, issues, understood, notes = evaluate(tbl, first=left() > REPAIR_MIN_S + 10)
     if problems and left() > REPAIR_MIN_S:
@@ -642,6 +685,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                                                                        and _overlaps(op["rule"], d["rule"]))
                                                for op in ops)]
         ops = drafts + ops
+        if pending.get("rows"):         # rules held back by a data gap (a group member): read them again now
+            held_ops, held_problems, held_issues, _, _ = evaluate({"intent": "rules", "rows": pending["rows"],
+                                                                   "targets": []}, on=changed_data)
+            if not held_problems and not held_issues:
+                ops = ops + [op for op in held_ops if not any(_same_rule(op, o) for o in ops)]
         if pending.get("translate"):    # a rule we could only express once a data fact is known: express it now
             found = _translated(pending.get("original_text") or text, pending["translate"], sources, changed_data,
                                 active_rules, deadline, verdicts, name_text, left, call)
@@ -682,6 +730,12 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         issues = []
     # A batch: ask only about the unclear part, keep the clear rules for the proposal that answers the question.
     keep = drafts + ops
+    group_gaps = [i for i in issues if i["kind"] == "group_gap"]
+    if group_gaps:      # a group member can't be decided because a data value is missing: data_gap, never guess
+        g_text, cause, missing = gap_answer([it for g in group_gaps for it in g["items"]])
+        return {"type": "data_gap", "text": g_text, "ops": [], "cause": cause,
+                "pending": {**_pending(text, g_text, pending, files, keep), "missing": missing,
+                            "rows": [g["row"] for g in group_gaps]}}
     new = [i for i in issues if i["kind"] == "new_supplier"]
     if new:     # A3 -> T1: a supplier the data doesn't have: ask for what we'd need to plan with it
         g_text, cause, missing = gap_answer([new_supplier_gap(new[0]["names"][0])])
