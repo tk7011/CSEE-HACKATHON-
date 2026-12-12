@@ -27,7 +27,7 @@ Done (offline, mocked model answers; `python -m pytest parsing/tests -q` → **1
   name, quote/date not in the file, unreadable files, speed).
 
 Left for Taha (in order):
-1. **Run it live** (needs the key): `python parsing/tools/live_check.py` and `--reworded`. Watch for: the model
+1. **Live run done for the originals (11/11, see Last score).** Still to run: `python parsing/tools/live_check.py` and `--reworded`. Watch for: the model
    quoting too little in documents (dates in another sentence → we ask), and the ops meeting "snacks idea" or
    policy noise being taken as rules. Fix by prompt wording, not by the kit's sentences.
 2. Review my 3 DECISIONS lines (10:30) and the status word list in `parse._NOT_IN_FORCE`.
@@ -42,7 +42,7 @@ Left for Taha (in order):
 - DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
-`Offline: 101/101 parser tests pass (76 before slice 2). Live: not run yet (no key here).`
+`Offline: 101/101 parser tests pass (76 before slice 2). Live (Iram, 2026-12-12 10:22, real key, gpt-6.2-astra): 11/11 right on ex-01..10 + ex-17 first turns (same checks as expected), median 5.9 s, p95 12.7 s, max 14.0 s. Reworded: not run yet.`
 
 Add / replace / remove / undo are handled (pulled forward from slice 4). Review findings and everything left for later: `docs/parser/review-slice-1.md`.
 
