@@ -212,9 +212,32 @@ def _fmt(v: float) -> str:
     return str(int(v)) if v == int(v) else str(v)
 
 
+_TABLE_ROW = re.compile(r"^\s*row \d+:\s*(.*)$", re.S)
+
+
+def _numbers_of(quote: str) -> set[float]:
+    """The numbers a quote states. A table row (files.py writes CSV rows as "row N: <line>") is read cell by cell:
+    in "Lime Soda 330 ml,Munich,6,900" the comma separates cells, so 6 and 900 are two values, not 6,900 (live,
+    x-310). A cell with its own quotes ("6,900") keeps its thousands separator."""
+    m = _TABLE_ROW.match(quote or "")
+    if not m:
+        return _numbers_in(quote or "")
+    import csv as _csv
+    line = m.group(1)
+    try:
+        dialect = _csv.Sniffer().sniff(line, delimiters=",;\t|")
+        cells = next(_csv.reader([line], dialect))
+    except Exception:
+        cells = next(_csv.reader([line]))
+    nums: set[float] = set()
+    for cell in cells:
+        nums |= _numbers_in(cell)
+    return nums
+
+
 def number_problems(row: dict, quote: str) -> list[tuple[str, str]]:
     """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded)."""
-    nums = _numbers_in(quote or "")
+    nums = _numbers_of(quote or "")
     missing = [(path, _fmt(v)) for path, v in _stated_values(row) if not _present(v, nums, quote or "")]
     return missing      # weeks, dates and months: checked by the time agent's second reading, not by words
 
@@ -272,7 +295,7 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
 def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
     """data_change rows: each number in the quote, each text value in the quote (a stem: 'Vietnamese' states
     Vietnam), each supplier/product name in the input or in the question we asked (name_text)."""
-    problems, found = [], _numbers_in(quote)
+    problems, found = [], _numbers_of(quote)
     low = " ".join(quote.lower().translate(_QUOTE_MARKS).split())
     for i, ch in enumerate(row.get("changes") or []):
         value = ch.get("value")
