@@ -34,6 +34,11 @@ Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /heal
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
+- **Solver (Yassine), solve time (Iram, 2026-12-12 12:08).** `solver/setup` works end to end with the real parser
+  (local merge with PR 19 + PR 15, recorded model answer: proposal, `status ok`), but one solve took 125 s: it uses the
+  whole `time_limit_s` (120 s). Please aim for <= 60 s per solve (AGENTS.md: a message can need two solves, ~66 turns
+  share 120 min), e.g. stop at a good-enough gap or use a smaller default limit. Also: on Iram's Windows PC the
+  placeholder's basic re-solve took > 150 s, so please check your timings on Windows/Docker 4 CPUs too.
 - **Parser (Taha), please review PR #15 first (head start from Iram, 2026-12-12 morning).** It goes into your branch
   `parser/slice-1`, not main, and is not merged. It builds slice 2 (documents) on your slice 1, following your
   design: `parsing/files.py` (.txt/.eml/.csv/.pdf → text), quotes found in files, CSV rows marked draft/cancelled
