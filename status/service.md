@@ -1,31 +1,76 @@
-# Status: Iram (service)
+# Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-11 23:30
+**Updated:** 2026-12-12 10:40 (CET) by Claude Code
 
 ## Now
-- Service hardening + timing done on branch `claude/project-thread-uh2j0k` (stacked on PR 2). Next: chat UI.
+- **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
+  `eval/extended/` (README there). Run with `python eval/run_eval.py --start --set extended`; log it next to examples
+  and reworded after every merge.
+- Evaluation + delivery scaffolding (this PR): `service/llm.py` (OpenAI config + client with retry/deadline),
+  `eval/run_eval.py` (score log incl. 51 reworded cases), `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`,
+  `EVALUATION.md`, jury `README.md`, `docs/DEMO_SCRIPT.md`, `docs/presentation/SLIDES_OUTLINE.md`,
+  `docs/CODE_WALKTHROUGH.md`.
+- Kit removal and integration of the real parser/solver are on hold (Iram, 2026-12-12).
 
-## Done (since last update)
-- `/health` ready in <1 s (basic plan cached in `service/cache/`; was ~1–4 min of solving at startup).
-- `solve()` runs in a killable worker process with a deadline; `parse()` has a timeout; `/message` ≤ 270 s.
-- Never-crash: NaN-free JSON, order lines sanitised, odd bodies/files/paths answered validly, POST calls serialised.
-- `/reset` restores db.sqlite byte for byte (added tables too); conversation state per CONTRACT v0.4
-  (history, ids never reused, undo keeps old ids, files kept for the answer to a question, `cause.mention` appended).
-- `eval/smoke_test.py` + `eval/test_service_guards.py`; Docker run exactly like the final test.
+## Done (today)
+- Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
+  plan grid (product × supplier/warehouse × week, changes vs previous plan highlighted), cost/lines/units deltas,
+  active rules with their JSON, two-click reset. Service adds `cost` to the plan JSON and serves `/ui/names.json`.
+- Contract v0.2 → v0.5 (PRs 1, 2, 5): 11 rule types, JSON Schemas incl. OpenAI strict, `docs/RULE_MANUAL.md`,
+  22 conversation fixtures, 99 rewordings; v0.5 = clash → question, `>=` totals only in orderable weeks, `cost_max`,
+  `lead_time_delta`, `suspect_values()`, stricter `validate_rule`.
+- Independent contract review + fixes (PR 3, `docs/contract-review.md`).
+- Service hardening (PR 4): `/health` < 1 s from the cached basic plan, `/message` ≤ 270 s, solver in a killable worker
+  process, `parse()` 110 s cap, byte-exact `/reset`, never-crash guards, second solve (≤ 60 s) to tell clash from
+  impossible.
 
 ## Last score
-`Examples 11.1% (stubs), 0 failed calls, Docker --cpus=4 --memory=6g, --max-minutes 120 (17 cases in <1 s; with stub proposals 56 s)`.
+`Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
+Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /health 1.6 s, 76 MiB).
+All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
-- **Solver:** `solve()` now runs in a separate process. Respect `time_limit_s` (service passes ≤ 120 s, kills at +30 s).
-  Final test ≈ 66 turns in 120 min, so aim for ≤ 60 s per solve in Docker. The kit planner alone takes ~55 s there.
-  Return the best plan found as `status: "ok"`; `timeout`/`infeasible` become a decline. Startup no longer needs a fast
-  basic solve (cached), so the SOLVER.md startup warning is solved.
-- **Parser:** `parse()` gets 110 s (timeout → a question that keeps `original_text`). `history` is now passed.
+- **Parser (Taha), please review PR #15 first (head start from Iram, 2026-12-12 morning).** It goes into your branch
+  `parser/slice-1`, not main, and is not merged. It builds slice 2 (documents) on your slice 1, following your
+  design: `parsing/files.py` (.txt/.eml/.csv/.pdf → text), quotes found in files, CSV rows marked draft/cancelled
+  left out by code, unreadable file → question by name, faster near-match on long files (review 8d), 2 live fixes
+  ("odd weeks (1, 3, 5, ...)" as a rhythm; `live_check.py` UTF-8 on Windows). Handoff + what's left: your
+  `status/parser.md` on that branch; 3 DECISIONS lines there marked "to confirm".
+  **Live, real key (Iram's PC):** 44/44 right on ex-01..10 + ex-17, originals + 3 rewordings each, median ~6 s,
+  max ~19 s. Also first real-key test of `service/llm.py`: structured output works with gpt-6.2-astra.
+  `pypdf` is in the image now (PR #16, merged). Small shared fix for whoever touches `shared/rules.py`:
+  `load_names()` should open `names.json` with `encoding="utf-8"` (Windows only).
+- **Solver:** aim for ≤ 60 s per solve in Docker (one `/message` can need two solves; ~66 turns in 120 min).
+  Respect `time_limit_s` (≤ 120 s, killed 30 s later), return the best plan found as `status: "ok"`. Startup is solved.
+  Read the v0.5 changes in `docs/SOLVER.md`.
+- **Parser (Taha): `service/llm.py` is on `main` and ready for you.** Call OpenAI through it (`llm.chat_json(messages, schema=..., deadline_s=90)`,
+  on `llm.LLMError` return `llm.fallback_answer(text, str(error))`): models, key, retries and deadline are handled
+  there. If you'd rather have it in `shared/`, say so and we move it via the contract process.
+  `parse()` gets 110 s and receives `history`; use your own `parsing/schema.py` (the shared `parse_result.openai.json` is reference only: OpenAI rejects it,
+  more than 4 nested object levels) and `docs/RULE_MANUAL.md` in the prompt. Please open a PR for `parser/setup` (your name in AGENTS.md) so it lands on `main`.
+- **Parser (Taha), answer to "solve before answering":** yes, `/message` already does it (`service/server.py`
+  `handle_message` + `conflict_question`): proposal → solve now → infeasible alone = `decline`, infeasible only with
+  active rules = `question` naming them, else the plan is kept and `/approve` returns it instantly. Your
+  `scope.selector` proposal is in contract v0.6 (keys renamed slightly: `product_supplier_country`, plus `exclude`).
+- **Everyone, models (decided 2026-12-12):** `gpt-6.2-astra` main, `gpt-6.2-sol` backup, set only in
+  `service/llm.py` (`MODELS`, or env `OPENAI_MODEL` / `OPENAI_MODEL_FALLBACKS`). Don't name a model anywhere else.
+  Tested with a real key 2026-12-12 through the parser's live check: structured output works.
+- **Everyone, new test set (PR 13):** `eval/extended/` has 52 new cases (new rules, documents, data gaps, conflicts).
+  Taha: test the parser on them (`python eval/run_eval.py --start --set extended`), the final test changes the rules,
+  not just the words. Yassine: the reference costs come from `eval/extended/tools/reference_solve.py` (kit model +
+  one constraint per check), a handy cross-check for solve.py. 6 debatable expectations are listed in
+  `eval/extended/README.md`: tell Iram if you read one differently.
+- **Everyone, scores:** after every merge run `python eval/run_eval.py --start --set both --note "..."` (logs to
+  `eval/score_log.jsonl` + `eval/scores.md`). The reworded score is the one that predicts the final test.
+- **Before the code freeze:** `python eval/freeze_check.py` on `main` must say PASS (`docs/FREEZE_CHECKLIST.md`).
+- **Both:** please push work in progress to your role branch so we can integrate early.
 
 ## Contract change proposal
 - none
 
 ## Next
-1. Chat UI (`ui/index.html`, served at `GET /` by the service).
-2. Reworded-case runs + score log once the real parser/solver land.
+1. Once the real parser/solver land: `python eval/run_eval.py --url … --set both --docker`, fill `EVALUATION.md` §4–5.
+2. Models set: gpt-6.2-astra, fallback gpt-6.2-sol (`service/llm.py`). Test one real call with the key (`python service/llm.py`).
+3. Build the slides from `docs/presentation/SLIDES_OUTLINE.md`; rehearse `docs/DEMO_SCRIPT.md` with the real parts.
+   (Bonus A and B are in PRs 10 and 11.)
+4. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).

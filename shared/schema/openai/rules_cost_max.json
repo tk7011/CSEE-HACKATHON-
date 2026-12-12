@@ -17,16 +17,166 @@
      },
      "weeks": {
       "type": "null"
+     },
+     "selector": {
+      "type": "null"
      }
     },
     "required": [
      "suppliers",
      "products",
      "warehouses",
-     "weeks"
+     "weeks",
+     "selector"
     ],
     "additionalProperties": false,
     "description": "cost_max is about the whole plan: all null."
+   },
+   "selector": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "properties": {
+     "category": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Category names as in the data, e.g. ['Drinks'] (fills scope.products)"
+     },
+     "product_names": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Product names as in the data, e.g. ['Olive Oil 500 ml']"
+     },
+     "product_name_contains": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Words in the product name, e.g. ['coconut'] for 'coconut products'"
+     },
+     "product_supplier_country": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Products with at least one supplier in one of these countries"
+     },
+     "supplier_names": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Supplier names as in the data (fills scope.suppliers)"
+     },
+     "supplier_country": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Suppliers in one of these countries (fills scope.suppliers)"
+     },
+     "warehouse_names": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Warehouse names, e.g. ['Hamburg'] (fills scope.warehouses)"
+     },
+     "exclude": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "category": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "description": "Category names as in the data, e.g. ['Drinks'] (fills scope.products)"
+       },
+       "product_names": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "description": "Product names as in the data, e.g. ['Olive Oil 500 ml']"
+       },
+       "product_name_contains": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "description": "Words in the product name, e.g. ['coconut'] for 'coconut products'"
+       },
+       "product_supplier_country": {
+        "type": [
+         "array",
+         "null"
+        ],
+        "items": {
+         "type": "string"
+        },
+        "description": "Products with at least one supplier in one of these countries"
+       }
+      },
+      "required": [
+       "category",
+       "product_names",
+       "product_name_contains",
+       "product_supplier_country"
+      ],
+      "additionalProperties": false,
+      "description": "Products to leave out, e.g. {'category': ['Drinks']} for 'drinks do not count'"
+     }
+    },
+    "required": [
+     "category",
+     "product_names",
+     "product_name_contains",
+     "product_supplier_country",
+     "supplier_names",
+     "supplier_country",
+     "warehouse_names",
+     "exclude"
+    ],
+    "additionalProperties": false,
+    "description": "Optional: the planner's own grouping behind the id lists. A list = any of; keys combine with AND. null keys say nothing. The id lists stay the only thing that is planned with."
    },
    "source": {
     "type": [

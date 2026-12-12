@@ -3,7 +3,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 COPY planner/requirements.txt planner/requirements.txt
-RUN pip install --no-cache-dir -r planner/requirements.txt
+COPY service/requirements.txt service/requirements.txt
+RUN pip install --no-cache-dir -r planner/requirements.txt -r service/requirements.txt
 COPY . .
 
 # The final test sets these two variables and mounts the database folder.

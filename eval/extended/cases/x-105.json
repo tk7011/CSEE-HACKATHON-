@@ -1,0 +1,40 @@
+{
+ "id": "x-105",
+ "level": 1,
+ "title": "Spending cap in one week",
+ "core": false,
+ "turns": [
+  {
+   "say": "Cash is tight at the start of the year: spend no more than 40,000 euros on purchases in week 1.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 267782.87,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The orders of week 1 cost at most 40,000 euros.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [1],
+        "op": "<=",
+        "value": 40000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

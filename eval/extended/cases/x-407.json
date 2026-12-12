@@ -1,0 +1,44 @@
+{
+ "id": "x-407",
+ "level": 4,
+ "title": "Lost sales that no plan can avoid",
+ "core": false,
+ "turns": [
+  {
+   "say": "We cannot afford to lose a single sale of Conditioner 300 ml in Hamburg.",
+   "files": [],
+   "expect": ["decline", "question"],
+   "mention": [["Conditioner"]],
+   "if_question": null,
+   "answers_previous": false
+  },
+  {
+   "say": "Understood. Then make sure we lose no sales of Conditioner 300 ml in Munich.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265908.09,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "No sales of Conditioner 300 ml are lost in Munich.",
+      "checks": [
+       {
+        "type": "lost_sales_max",
+        "products": [20],
+        "warehouses": [2],
+        "weeks": null,
+        "value": 0
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

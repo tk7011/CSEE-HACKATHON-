@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purchase planner · rule chat</title>
+<!--
+  Demo chat UI for the planner. One file, no build step, no external requests:
+  it only uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules)
+  plus /ui/names.json (product, supplier and warehouse names from shared/names.json).
+-->
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #667085; --line: #e4e7ec; --soft: #f2f4f7;
+    --accent: #2f5bea; --accent-soft: #eef2ff;
+    --proposal: #2f5bea; --proposal-bg: #eef2ff;
+    --question: #b54708; --question-bg: #fffaeb;
+    --gap: #c4320a; --gap-bg: #fff4ed;
+    --decline: #b42318; --decline-bg: #fef3f2;
+    --ok: #067647; --ok-bg: #ecfdf3;
+    --radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; color: var(--ink); background: var(--bg);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+  button { white-space: nowrap; font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); padding: 7px 12px; }
+  button:hover:not(:disabled) { background: var(--soft); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #2449c4; }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--panel);
+           border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  .health { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #98a2b3; }
+  .dot.ok { background: #12b76a; } .dot.bad { background: #f04438; } .dot.wait { background: #f79009; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(360px, 4fr) minmax(0, 8fr); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-auto-rows: minmax(420px, auto); } body { height: auto; } }
+
+  /* ---------- chat ---------- */
+  .chat { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+  .log { flex: 1; overflow-y: auto; padding: 18px 18px 8px; display: flex; flex-direction: column; gap: 12px; }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 340px; line-height: 1.5; }
+  .empty h2 { color: var(--ink); font-size: 15px; margin: 0 0 6px; }
+  .msg { max-width: 92%; line-height: 1.45; overflow-wrap: anywhere; }
+  .msg .body { white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; padding: 9px 13px; border-radius: 14px 14px 4px 14px; }
+  .msg.user .files { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .msg.user .files span { background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 7px; font-size: 12px; }
+  .msg.bot { align-self: flex-start; border: 1px solid var(--line); border-left: 4px solid var(--muted);
+             border-radius: 4px 12px 12px 12px; padding: 9px 13px 10px; background: var(--panel); }
+  .msg.bot .kind { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 3px; white-space: normal; }
+  .msg.bot .hint { color: var(--muted); font-size: 12px; margin-top: 6px; white-space: normal; }
+  .msg.bot .actions { margin-top: 9px; display: flex; gap: 8px; align-items: center; white-space: normal; }
+  .msg.proposal { border-left-color: var(--proposal); background: var(--proposal-bg); } .proposal .kind { color: var(--proposal); }
+  .msg.question { border-left-color: var(--question); background: var(--question-bg); } .question .kind { color: var(--question); }
+  .msg.data_gap { border-left-color: var(--gap); background: var(--gap-bg); } .data_gap .kind { color: var(--gap); }
+  .msg.decline { border-left-color: var(--decline); background: var(--decline-bg); } .decline .kind { color: var(--decline); }
+  .msg.approved { border-left-color: var(--ok); background: var(--ok-bg); } .approved .kind { color: var(--ok); }
+  .msg.system { align-self: center; color: var(--muted); font-size: 12px; border: 0; background: none; padding: 0; }
+  .msg.error { border-left-color: var(--decline); } .error .kind { color: var(--decline); }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+  .badge.done { background: var(--ok-bg); color: var(--ok); }
+  .badge.stale { background: var(--soft); color: var(--muted); }
+  .thinking { align-self: flex-start; color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .composer { border-top: 1px solid var(--line); padding: 10px 14px 12px; }
+  .examples { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .examples button { font-size: 12px; padding: 3px 9px; border-radius: 999px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  .chip button { border: 0; padding: 0 4px; background: none; color: var(--muted); }
+  .inputrow { display: flex; gap: 8px; align-items: flex-end; }
+  textarea { flex: 1; resize: none; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+             min-height: 42px; max-height: 160px; outline: none; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .attach { padding: 9px 11px; }
+  .composer .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  /* ---------- right side ---------- */
+  .side { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 18px 0; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .kpi .label { color: var(--muted); font-size: 12px; }
+  .kpi .value { font-size: 20px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .delta { font-size: 12px; margin-top: 1px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .delta.up { color: var(--decline); } .delta.down { color: var(--ok); }
+  .tabs { display: flex; gap: 2px; padding: 12px 18px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 12px; font-weight: 550; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabs .count { background: var(--soft); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+  .pane { flex: 1; overflow: auto; padding: 14px 18px 18px; }
+  .hidden { display: none !important; }
+
+  .explanation { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+                 margin-bottom: 12px; line-height: 1.45; white-space: pre-wrap; }
+  .explanation b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  .filters input, .filters select { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--panel); }
+  .filters #filter { flex: 1; min-width: 160px; }
+  .filters label { color: var(--muted); font-size: 12px; display: flex; gap: 5px; align-items: center; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--panel); border: 1px solid var(--line);
+          border-radius: var(--radius); font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-size: 12.5px; }
+  th { position: sticky; top: 0; background: var(--soft); color: var(--muted); font-weight: 600; z-index: 1; }
+  th:first-child { border-top-left-radius: var(--radius); } th:last-child { border-top-right-radius: var(--radius); }
+  td.l, th.l { text-align: left; }
+  td.prod { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  td.zero { color: #d0d5dd; }
+  td.chg { background: #fef0c7; } td.new { background: #d1fadf; } td.gone { background: #fee4e2; color: var(--decline); text-decoration: line-through; }
+  tr:last-child td { border-bottom: 0; }
+  tr.total td { font-weight: 650; background: var(--soft); }
+  .legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin: 8px 2px 0; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .sub2 { color: var(--muted); font-size: 11.5px; }
+
+  .rule { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 13px; margin-bottom: 10px; }
+  .rule .top { display: flex; gap: 8px; align-items: baseline; }
+  .rule .rid { font-weight: 700; color: var(--accent); }
+  .rule .rtype { font-size: 12px; color: var(--muted); background: var(--soft); border-radius: 6px; padding: 1px 7px; }
+  .rule .desc { margin-top: 5px; line-height: 1.45; }
+  .rule .scope { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .rule .scope span { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
+  details { margin-top: 7px; } summary { color: var(--muted); font-size: 12px; cursor: pointer; }
+  pre { background: var(--soft); border-radius: 8px; padding: 8px 10px; font-size: 12px; overflow: auto; margin: 6px 0 0; }
+  .none { color: var(--muted); text-align: center; padding: 40px 10px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Purchase planner</h1>
+    <div class="sub">30 products · 6 suppliers · 2 warehouses · weeks 1–13 of 2027</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="health"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
+  <button id="resetBtn" title="Delete all rules and restore the original data">Reset</button>
+</header>
+
+<main>
+  <section class="chat">
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <div class="examples" id="examples"></div>
+      <div class="chips" id="chips"></div>
+      <div class="inputrow">
+        <button class="attach" id="attachBtn" title="Attach .txt, .eml, .csv or .pdf">📎</button>
+        <input type="file" id="fileInput" multiple accept=".txt,.eml,.csv,.pdf" class="hidden">
+        <textarea id="text" rows="1" placeholder="Write a rule in your own words…"></textarea>
+        <button class="primary" id="sendBtn">Send</button>
+      </div>
+      <div class="note">Enter sends · Shift+Enter for a new line · nothing changes in the plan until you approve.</div>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="kpis">
+      <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
+      <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
+      <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
+      <div class="kpi"><div class="label">Active rules</div><div class="value" id="kRules">–</div><div class="delta" id="kPending"></div></div>
+    </div>
+    <div class="tabs">
+      <button data-tab="plan" class="on">Plan</button>
+      <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
+    </div>
+    <div class="pane" id="pane-plan">
+      <div class="explanation" id="explanation"><b>What changed</b><span></span></div>
+      <div class="filters">
+        <input id="filter" placeholder="Filter by product, category, supplier or SKU…">
+        <select id="whFilter"><option value="">All warehouses</option></select>
+        <label><input type="checkbox" id="onlyChanged"> only changed rows</label>
+      </div>
+      <div id="planTable"></div>
+      <div class="legend">
+        <span>Quantity ordered in each order week (the week the order is placed).</span>
+        <span><i style="background:#d1fadf"></i>new line</span>
+        <span><i style="background:#fef0c7"></i>changed quantity</span>
+        <span><i style="background:#fee4e2"></i>removed</span>
+      </div>
+    </div>
+    <div class="pane hidden" id="pane-rules"><div id="rulesList"></div></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ state
+const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
+const STORE = "planner-chat-v1";            // the chat log survives a page reload (the service keeps the rules)
+let names = { products: {}, suppliers: {}, warehouses: {} };
+let plan = { orders: [], explanation: "" };
+let prevPlan = null;                         // the plan before the last approval, for the highlights
+let rules = [];
+let files = [];                              // [{name, content_base64, size}]
+let busy = false;
+let log = loadLog();                         // [{role, type?, text, files?, state?, at}]
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("en-US") : "–");
+const eur = (n) => (typeof n === "number" && isFinite(n) ? "€ " + fmt(n) : "–");
+
+function loadLog() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+function saveLog() { try { localStorage.setItem(STORE, JSON.stringify(log.slice(-200))); } catch { /* full */ } }
+
+// ------------------------------------------------------------------ calls
+// Every call can take minutes (parsing + CP-SAT solve), so no client timeout below the service's own 5 minutes.
+async function call(method, path, body) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 310000);
+  try {
+    const res = await fetch(path, {
+      method, signal: ctrl.signal,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || data.status || `HTTP ${res.status}`);
+    return data;
+  } finally { clearTimeout(timer); }
+}
+
+async function checkHealth() {
+  const dot = $("healthDot"), txt = $("healthText");
+  try {
+    const res = await fetch("/health");
+    const ok = res.status === 200;
+    dot.className = "dot " + (ok ? "ok" : "wait");
+    txt.textContent = ok ? "service ready" : "starting…";
+    return ok;
+  } catch { dot.className = "dot bad"; txt.textContent = "service offline"; return false; }
+}
+
+async function refresh() {
+  const [p, r] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules")]);
+  if (p.status === "fulfilled" && Array.isArray(p.value.orders)) plan = p.value;
+  if (r.status === "fulfilled" && Array.isArray(r.value.rules)) rules = r.value.rules;
+  renderSide();
+}
+
+// ------------------------------------------------------------------ names
+const prodName = (id) => names.products[id]?.name || `Product ${id}`;
+const supName = (id) => names.suppliers[id]?.name || `Supplier ${id}`;
+const whName = (id) => names.warehouses[id]?.name || `Warehouse ${id}`;
+
+// ------------------------------------------------------------------ chat
+const KIND = {
+  proposal: ["Proposal", "Not active yet. Approve to activate it and re-plan."],
+  question: ["Question", "Answer in the box below."],
+  data_gap: ["Data gap", "A value in the data is missing or wrong. Give the correct value below."],
+  decline: ["Declined", "No rule was added."],
+};
+
+function renderLog() {
+  const el = $("log");
+  if (!log.length && !busy) {
+    el.innerHTML = `<div class="empty"><h2>Tell the planner your rules</h2>
+      Write each rule as you would to a colleague, and attach a policy, email, meeting notes or a list if the rule is in there.
+      Each rule comes back as a <b>proposal</b> to approve, a <b>question</b>, a <b>data gap</b> or a <b>decline</b>.</div>`;
+    return;
+  }
+  const lastProposal = log.map((m) => m.type).lastIndexOf("proposal");
+  el.innerHTML = log.map((m, i) => {
+    if (m.role === "user") {
+      const f = m.files?.length ? `<div class="files">${m.files.map((n) => `<span>📎 ${esc(n)}</span>`).join("")}</div>` : "";
+      return `<div class="msg user"><div class="body">${esc(m.text) || "<i>(files only)</i>"}</div>${f}</div>`;
+    }
+    if (m.role === "system") return `<div class="msg system">${esc(m.text)}</div>`;
+    if (m.role === "approved") {
+      return `<div class="msg bot approved"><div class="kind">Approved · plan updated</div><div class="body">${esc(m.text)}</div></div>`;
+    }
+    if (m.role === "error") return `<div class="msg bot error"><div class="kind">Error</div><div class="body">${esc(m.text)}</div></div>`;
+    const [label, hint] = KIND[m.type] || ["Answer", ""];
+    let actions = "";
+    if (m.type === "proposal") {
+      if (m.state === "approved") actions = `<div class="actions"><span class="badge done">✓ Approved</span></div>`;
+      else if (i !== lastProposal || m.state === "stale") actions = `<div class="actions"><span class="badge stale">Replaced by a newer message</span></div>`;
+      else actions = `<div class="actions"><button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>Approve</button>
+                      <span class="sub2">or write a correction to replace it</span></div>`;
+    }
+    const showHint = m.type !== "proposal" || (m.state !== "approved" && i === lastProposal && m.state !== "stale");
+    return `<div class="msg bot ${esc(m.type)}"><div class="kind">${label}</div><div class="body">${esc(m.text)}</div>
+      ${hint && showHint ? `<div class="hint">${hint}</div>` : ""}${actions}</div>`;
+  }).join("") + (busy ? `<div class="thinking"><span class="spin"></span><span id="elapsed">${esc(busy)}</span></div>` : "");
+  el.scrollTop = el.scrollHeight;
+}
+
+function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); }
+
+let tick = null;
+function setBusy(label) {
+  busy = label;
+  const started = Date.now();
+  clearInterval(tick);
+  if (label) tick = setInterval(() => { const e = $("elapsed"); if (e) e.textContent = `${label} ${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
+  ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!label));
+  renderLog();
+}
+
+async function send() {
+  const text = $("text").value.trim();
+  if (busy || (!text && !files.length)) return;
+  const sent = files;
+  push({ role: "user", text, files: sent.map((f) => f.name) });
+  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; }); // the service drops it too
+  $("text").value = ""; files = []; renderChips(); autosize();
+  setBusy("Reading the rule and checking the plan…");
+  try {
+    const ans = await call("POST", "/message", { text, files: sent.map(({ name, content_base64 }) => ({ name, content_base64 })) });
+    setBusy(false);
+    push({ role: "bot", type: ans.type, text: ans.text || "" });
+  } catch (e) {
+    setBusy(false);
+    push({ role: "error", text: `The service did not answer (${e.message}).` });
+  }
+  renderSide();
+  $("text").focus();
+}
+
+async function approve(index) {
+  if (busy) return;
+  setBusy("Activating the rule…");
+  try {
+    const before = plan;
+    const res = await call("POST", "/approve");
+    log[index].state = "approved";
+    prevPlan = before;
+    if (Array.isArray(res.orders)) plan = res;
+    setBusy(false);
+    push({ role: "approved", text: res.explanation || "The rule is active." });
+    await refresh();
+    switchTab("plan");
+    $("onlyChanged").checked = false;
+  } catch (e) {
+    setBusy(false);
+    push({ role: "error", text: `Approval failed (${e.message}).` });
+  }
+}
+
+async function reset() {
+  if (busy || !confirmReset()) return;
+  setBusy("Resetting…");
+  try {
+    await call("POST", "/reset");
+    log = []; prevPlan = null; saveLog();
+    setBusy(false);
+    push({ role: "system", text: "Reset: all rules deleted, the data restored, back to the basic plan." });
+    await refresh();
+  } catch (e) { setBusy(false); push({ role: "error", text: `Reset failed (${e.message}).` }); }
+}
+// An inline two-click confirm instead of window.confirm(), so the page never blocks.
+let resetArmed = 0;
+function confirmReset() {
+  if (Date.now() - resetArmed < 4000) { resetArmed = 0; $("resetBtn").textContent = "Reset"; return true; }
+  resetArmed = Date.now(); $("resetBtn").textContent = "Click again to reset";
+  setTimeout(() => { if (resetArmed && Date.now() - resetArmed >= 4000) { resetArmed = 0; $("resetBtn").textContent = "Reset"; } }, 4100);
+  return false;
+}
+
+// ------------------------------------------------------------------ files
+function renderChips() {
+  $("chips").innerHTML = files.map((f, i) =>
+    `<span class="chip">📎 ${esc(f.name)} <span class="sub2">${Math.max(1, Math.round(f.size / 1024))} KB</span><button data-unfile="${i}" title="Remove">✕</button></span>`).join("");
+}
+function addFiles(list) {
+  for (const file of list) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = String(reader.result).split(",")[1] || "";
+      files.push({ name: file.name, content_base64: b64, size: file.size });
+      renderChips();
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+// ------------------------------------------------------------------ plan
+const keyOf = (o) => `${o.SupplierId}|${o.ProductId}|${o.WarehouseId}`;
+function rowsOf(orders) {
+  const rows = new Map();
+  for (const o of orders || []) {
+    const k = keyOf(o);
+    if (!rows.has(k)) rows.set(k, { s: o.SupplierId, p: o.ProductId, w: o.WarehouseId, q: {} });
+    rows.get(k).q[o.OrderWeek] = (rows.get(k).q[o.OrderWeek] || 0) + (Number(o.Quantity) || 0);
+  }
+  return rows;
+}
+const sumUnits = (orders) => (orders || []).reduce((a, o) => a + (Number(o.Quantity) || 0), 0);
+
+function renderPlan() {
+  const cur = rowsOf(plan.orders), old = prevPlan ? rowsOf(prevPlan.orders) : null;
+  const keys = new Set([...cur.keys(), ...(old ? old.keys() : [])]);
+  const q = $("filter").value.trim().toLowerCase(), wh = $("whFilter").value, only = $("onlyChanged").checked;
+  let rows = [...keys].map((k) => {
+    const r = cur.get(k) || { ...old.get(k), q: {} };
+    return { ...r, old: old ? (old.get(k)?.q || {}) : null, gone: !cur.has(k) };
+  });
+  rows = rows.filter((r) => {
+    if (wh && String(r.w) !== wh) return false;
+    if (only && r.old && WEEKS.every((w) => (r.q[w] || 0) === (r.old[w] || 0))) return false;
+    if (!q) return true;
+    const p = names.products[r.p] || {};
+    return [p.name, p.sku, p.category, supName(r.s), whName(r.w)].join(" ").toLowerCase().includes(q);
+  });
+  rows.sort((a, b) => a.p - b.p || a.w - b.w || a.s - b.s);
+  if (!rows.length) {
+    $("planTable").innerHTML = `<div class="none">${plan.orders.length ? "No rows match the filter." : "The plan has no orders yet."}</div>`;
+    return;
+  }
+  const totals = {};
+  const body = rows.map((r) => {
+    const p = names.products[r.p] || {};
+    let rowTotal = 0;
+    const cells = WEEKS.map((w) => {
+      const v = r.q[w] || 0, was = r.old ? (r.old[w] || 0) : v;
+      rowTotal += v; totals[w] = (totals[w] || 0) + v;
+      let cls = v ? "" : "zero";
+      let title = "";
+      if (r.old && v !== was) { cls = !was ? "new" : !v ? "gone" : "chg"; title = ` title="was ${fmt(was)}"`; }
+      const shown = !v && was && r.old ? fmt(was) : v ? fmt(v) : "·";
+      return `<td class="${cls}"${title}>${shown}</td>`;
+    }).join("");
+    return `<tr><td class="l prod" title="${esc(p.name || "")}">${esc(prodName(r.p))}<div class="sub2">${esc(p.sku || "")} · ${esc(p.category || "")}</div></td>
+      <td class="l">${esc(supName(r.s))}<div class="sub2">to ${esc(whName(r.w))}</div></td>${cells}<td><b>${fmt(rowTotal)}</b></td></tr>`;
+  }).join("");
+  const grand = WEEKS.reduce((a, w) => a + (totals[w] || 0), 0);
+  $("planTable").innerHTML = `<table><thead><tr><th class="l">Product</th><th class="l">Supplier · warehouse</th>
+    ${WEEKS.map((w) => `<th>W${w}</th>`).join("")}<th>Total</th></tr></thead><tbody>${body}
+    <tr class="total"><td class="l" colspan="2">Total (${rows.length} rows shown)</td>${WEEKS.map((w) => `<td>${fmt(totals[w] || 0)}</td>`).join("")}<td>${fmt(grand)}</td></tr>
+    </tbody></table>`;
+}
+
+function delta(el, now, before, money) {
+  if (before == null || now == null || !isFinite(now) || !isFinite(before) || now === before) { el.textContent = before == null ? "" : "no change"; el.className = "delta"; return; }
+  const d = now - before;
+  el.textContent = `${d > 0 ? "+" : "−"}${money ? "€ " : ""}${fmt(Math.abs(d))} vs before`;
+  el.className = "delta " + (money ? (d > 0 ? "up" : "down") : "");
+}
+
+function renderSide() {
+  $("kCost").textContent = eur(plan.cost);
+  delta($("kCostD"), plan.cost, prevPlan?.cost, true);
+  $("kLines").textContent = fmt(plan.orders.length);
+  delta($("kLinesD"), plan.orders.length, prevPlan?.orders.length, false);
+  $("kUnits").textContent = fmt(sumUnits(plan.orders));
+  delta($("kUnitsD"), sumUnits(plan.orders), prevPlan ? sumUnits(prevPlan.orders) : null, false);
+  $("kRules").textContent = rules.length;
+  const pending = log.some((m, i) => m.type === "proposal" && !m.state && i === log.map((x) => x.type).lastIndexOf("proposal"));
+  $("kPending").textContent = pending ? "1 proposal waiting for approval" : "";
+  $("rulesCount").textContent = rules.length;
+  $("explanation").querySelector("span").textContent = plan.explanation || "–";
+  renderPlan();
+  renderRules();
+}
+
+// ------------------------------------------------------------------ rules
+const TYPE_LABEL = {
+  stock_min: "Minimum stock", stock_max_on_arrival: "Maximum stock on arrival", line_max: "Order line limit / ban",
+  sum_limit: "Total limit", multiple_of: "Order multiple", order_size_min: "Minimum order size",
+  lost_sales_max: "Lost sales limit", data_change: "Data correction", surcharge: "Extra cost", cost_max: "Cost limit",
+};
+function listPhrase(ids, nameOf, all) {
+  if (ids == null) return all;
+  if (!ids.length) return "none";
+  const shown = ids.slice(0, 4).map(nameOf).join(", ");
+  return ids.length > 4 ? `${shown} +${ids.length - 4} more` : shown;
+}
+function weeksPhrase(w) {
+  if (w == null) return "all weeks";
+  if (!Array.isArray(w) || !w.length) return "no weeks";
+  const sorted = [...w].sort((a, b) => a - b);
+  const contiguous = sorted.every((x, i) => i === 0 || x === sorted[i - 1] + 1);
+  return contiguous && sorted.length > 2 ? `weeks ${sorted[0]}–${sorted.at(-1)}` : `week${sorted.length > 1 ? "s" : ""} ${sorted.join(", ")}`;
+}
+function renderRules() {
+  if (!rules.length) {
+    $("rulesList").innerHTML = `<div class="none">No active rules. The plan is the basic plan.<br>Rules appear here once you approve a proposal.</div>`;
+    return;
+  }
+  $("rulesList").innerHTML = rules.map((r) => {
+    const s = r && typeof r.scope === "object" && r.scope ? r.scope : null;
+    const scope = s ? `<div class="scope">
+        <span>Products: ${esc(listPhrase(s.products, prodName, "all"))}</span>
+        <span>Suppliers: ${esc(listPhrase(s.suppliers, supName, "all"))}</span>
+        <span>Warehouses: ${esc(listPhrase(s.warehouses, whName, "all"))}</span>
+        <span>${esc(weeksPhrase(s.weeks))}</span></div>` : "";
+    return `<div class="rule"><div class="top"><span class="rid">${esc(r.id || "")}</span>
+      <span class="rtype">${esc(TYPE_LABEL[r.type] || r.type || "rule")}</span></div>
+      <div class="desc">${esc(r.description || "")}</div>${scope}
+      <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
+  }).join("");
+}
+
+// ------------------------------------------------------------------ wiring
+function switchTab(name) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  $("pane-plan").classList.toggle("hidden", name !== "plan");
+  $("pane-rules").classList.toggle("hidden", name !== "rules");
+}
+function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
+
+const EXAMPLES = [
+  "Keep 30 days of safety stock for all drinks.",
+  "Orders to Brenkhof must be in multiples of 500 units.",
+  "Don't order anything from Lotavana in weeks 1 to 3.",
+];
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.approve) approve(Number(t.dataset.approve));
+  else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }
+  else if (t.dataset.tab) switchTab(t.dataset.tab);
+  else if (t.dataset.example != null) { $("text").value = EXAMPLES[t.dataset.example]; autosize(); $("text").focus(); }
+});
+$("sendBtn").onclick = send;
+$("resetBtn").onclick = reset;
+$("attachBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+$("text").addEventListener("input", autosize);
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("filter").addEventListener("input", renderPlan);
+$("whFilter").addEventListener("change", renderPlan);
+$("onlyChanged").addEventListener("change", renderPlan);
+document.querySelector(".chat").addEventListener("dragover", (e) => e.preventDefault());
+document.querySelector(".chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+$("examples").innerHTML = EXAMPLES.map((x, i) => `<button data-example="${i}">${esc(x)}</button>`).join("");
+
+(async function start() {
+  renderLog();
+  try {
+    const n = await call("GET", "/ui/names.json");
+    names = { products: n.products || {}, suppliers: n.suppliers || {}, warehouses: n.warehouses || {} };
+    $("whFilter").innerHTML += Object.entries(names.warehouses).map(([id, w]) => `<option value="${esc(id)}">${esc(w.name)}</option>`).join("");
+  } catch { /* ids are shown instead of names */ }
+  while (!(await checkHealth())) await new Promise((r) => setTimeout(r, 2000));
+  await refresh();
+  setInterval(checkHealth, 15000);
+})();
+</script>
+</body>
+</html>

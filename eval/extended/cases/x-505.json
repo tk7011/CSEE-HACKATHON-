@@ -1,0 +1,172 @@
+{
+ "id": "x-505",
+ "level": 5,
+ "title": "A weekly limit for one warehouse",
+ "core": false,
+ "turns": [
+  {
+   "say": "Place orders for at most 6,000 units per week for Hamburg.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 268151.61,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The orders for Hamburg have at most 6,000 units in each week.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [1],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [2],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [3],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [4],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [5],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [6],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [7],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [8],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [9],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [10],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [11],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [12],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": null,
+        "warehouses": [1],
+        "weeks": [13],
+        "op": "<=",
+        "value": 6000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

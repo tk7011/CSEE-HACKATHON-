@@ -1,0 +1,102 @@
+{
+ "id": "x-410",
+ "level": 4,
+ "title": "A minimum that conflicts with an active maximum",
+ "core": false,
+ "turns": [
+  {
+   "say": "Order at most 3,000 units from Wiszelka Partners this quarter.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 319371.33,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "All orders to Wiszelka Partners in weeks 1 to 13 have at most 3,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [5],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "op": "<=",
+        "value": 3000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  },
+  {
+   "say": "We promised Wiszelka Partners at least 5,000 units this quarter.",
+   "files": [],
+   "expect": ["question"],
+   "mention": [["3,000", "3000", "R1"]],
+   "if_question": null,
+   "answers_previous": false,
+   "if_guessed": {
+    "rules": [
+     {
+      "rule": "R2",
+      "description": "All orders to Wiszelka Partners in weeks 1 to 13 have at least 5,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [5],
+        "products": null,
+        "warehouses": null,
+        "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "op": ">=",
+        "value": 5000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  },
+  {
+   "say": "Replace the 3,000-unit limit with the 5,000-unit minimum.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": true,
+   "after_approval": {
+    "new_rules": ["R2"],
+    "reference_cost": 265748.9,
+    "rules": [
+     {
+      "rule": "R2",
+      "description": "All orders to Wiszelka Partners in weeks 1 to 13 have at least 5,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [5],
+        "products": null,
+        "warehouses": null,
+        "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "op": ">=",
+        "value": 5000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

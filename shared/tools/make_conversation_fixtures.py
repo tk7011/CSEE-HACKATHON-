@@ -13,6 +13,8 @@ them; the parser person runs them with validate_conversations.py --parser (calls
 import json
 import os
 
+import jsonfmt  # noqa: E402 (shared/tools/jsonfmt.py, next to this script)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "conversation_fixtures.json")
 
@@ -336,7 +338,7 @@ def main():
                      "Check: python shared/tools/validate_conversations.py",
            "scenarios": SCENARIOS, "dates": DATES, "week_of": WEEK_OF, "months": MONTHS, "names": NAMES}
     with open(OUT, "w") as f:
-        json.dump(doc, f, indent=1, ensure_ascii=False)
+        jsonfmt.dump(doc, f)  # short lists on one line (shared/tools/jsonfmt.py)
         f.write("\n")
     print(f"wrote shared/conversation_fixtures.json: {len(SCENARIOS)} scenarios, {len(DATES) + len(WEEK_OF) + len(MONTHS)} dates, {len(NAMES)} names")
 
