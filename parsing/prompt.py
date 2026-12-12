@@ -46,9 +46,14 @@ product_supplier_country (products bought from a country), supplier_names, suppl
 exclude (products that do NOT count: same product keys). Map typos and synonyms to the listed names
 ("beverages" -> Drinks, "Brenkof" -> Brenkhof Produktion). Keep a name as written only if nothing listed fits.
 
-When (field "when"): mode "all" when no time is given; "during" with weeks, from_week/to_week, months or
-from_date/to_date (YYYY-MM-DD, 2027) as stated; "only_in" for rhythms: every_n_weeks + start_week, or weeks.
-Never convert dates or months into week numbers yourself.
+When (field "when"): mode "all" when no time is given; "during" otherwise; "only_in" for rhythms (ordering
+allowed ONLY in some weeks: every_n_weeks + start_week, or weeks). Put the planner's own numbers in the field
+that matches their words, and let code count the weeks:
+  "in weeks 4, 5 and 6" -> weeks [4,5,6]; "weeks 2 to 4" -> from_week 2, to_week 4; "from week 8 (on)",
+  "starting in week 3" -> from_week; "before week 5" -> before_week 5; "until / up to / through week 5" ->
+  until_week 5; "after week 5" -> after_week 5; "the first 3 weeks" -> first_n_weeks 3; "the last 3 weeks" ->
+  last_n_weeks 3, "the final week" -> last_n_weeks 1; "in February" -> months ["February"]; dates -> from_date /
+  to_date (YYYY-MM-DD, 2027). Never convert dates, months or relative words into week numbers yourself.
 
 Rules for every row:
 - Numbers exactly as stated. A number the planner did not give stays null. Never invent or estimate one.
@@ -56,27 +61,33 @@ Rules for every row:
 - "source": "message", or the file name the rule comes from.
 - "unclear": only real doubts, each with the two readings that would give different plans. Empty when clear.
 - One row per rule. Two values for two warehouses or two periods are two rows.
-- intent: "new_rules" for new rules; "remove", "replace" or "undo" when they change active rules (put the active
-  rule ids they mean in "targets"); "answer" when they answer a question we asked; "withdraw" for "never mind";
-  "not_a_rule" when the message states no rule.
+- action (per row): "add" for a new rule; "replace" when the row changes an active rule ("instead", "change ... to",
+  "now weeks 6 to 8, not 2 to 4", "replace the old rule"): the row is the NEW rule and target is the active rule's
+  id; "remove" when an active rule ends ("remove the closure rule", "no longer needed"): target is its id and the
+  other fields may stay null. A new rule that merely sounds similar to an active one is "add".
+- intent (whole message): "rules" when it states rules (add, replace or remove); "undo" for "undo the last change";
+  "answer" when it answers a question we asked; "withdraw" for "never mind / forget it"; "not_a_rule" otherwise.
+  "targets": every active rule id the message refers to.
 """
 
 
-def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, source="message"):
+def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, source="message", action="add",
+         target=None):
     from .schema import EXTRACTION_SCHEMA
     sel_keys = EXTRACTION_SCHEMA["schema"]["properties"]["rows"]["items"]["properties"]["selector"]["properties"]
     sel = {k: None for k in sel_keys}
     sel.update(selector or {})
-    w = {"mode": "all", "weeks": None, "from_week": None, "to_week": None, "every_n_weeks": None,
+    w = {"mode": "all", "weeks": None, "from_week": None, "to_week": None, "before_week": None, "until_week": None,
+         "after_week": None, "first_n_weeks": None, "last_n_weeks": None, "every_n_weeks": None,
          "start_week": None, "months": None, "from_date": None, "to_date": None}
     w.update(when or {})
     prm = {k: None for k in PARAM_NAMES}
     prm.update(params or {})
-    return {"type": type_, "selector": sel, "when": w, "params": prm, "quote": quote, "source": source,
-            "unclear": unclear or []}
+    return {"action": action, "target": target, "type": type_, "selector": sel, "when": w, "params": prm,
+            "quote": quote, "source": source, "unclear": unclear or []}
 
 
-def _table(rows, intent="new_rules", targets=None):
+def _table(rows, intent="rules", targets=None):
     return {"intent": intent, "rows": rows, "targets": targets or []}
 
 
@@ -98,6 +109,14 @@ EXAMPLES = [
              _row("sum_limit", "no more than 40,000 euros per week on personal care",
                   selector={"category": ["Personal Care"]},
                   params={"measure": "spend", "op": "<=", "value": 40000, "per": ["week"]})])),
+    ("Active rules (for references like 'the old rule' or 'the Castorella rule'):\n- R4: No order goes to Lotavana "
+     "Foods in weeks 9 to 10.\n- R2: Each pantry product has at least 21 days of stock at the end of each week.\n\nMessage:\nLotavana moved their holiday: no orders to them in weeks 11 and 12 "
+     "instead. And the pantry cover rule is no longer needed.",
+     _table([_row("line_max", "no orders to them in weeks 11 and 12 instead",
+                  selector={"supplier_names": ["Lotavana Foods"]}, when={"mode": "during", "weeks": [11, 12]},
+                  params={"max_units": 0}, action="replace", target="R4"),
+             _row("stock_min", "the pantry cover rule is no longer needed", action="remove", target="R2")],
+            targets=["R4", "R2"])),
     ("We need more safety stock on the coconut items.",
      _table([_row("stock_min", "We need more safety stock on the coconut items",
                   selector={"product_name_contains": ["coconut"]},
@@ -132,7 +151,8 @@ def build_messages(text: str, sources: dict[str, str], names: dict, active_rules
     """Chat messages for one extraction: system instructions + names, the invented examples, then the input."""
     msgs = [{"role": "system", "content": SYSTEM + "\n" + _names_block(names)}]
     for ex_text, ex_table in EXAMPLES:
-        msgs.append({"role": "user", "content": f"Message:\n{ex_text}"})
+        content = ex_text if ex_text.startswith("Active rules") else f"Message:\n{ex_text}"
+        msgs.append({"role": "user", "content": content})
         msgs.append({"role": "assistant", "content": json.dumps(copy.deepcopy(ex_table))})
     parts = [_rules_block(active_rules), f"Message:\n{text}"]
     for name, body in sources.items():

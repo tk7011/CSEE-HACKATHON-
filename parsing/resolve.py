@@ -88,6 +88,17 @@ def weeks_of(when: dict) -> tuple[list[int] | None, list[str]]:
             problems.append("weeks outside 1-13")
     if when.get("from_week") or when.get("to_week"):
         add(range(when.get("from_week") or 1, (when.get("to_week") or 13) + 1))
+    # Relative words: the planner's number is kept as said, code counts the weeks.
+    if when.get("before_week"):
+        add(range(1, when["before_week"]))                    # before week 5 -> 1..4
+    if when.get("until_week"):
+        add(range(1, when["until_week"] + 1))                 # until / up to / through week 5 -> 1..5
+    if when.get("after_week"):
+        add(range(when["after_week"] + 1, 14))                # after week 5 -> 6..13
+    if when.get("first_n_weeks"):
+        add(range(1, when["first_n_weeks"] + 1))              # the first 3 weeks -> 1..3
+    if when.get("last_n_weeks"):
+        add(range(14 - when["last_n_weeks"], 14))             # the last 3 weeks -> 11..13
     if when.get("every_n_weeks"):
         add(range(when.get("start_week") or 1, 14, when["every_n_weeks"]))
     if when.get("months"):

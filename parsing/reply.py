@@ -5,9 +5,18 @@ grader looks for them: cause.mention)."""
 from __future__ import annotations
 
 
-def proposal(rules_: list[dict], understood: list[tuple[str, str]]) -> str:
+def proposal(ops: list[dict], understood: list[tuple[str, str]], active_rules: list[dict] | None = None) -> str:
+    """'I understood:' + one sentence per change, each with the planner's words it comes from."""
+    by_id = {r.get("id"): r for r in active_rules or []}
+    removed = [op["rule_id"] for op in ops if op["op"] == "remove"]
     lines = []
-    for r in rules_:
+    for rid in removed:
+        old = by_id.get(rid, {})
+        lines.append(f"Remove {rid} ({old.get('description') or old.get('label') or 'active rule'}).")
+    for op in ops:
+        if op["op"] != "add":
+            continue
+        r = op["rule"]
         quote = (r.get("source") or {}).get("quote")
         lines.append(f"{r['description']}" + (f" (from: “{quote}”)" if quote else ""))
     text = "I understood: " + " ".join(lines)
@@ -21,6 +30,16 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
     first = issues[0]
     kind = first["kind"]
     names = first.get("names") or []
+    if kind == "which_rule":
+        by_id = {r.get("id"): r for r in active_rules or []}
+        listed = "; ".join(f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id)
+        return (f"Which active rule do you mean ({first['detail']})? Active: {listed or 'none'}.",
+                {"kind": "ambiguous", "rules": names, "mention": names[:3]})
+    if kind == "change_or_add":
+        by_id = {r.get("id"): r for r in active_rules or []}
+        old = "; ".join(f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id)
+        return (f"Should the new rule ({first['detail']}) replace {old}, or apply in addition to it?",
+                {"kind": "ambiguous", "rules": names, "mention": names[:3]})
     if kind == "change_rule":
         by_id = {r.get("id"): r for r in active_rules or []}
         meant = [f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id]

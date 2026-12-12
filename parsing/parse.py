@@ -22,7 +22,7 @@ import traceback
 from . import reply
 from .deps import llm, rules
 from .extract import extract, repair
-from .ground import find_quote, missing_numbers, ungrounded_scope
+from .ground import find_quote, number_problems, ungrounded_scope
 from .resolve import row_to_rule
 
 ANSWER_TYPES = ("proposal", "question", "data_gap", "decline")
@@ -47,29 +47,70 @@ def _data(db_path: str, active_rules: list[dict]) -> dict:
     return rules.apply_rule_changes(_DATA_CACHE[key], changes) if changes else _DATA_CACHE[key]
 
 
-def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict):
-    """Check every row: (rules, problems the model could fix, issues for the planner, understood names)."""
+def _where(i: int, row: dict) -> str:
+    """How a repair message points at one cell of the table: the row number, its action and type, its quote."""
+    return f"row {i + 1} ({row.get('action', 'add')} {row.get('type')}, quote '{row.get('quote') or ''}')"
+
+
+def _overlaps(a: dict, b: dict) -> bool:
+    """Same rule type on overlapping products, suppliers, warehouses and weeks (None = all)."""
+    if a.get("type") != b.get("type"):
+        return False
+    sa, sb = a.get("scope") or {}, b.get("scope") or {}
+    for key in ("products", "suppliers", "warehouses", "weeks"):
+        x, y = sa.get(key), sb.get(key)
+        if x is not None and y is not None and not set(x) & set(y):
+            return False
+    return True
+
+
+def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict]):
+    """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names).
+    Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
+    so the repair changes that cell, not another 45 elsewhere in the table."""
     if tbl.get("intent") == "not_a_rule" or not tbl.get("rows"):
         return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": []}], []
-    found, problems, issues, understood = [], [], [], []
-    for row in tbl["rows"]:
+    active = {r.get("id"): r for r in active_rules}
+    ops, problems, issues, understood = [], [], [], []
+    for i, row in enumerate(tbl["rows"]):
+        where = _where(i, row)
         quote = row.get("quote") or ""
+        action = row.get("action") or "add"
+        if action in ("replace", "remove"):
+            target = row.get("target")
+            if target not in active:
+                issues.append({"kind": "which_rule", "detail": f"which active rule '{quote}' means",
+                               "names": [r for r in active]})
+                continue
+        if find_quote(quote, sources) is None:
+            problems.append(f"{where}: quote: this text is not in the message")
+            continue
+        if action == "remove":
+            ops.append({"op": "remove", "rule_id": row["target"]})
+            continue
         if row.get("type") == "unsupported":
             issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": []})
             continue
-        if find_quote(quote, sources) is None:
-            problems.append(f"the quote '{quote}' is not in the message")
-            continue
-        for n in missing_numbers(row, quote):
-            problems.append(f"the number {n} is not in your quote '{quote}'")
-        problems += ungrounded_scope(row, sources)
+        problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
+                     number_problems(row, quote)]
+        problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
         rule, row_issues, names = row_to_rule(row, data, text)
         understood += names
-        for i in row_issues:
-            (problems.append(f"{i['detail']} (in '{quote}')") if i["kind"] == "invalid" else issues.append(i))
-        if rule is not None:
-            found.append(rule)          # row_to_rule already ran rules.validate_rule
-    return found, problems, issues, understood
+        for iss in row_issues:
+            (problems.append(f"{where}: {iss['detail']}") if iss["kind"] == "invalid" else issues.append(iss))
+        if rule is None:
+            continue
+        if action == "replace":
+            ops += [{"op": "remove", "rule_id": row["target"]}, {"op": "add", "rule": rule}]
+            continue
+        # The model says "add", but the planner talks about changing and an active rule of the same kind
+        # covers the same products: ask which, rather than add a rule next to the old one (-0.5 if wrong).
+        clash = [rid for rid, r in active.items() if _overlaps(rule, r)]
+        if clash and _CHANGE_WORDS.search(text):
+            issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
+            continue
+        ops.append({"op": "add", "rule": rule})
+    return ops, problems, issues, understood
 
 
 def _pending(text: str, question_text: str, pending: dict | None) -> dict:
@@ -91,35 +132,36 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     sources = {"message": text}
     tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
 
-    # Slice 1 only adds rules. Changing or removing active rules (slice 4) and answers to our own questions
-    # (slice 3) must never become an add-only proposal: the old rule would stay active and bind (-0.5).
     intent = tbl.get("intent")
-    if intent in ("new_rules", "answer") and active_rules and _CHANGE_WORDS.search(text) and not pending:
-        intent = "replace"              # the model called it new, but the planner talks about changing a rule
     if intent == "withdraw":
         return {"type": "decline", "text": "Understood, nothing changes: no rule was added.", "ops": [],
                 "cause": {"kind": "withdrawn", "mention": []}}
-    if intent in ("remove", "replace", "undo") or (intent == "answer" and pending):
-        return _ask(text, [{"kind": "change_rule", "detail": intent,
-                            "names": [r for r in tbl.get("targets") or []]}], pending, active_rules)
+    if intent == "undo":
+        if history:
+            ops = rules.invert_ops(history[-1])
+            return {"type": "proposal", "text": "I will undo the last approved change: " + "; ".join(
+                f"remove {op['rule_id']}" if op["op"] == "remove" else f"restore {op['rule'].get('id')} "
+                f"({op['rule'].get('description')})" for op in ops) + ". Approve to activate.", "ops": ops}
+        return _ask(text, [{"kind": "no_rule", "detail": "nothing to undo", "names": []}], pending, active_rules)
+    if intent == "answer" and pending:          # answers to our own questions: slice 3
+        return _ask(text, [{"kind": "change_rule", "detail": "answer", "names": []}], pending, active_rules)
 
-    found, problems, issues, understood = _evaluate(tbl, sources, text, data)
+    ops, problems, issues, understood = _evaluate(tbl, sources, text, data, active_rules)
     if problems and left() > REPAIR_MIN_S:
         try:
             tbl2 = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
-            found, problems, issues, understood = _evaluate(tbl2, sources, text, data)
+            ops, problems, issues, understood = _evaluate(tbl2, sources, text, data, active_rules)
         except llm.LLMError:
             pass                        # keep the first reading's result: a question naming the problem
 
-    if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not found:
+    if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not ops:
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
     if issues:
-        return _ask(text, [i for i in issues if i["kind"] != "unsupported"] or issues, pending)
+        return _ask(text, [i for i in issues if i["kind"] != "unsupported"] or issues, pending, active_rules)
     if problems:
         return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending)
-    return {"type": "proposal", "text": reply.proposal(found, understood),
-            "ops": [{"op": "add", "rule": r} for r in found]}
+    return {"type": "proposal", "text": reply.proposal(ops, understood, active_rules), "ops": ops}
 
 
 def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
