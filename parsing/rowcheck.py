@@ -27,11 +27,13 @@ ROW_SCHEMA = {
         "additionalProperties": False,
         "required": ["rows"],
         "properties": {"rows": {"type": "array", "items": {
-            "type": "object", "additionalProperties": False, "required": ["row", "in_force", "because"],
+            "type": "object", "additionalProperties": False,
+            "required": ["row", "in_force", "because", "because_from"],
             "properties": {
                 "row": {"type": "integer"},
                 "in_force": {"type": "string", "enum": ["yes", "no", "unsure"]},
                 "because": {"type": "string"},
+                "because_from": {"type": "string", "enum": ["row", "message"]},
             }}}},
     },
 }
@@ -43,8 +45,11 @@ table itself says it is not final (e.g. draft, cancelled, pending, on hold, reje
 Answer one line per data row (not the header):
 - row: the number after "row " in the table text
 - in_force: "yes", "no", or "unsure" only if the table and the message truly leave it open
-- because: the exact words from THAT row you relied on (copy them character for character; for "yes" with no
-  status word in the row, copy the row's first cell)
+- because: the exact words you relied on, copied character for character, and because_from: where they are:
+  "row" for words from THAT row (for "yes" with no status word in the row, copy the row's first cell), or
+  "message" for words from the planner's message
+The planner's message beats the table: "row 3 is approved now" or "not the Toothpaste line" decide that row,
+whatever its status cell says; then quote the message.
 Never guess beyond the table and the message."""
 
 _ROW_LINE = re.compile(r"^row (\d+): (.*)$", re.M)
@@ -72,17 +77,20 @@ def _ask(message: str, name: str, text: str, deadline_s: float, call, note: str 
     return data["rows"]
 
 
-def _check(answer: list[dict], rows: dict[int, str]) -> tuple[dict[int, dict], list[str]]:
-    """Keep the answers whose 'because' is found in their own row; list the problems."""
+def _check(answer: list[dict], rows: dict[int, str], message: str) -> tuple[dict[int, dict], list[str]]:
+    """Keep the answers whose 'because' is found where they say: in their own row, or in the planner's message
+    (the planner can override the table: "row 3 is approved now"). List the problems."""
     out, problems = {}, []
     for a in answer:
         n = a.get("row")
         if n not in rows or a.get("in_force") not in ("yes", "no", "unsure"):
             continue
-        if not find_quote(a.get("because") or "", {"row": rows[n]}):
-            problems.append(f"row {n}: '{a.get('because')}' is not in that row")
+        origin = "message" if a.get("because_from") == "message" else "row"
+        where = {"message": message} if origin == "message" else {"row": rows[n]}
+        if not find_quote(a.get("because") or "", where):
+            problems.append(f"row {n}: '{a.get('because')}' is not in the {'message' if origin == 'message' else 'row'}")
             continue
-        out[n] = {"in_force": a["in_force"], "because": a["because"]}
+        out[n] = {"in_force": a["in_force"], "because": a["because"], "from": origin}
     missing = [n for n in rows if n not in out and not any(p.startswith(f"row {n}:") for p in problems)]
     if missing:
         problems.append("no answer for row(s) " + ", ".join(map(str, missing)))
@@ -95,14 +103,14 @@ def judge_rows(message: str, name: str, text: str, deadline_s: float, call=llm.c
     rows = table_rows(text)
     if not rows:
         return {}
-    judged, problems = _check(_ask(message, name, text, deadline_s, call), rows)
+    judged, problems = _check(_ask(message, name, text, deadline_s, call), rows, message)
     if problems:
-        again, _ = _check(_ask(message, name, text, deadline_s, call, "; ".join(problems)), rows)
+        again, _ = _check(_ask(message, name, text, deadline_s, call, "; ".join(problems)), rows, message)
         judged.update({n: v for n, v in again.items() if n not in judged})
     if not judged:                                      # nothing usable at all: the judge failed, not "all unsure"
         raise llm.LLMError("bad_output", "the row judgement gave no usable row")
     for n in rows:                                      # still no grounded answer: unsure, never a guess
-        judged.setdefault(n, {"in_force": "unsure", "because": ""})
+        judged.setdefault(n, {"in_force": "unsure", "because": "", "from": "row"})
     return judged
 
 

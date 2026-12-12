@@ -1,6 +1,6 @@
 # Every place the parser asks: is the question really needed?
 
-For discussion with Taha (2026-12-12). Nothing here is built yet; each line needs his decision.
+Decided by Taha 2026-12-12 13:12 (see DECISIONS.md 13:15): the 1-in-3 principle; try harder first for A1, A3, A4, A6, A7 (slice 3); keep A2, A5, A9–A12; B5 = ask with the lead-time map; 8e skipped, name-linking step open.
 
 ## The rule we judge by
 

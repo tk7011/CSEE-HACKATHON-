@@ -32,7 +32,7 @@ Tests live in `parsing/tests/`; run `python -m pytest parsing/tests -q`.
 | 8b | Whole numbers sent as decimals (12.0) failed validation and cost a repair round. | **Fixed:** cast to int except for fractional params. | `test_integral_floats_become_ints` |
 | 8c | A category written as a product ("Snacks") → question. | **Fixed:** moved to the right key. | `test_category_written_as_product_is_moved` |
 | 8d | Near-match search takes ~2 s per quote it can't find in 20 kB of text, outside the parse budget. | **Left → slice 2** (documents): cap the text searched per quote and count the time against the budget. | — |
-| 8e | A fragment quote ("21 days", "no orders") is accepted: weak evidence. | **Left → slice 2:** require the quote to contain the rule's subject (a name) when the message names one. | — |
+| 8e | A fragment quote ("21 days", "no orders") is accepted: weak evidence. | **Skipped (Taha, 13:15), open:** as a plain check it turns correct document rules into questions ("our plant is closed…", the name only in the signature). Idea for later: a name-linking step that links the sentence to its entity ("our plant" → Brenkhof via the sender) as evidence. | — |
 | 8f | An OpenAI error during the repair round discarded the first reading. | **Fixed:** keep the first reading's question. | `test_error_during_repair_still_answers_from_the_first_table` |
 | 8g | `pending` / `questions_asked` unused, so "Apply the rule exactly as I wrote it." isn't handled. | **Left → slice 3** (follow-ups). | — |
 | 8h | `data_change` isn't a row type, so price / lead-time changes become declines. | **Left → slice 5** (new concepts, ex-15). | — |
@@ -52,4 +52,4 @@ Tests live in `parsing/tests/`; run `python -m pytest parsing/tests -q`.
 | 3 (careful answers) | batches with one unclear row keep the clear rows in `draft_ops` (8a); follow-ups with `pending` incl. "Apply the rule exactly as I wrote it." (8g); data gaps (Mekoralis has no country, Siamelle "TH", Wiszelka→Body Lotion lead time); ambiguity by comparing checks; impossible / D5 lead-time map; conflicts citing the active rule; evidence for every answer; "products from X" when X is one of several suppliers |
 | 4 (rules over time) | the long case ex-16 (partial changes: "30 days in Hamburg, none in Munich"); several targets in one message; undo of several steps |
 | 5 (new concepts) | `data_change` rows (8h, ex-15); new concepts like a harvest cap (ex-14); "one and a half thousand", "biweekly" = twice a week; self-consistency (sol ×3 → astra) after measuring; extended and reworded sets |
-| later | priced options in conflict questions; shortage warnings; the drawn decision trace; news reading (bonus B) |
+| later | name-linking step for 8e ("our plant" → the sender's supplier); priced options in conflict questions; shortage warnings; the drawn decision trace; news reading (bonus B) |

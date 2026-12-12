@@ -21,8 +21,8 @@ class Result:
     data: object
 
 
-def verdict(n, in_force, because):
-    return {"row": n, "in_force": in_force, "because": because}
+def verdict(n, in_force, because, frm="row"):
+    return {"row": n, "in_force": in_force, "because": because, "because_from": frm}
 
 
 EX17_VERDICTS = [verdict(1, "yes", "approved"), verdict(2, "yes", "approved"),
@@ -118,3 +118,30 @@ def test_no_table_no_judge_call():
     seen = []
     parse(say("ex-01"), [], [], DB, _call=model(RECORDED_DOCS["ex-17"][1][:0], [[]], seen))
     assert not [s for s in seen if s[0] == "row_status"]
+
+
+def test_planner_overrides_a_row_in_the_message():
+    """Taha 13:12: the reason may come from the planner's message ("row 3 is approved now")."""
+    t = text_of(FNAME)
+    msg = "Apply the list. Row 3 (Shampoo) is approved now, Sales confirmed it."
+    answers = [verdict(1, "yes", "approved"), verdict(3, "yes", "Sales confirmed it", "message"),
+               verdict(4, "no", "not the Toothpaste line", "message")]
+    judged = judge_rows(msg, FNAME, t, 30, call=model([], [answers]))
+    assert judged[3] == {"in_force": "yes", "because": "Sales confirmed it", "from": "message"}
+    assert judged[4]["in_force"] == "unsure"            # "not the Toothpaste line" is NOT in this message
+
+
+def test_planner_excludes_a_line_in_the_message():
+    t = text_of(FNAME)
+    msg = "Apply the approved entries, but not the Toothpaste line."
+    answers = [verdict(1, "yes", "approved"), verdict(4, "no", "not the Toothpaste line", "message")]
+    judged = judge_rows(msg, FNAME, t, 30, call=model([], [answers]))
+    assert judged[4] == {"in_force": "no", "because": "not the Toothpaste line", "from": "message"}
+
+
+def test_reason_said_to_be_in_the_row_but_only_in_the_message_is_rejected():
+    t = text_of(FNAME)
+    msg = "Apply the list. Row 3 is approved now."
+    answers = [verdict(1, "yes", "approved"), verdict(3, "yes", "approved now", "row")]   # row 3 says draft
+    judged = judge_rows(msg, FNAME, t, 30, call=model([], [answers, answers]))
+    assert judged[3]["in_force"] == "unsure"

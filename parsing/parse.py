@@ -149,7 +149,9 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             if verdict is not None:                     # the row judge decided (rowcheck.py)
                 used_rows.add((match["source"], n))
                 if verdict["in_force"] == "no":
-                    notes.append(f"I left out row {n} of {match['source']}: not in force ('{verdict['because']}').")
+                    said = "you said" if verdict.get("from") == "message" else "the row says"
+                    notes.append(f"I left out row {n} of {match['source']}: not in force ({said} "
+                                 f"'{verdict['because']}').")
                     continue
                 if verdict["in_force"] == "unsure":
                     issues.append({"kind": "unknown_status", "detail": f"row {n} of {match['source']}",
