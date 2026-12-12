@@ -8,3 +8,4 @@
 | 2026-12-11 | 7d4bfed | 11.1% | – | no | 0 failed calls, 0.0 min. baseline: stub parser + stub solver |
 | 2026-12-11 | 7d4bfed | – | 3.7% | no | 0 failed calls, 0.0 min. baseline: stub parser + stub solver |
 | 2026-12-12 | 8934807 (dirty) | – | – | no | 0 failed calls, 0.0 min. extended set: 3.2% over 86 turns. baseline: stub parser + stub solver; extended set added |
+| 2026-12-12 | 27ab6eb (dirty) | – | – | no | 0 failed calls, 0.0 min. extended-reworded set: 3.2% over 172 turns. baseline: stub parser + stub solver; rewordings added |

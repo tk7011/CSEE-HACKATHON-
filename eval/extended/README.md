@@ -1,4 +1,4 @@
-# Extended test cases (52 cases, 86 turns)
+# Extended test cases (52 cases, 86 turns, plus 2 rewordings of each turn)
 
 The kit has 17 example cases; the final test has about twice as many, **with other rules, other documents and other
 wordings** (KIT_README.md). These 52 cases are new: new rules and rule types, new documents, new data gaps,
@@ -19,6 +19,14 @@ python tests/run_tests.py --url http://localhost:8000 --cases eval/extended/case
 
 The cases need the kit's `tests/` (runner + checker) and `data/db.sqlite`, like the example cases. When the kit is
 removed before publishing (AGENTS.md), keep a private copy to go on running them.
+
+**Rewordings.** `tools/rewords.py` holds two more wordings of every one of the 86 turns (172 in all), in the styles
+the kit wording lacks: rw1 terse or chatty (abbreviations like wk, qtr, 1k, 30d; lower case; small typos; "HH" for
+Hamburg); rw2 formal or indirect (numbers written out, "München", German dates like 15.02.2027, passive voice, the
+reason before the rule). Same meaning, so the checks and reference costs stay valid (KIT_README.md "Tests and
+Scoring") and nothing is solved again. `python eval/run_eval.py --start --set extended-reworded` builds the 104 variant
+cases at run time (no copies to drift) and prints each failing wording next to its original. Only 3 of the 172
+rewordings share 30% or more of their 4-word phrases with the kit's sentences (15 of the 86 originals do).
 
 Keep the three numbers apart: **examples** (the kit's 17), **reworded** (same rules, new words) and **extended**
 (new rules). A change counts as better only if none of them drops. The extended set is the best predictor of how we
@@ -101,8 +109,9 @@ before tuning the parser to them:
 2. `python eval/extended/tools/make_cases.py --only x-123` solves what changed (about 1 minute per new turn on 4 CPUs;
    unchanged turns come from `reference/plans.json`), then run `make_cases.py` without `--only` once to prune unused
    plans and refresh `reference/index.json` and `reference/build_report.json`.
-3. `python eval/extended/tools/validate_cases.py`, `python eval/extended/tools/coverage.py`, and the oracle run above.
-4. Note the change in `DECISIONS.md` (AGENTS.md: the evaluation set never changes silently).
+3. Add or update its two rewordings in `tools/rewords.py` (the validator fails until they match the new wording).
+4. `python eval/extended/tools/validate_cases.py`, `python eval/extended/tools/coverage.py`, and the oracle run above.
+5. Note the change in `DECISIONS.md` (AGENTS.md: the evaluation set never changes silently).
 
 Needs `pip install -r planner/requirements.txt`; regenerating the PDFs also needs `pip install fpdf2` (not a service
 dependency, the PDFs are committed).

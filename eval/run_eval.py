@@ -5,7 +5,8 @@
     python eval/run_eval.py --start --set both --note "parser v1"   # examples + reworded
     python eval/run_eval.py --start --set reworded --only ex-05     # the 3 rewordings of ex-05 only
     python eval/run_eval.py --start --set extended          # our 52 extra cases (eval/extended/README.md)
-    python eval/run_eval.py --start --set all               # examples + reworded + extended
+    python eval/run_eval.py --start --set extended-reworded # the extended cases in 2 other wordings each (104)
+    python eval/run_eval.py --start --set all               # examples + reworded + extended + extended-reworded
     python eval/run_eval.py --last                          # print the last logged runs, no new run
 
 Sets:
@@ -15,6 +16,8 @@ Sets:
             "Tests and Scoring"). The final test rewords everything, so THIS is the number that predicts the score.
   extended  52 new cases with new rules, documents, data gaps, conflicts and two long cases (eval/extended/cases),
             reference costs from really solving; the final test has other rules, so this checks generalisation.
+  extended-reworded  104 cases = each extended case twice, every `say` swapped for a rewording from
+            eval/extended/tools/rewords.py (terse/typos/HH, formal/numbers in words/München/German dates).
 
 Every run appends one JSON line per set to eval/score_log.jsonl (date, commit, score, per-case points, failed calls,
 minutes) and one row to eval/scores.md, and prints the cases whose points changed since the last run of that set.
@@ -43,6 +46,7 @@ SCORES_MD = REPO / "eval" / "scores.md"
 CASES = REPO / "examples" / "cases"
 DOCUMENTS = REPO / "examples" / "documents"
 EXTENDED = REPO / "eval" / "extended" / "cases"
+EXTENDED_DOCUMENTS = REPO / "eval" / "extended" / "documents"
 REWORDS = REPO / "shared" / "reword_fixtures.json"
 DB = REPO / "data" / "db.sqlite"
 
@@ -69,6 +73,30 @@ def write_reworded(folder: Path, only: set[str]) -> int:
             for turn, words in zip(variant["turns"], turns):
                 assert turn["say"] == words["say"], f"{case['id']}: reword_fixtures.json is out of date"
                 turn["say"] = words["rewordings"][k]
+            (cases_dir / f"{variant['id']}.json").write_text(json.dumps(variant, indent=1, ensure_ascii=False))
+            count += 1
+    return count
+
+
+def write_extended_reworded(folder: Path, only: set[str]) -> int:
+    """The extended cases twice more, every `say` swapped for a rewording from eval/extended/tools/rewords.py."""
+    sys.path.insert(0, str(REPO / "eval" / "extended" / "tools"))
+    from rewords import REWORDS
+    cases_dir = folder / "cases"
+    cases_dir.mkdir(parents=True)
+    (folder / "documents").symlink_to(EXTENDED_DOCUMENTS, target_is_directory=True)
+    count = 0
+    for path in sorted(EXTENDED.glob("*.json")):
+        case = json.loads(path.read_text())
+        if only and case["id"] not in only:
+            continue
+        for k in range(2):
+            variant = copy.deepcopy(case)
+            variant["id"] = f"{case['id']}-rw{k + 1}"
+            for number, turn in enumerate(variant["turns"], 1):
+                original, *words = REWORDS[case["id"], number]
+                assert turn["say"] == original, f"{case['id']} turn {number}: rewords.py is out of date"
+                turn["say"] = words[k]
             (cases_dir / f"{variant['id']}.json").write_text(json.dumps(variant, indent=1, ensure_ascii=False))
             count += 1
     return count
@@ -150,7 +178,8 @@ def show_changes(entry: dict, before: dict | None) -> list[str]:
 
 def failing_wordings(entry: dict) -> list[str]:
     """For reworded runs: each turn that lost points, its wording and the original wording."""
-    originals = {json.loads(p.read_text())["id"]: json.loads(p.read_text()) for p in CASES.glob("*.json")}
+    originals = {json.loads(p.read_text())["id"]: json.loads(p.read_text())
+                 for p in [*CASES.glob("*.json"), *EXTENDED.glob("*.json")]}
     lines = []
     for case in entry["_report"]["cases"]:
         base = case["id"].rsplit("-rw", 1)[0]
@@ -167,8 +196,8 @@ def log(entry: dict, note: str, docker: bool) -> None:
     saved.update(note=note, docker=docker)
     with LOG.open("a") as f:
         f.write(json.dumps(saved) + "\n")
-    if entry["set"] == "extended":
-        note = f"extended set: {100 * entry['score']:.1f}% over {entry['turns']} turns. {note}"
+    if entry["set"] in ("extended", "extended-reworded"):
+        note = f"{entry['set']} set: {100 * entry['score']:.1f}% over {entry['turns']} turns. {note}"
     examples = f"{100 * entry['score']:.1f}%" if entry["set"] == "examples" else "–"
     reworded = f"{100 * entry['score']:.1f}%" if entry["set"] == "reworded" else "–"
     failed = f"{len(entry['failed_calls'])} failed calls" if entry["failed_calls"] else "0 failed calls"
@@ -193,7 +222,7 @@ def main() -> int:
     parser.add_argument("--url", default=None, help="a running service (default: --start one)")
     parser.add_argument("--start", action="store_true", help="start service/server.py here on --port")
     parser.add_argument("--port", type=int, default=8766)
-    parser.add_argument("--set", choices=["examples", "reworded", "both", "extended", "all"], default="examples")
+    parser.add_argument("--set", choices=["examples", "reworded", "both", "extended", "extended-reworded", "all"], default="examples")
     parser.add_argument("--only", default="", help="case ids, e.g. ex-01,ex-05 (reworded: their variants)")
     parser.add_argument("--note", default="", help="what changed, for the log")
     parser.add_argument("--docker", action="store_true", help="say in the log that --url is the Docker container")
@@ -221,6 +250,11 @@ def main() -> int:
             entries.append(run_set("reworded", work / "reworded" / "cases", url, "", work, args.max_minutes))
         if args.set in ("extended", "all"):
             entries.append(run_set("extended", EXTENDED, url, args.only, work, args.max_minutes))
+        if args.set in ("extended-reworded", "all"):
+            count = write_extended_reworded(work / "extended-reworded", only)
+            print(f"wrote {count} reworded extended cases to {work / 'extended-reworded' / 'cases'}")
+            entries.append(run_set("extended-reworded", work / "extended-reworded" / "cases", url, "", work,
+                                   args.max_minutes))
     finally:
         if server is not None:
             server.terminate()
@@ -231,7 +265,7 @@ def main() -> int:
               f"{len(entry['failed_calls'])} failed calls {entry['failed_calls'] or ''}, {entry['minutes']} min{partial}")
         for line in show_changes(entry, previous(entry["set"])):
             print(f"   {line}")
-        if entry["set"] == "reworded":
+        if entry["set"] in ("reworded", "extended-reworded"):
             fails = failing_wordings(entry)
             print(f"   {len(fails)} reworded turns below full points" + (":" if fails else ""))
             for line in fails[:40]:

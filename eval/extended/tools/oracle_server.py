@@ -6,6 +6,7 @@ scores 100% (every reference plan obeys its checks and costs exactly its referen
 
     python eval/extended/tools/oracle_server.py --port 8799 &
     python tests/run_tests.py --url http://localhost:8799 --cases eval/extended/cases --report /tmp/oracle.json
+    python eval/run_eval.py --url http://localhost:8799 --set extended-reworded --no-log    # the rewordings too
 
 It knows the cases by their messages, so it only works for the folder it was started with (default:
 eval/extended/cases, plans from eval/extended/reference/).
@@ -18,6 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(EXT / "tools"))
+from rewords import REWORDS  # noqa: E402
+
+ORIGINAL_OF = {w: original for original, *words in REWORDS.values() for w in words}
 
 
 def load(cases_dir: Path):
@@ -42,7 +47,9 @@ class Oracle:
         self.plan = self.plans["basic"]
 
     def find(self, text):
-        """The (case, turn index) this message belongs to: the next turn of the current case, else a first turn."""
+        """The (case, turn index) this message belongs to: the next turn of the current case, else a first turn.
+        A rewording from rewords.py counts as its original."""
+        text = ORIGINAL_OF.get(text, text)
         if self.case is not None:
             for i in range(self.turn + 1, len(self.case["turns"])):
                 if self.case["turns"][i]["say"] == text:
