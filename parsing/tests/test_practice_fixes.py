@@ -1,0 +1,148 @@
+"""Fixes after live practice 14:31 (117/132). Invented sentences, never the kit's wording (DECISIONS 13:35)."""
+
+import json
+from dataclasses import dataclass
+
+from conftest import DB
+from parsing.deps import rules
+from parsing.parse import parse
+from parsing.prompt import _change, _row, _table
+from parsing.resolve import continue_rhythm, row_to_rule, weeks_of
+
+DATA = rules.load_data(DB)
+
+
+@dataclass
+class Result:
+    data: object
+
+
+def fake(*tables):
+    seq = [json.loads(json.dumps(t)) for t in tables]
+    return lambda *a, **k: Result(seq.pop(0) if len(seq) > 1 else seq[0])
+
+
+def adds(out):
+    return [op["rule"] for op in out["ops"] if op["op"] == "add"]
+
+
+def active(row, rid):
+    r, issues, _ = row_to_rule(row, DATA, row["quote"])
+    assert not issues, issues
+    return dict(r, id=rid)
+
+
+# ---- odd weeks inside a range: the rhythm INSIDE the span, not the union
+
+def test_even_weeks_2_to_8_only():
+    q = "Lotavana may only deliver in the even weeks 2 to 8"
+    for when in ({"mode": "only_in", "from_week": 2, "to_week": 8, "every_n_weeks": 2, "start_week": 2},
+                 {"mode": "only_in", "weeks": [2, 4, 6, 8]}):
+        weeks, _ = weeks_of(continue_rhythm(when, q))
+        assert weeks == [1, 3, 5, 7, 9, 10, 11, 12, 13]
+
+
+def test_every_third_week_after_week_3():
+    weeks, _ = weeks_of({"mode": "during", "after_week": 3, "every_n_weeks": 3, "start_week": 4})
+    assert weeks == [4, 7, 10, 13]
+
+
+def test_odd_weeks_with_a_list_that_goes_on_still_runs_to_13():
+    weeks, _ = weeks_of(continue_rhythm({"mode": "only_in", "weeks": [1, 3, 5]}, "only in odd weeks (1, 3, 5, ...)"))
+    assert weeks == [2, 4, 6, 8, 10, 12]
+
+
+# ---- C: a 13-week list is "all weeks"
+
+def test_weeks_1_to_13_are_all_weeks():
+    row = _row("sum_limit", "at most 4,000 units of drinks from Brenkhof in weeks 1 to 13",
+               selector={"category": ["Drinks"], "supplier_names": ["Brenkhof Produktion"]},
+               when={"mode": "during", "from_week": 1, "to_week": 13},
+               params={"measure": "quantity", "op": "<=", "value": 4000})
+    rule, issues, _ = row_to_rule(row, DATA, row["quote"])
+    assert not issues and rule["scope"]["weeks"] is None
+
+
+# ---- B: a replace that names no products keeps the old rule's products
+
+SHAMPOO = active(_row("stock_min", "15 days of shampoo and conditioner",
+                      selector={"product_names": ["Shampoo 300 ml", "Conditioner 300 ml"]}, params={"days": 15}), "R1")
+
+
+def test_replace_without_products_keeps_the_old_products():
+    msg = "Swap the hair care rule for 25 days, Munich only."
+    row = _row("stock_min", "25 days, Munich only", action="replace", target="R1",
+               selector={"warehouse_names": ["Munich"]}, params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal", out["text"]
+    new = adds(out)[0]
+    assert sorted(new["scope"]["products"]) == sorted(SHAMPOO["scope"]["products"])
+    assert new["scope"]["warehouses"] == [2] and out["ops"][0] == {"op": "remove", "rule_id": "R1"}
+    assert "stays active" not in out["text"]          # a removed rule isn't "still active"
+
+
+def test_replace_that_names_products_uses_them():
+    msg = "Replace the hair care rule: 25 days for shampoo only."
+    row = _row("stock_min", "25 days for shampoo only", action="replace", target="R1",
+               selector={"product_names": ["Shampoo 300 ml"]}, params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row])))
+    assert adds(out)[0]["scope"]["products"] == [19]
+
+
+# ---- A: a sentence that is no rule doesn't block the clear rule
+
+def test_no_rule_sentence_is_noted_not_asked():
+    msg = "Brenkhof can send at most 2,000 units of oat drink this quarter. Fill the gap with whoever is cheapest."
+    clear = _row("sum_limit", "Brenkhof can send at most 2,000 units of oat drink this quarter",
+                 selector={"supplier_names": ["Brenkhof Produktion"], "product_names": ["Oat Drink 1 l"]},
+                 params={"measure": "quantity", "op": "<=", "value": 2000})
+    vague = _row("unsupported", "Fill the gap with whoever is cheapest")
+    out = parse(msg, [], [], DB, _call=fake(_table([clear, vague])))
+    assert out["type"] == "proposal" and len(adds(out)) == 1
+    assert "Fill the gap with whoever is cheapest" in out["text"]
+
+
+def test_as_written_after_a_question_with_only_kept_rules():
+    kept = [{"op": "add", "rule": {"type": "stock_min", "description": "9 days", "params": {"days": 9}}}]
+    pending = {"original_text": "x", "question": "q", "questions_asked": 1, "files": [], "literal_ops": [],
+               "draft_ops": kept, "options": []}
+    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=pending, _call=fake(_table([])))
+    assert out["type"] == "proposal" and out["ops"] == kept
+
+
+# ---- D: a reply doesn't add a kept rule a second time
+
+VIET = _row("stock_min", "Hold three weeks of stock for everything we source from Vietnam",
+            selector={"product_supplier_country": ["Vietnam"]}, params={"days": 21})
+OTHERS = _row("stock_min", "two weeks for everything else", params={"days": 14},
+              selector={"exclude": {"product_supplier_country": ["Vietnam"]}})
+FIRST = "Hold three weeks of stock for everything we source from Vietnam, two weeks for everything else."
+
+
+def test_reply_copy_of_a_kept_rule_is_dropped_even_if_the_copy_lost_its_exclude():
+    first = parse(FIRST, [], [], DB, _call=fake(_table([VIET, OTHERS])))
+    assert first["type"] == "data_gap"
+    copy_without_exclude = _row("stock_min", "two weeks for everything else", params={"days": 14},
+                                source="original message")
+    t2 = _table([_row("data_change", "Mekoralis is Vietnamese",
+                      changes=[_change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")]),
+                 dict(VIET, source="original message"), copy_without_exclude], reply="value")
+    out = parse("Mekoralis is Vietnamese.", [], [], DB, pending=first["pending"], _call=fake(t2))
+    stock = [r for r in adds(out) if r["type"] == "stock_min"]
+    assert sorted(r["params"]["days"] for r in stock) == [14, 21]
+    fourteen = [r for r in stock if r["params"]["days"] == 14][0]
+    mek = {p for (s, p) in DATA["lanes"] if s == 3}
+    assert not (mek & set(fourteen["scope"]["products"]) - {p for (s, p) in DATA["lanes"] if s != 3})
+
+
+def test_reply_that_changes_a_kept_rule_replaces_it():
+    first = parse(FIRST, [], [], DB, _call=fake(_table([VIET, OTHERS])))
+    t2 = _table([_row("data_change", "Mekoralis is Vietnamese",
+                      changes=[_change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")]),
+                 dict(VIET, source="original message"),
+                 _row("stock_min", "make everything else 10 days", params={"days": 10},
+                      selector={"exclude": {"product_supplier_country": ["Vietnam"]}})], reply="value")
+    out = parse("Mekoralis is Vietnamese, and make everything else 10 days.", [], [], DB,
+                pending=first["pending"], _call=fake(t2))
+    stock = sorted(r["params"]["days"] for r in adds(out) if r["type"] == "stock_min")
+    assert stock == [10, 21]

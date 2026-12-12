@@ -126,6 +126,35 @@ def _sentence_of(quote: str, text: str) -> str:
     return text[start:min(ends) if ends else len(text)]
 
 
+_PRODUCT_KEYS = set(rules.SELECTOR_PRODUCT_KEYS)
+_SUPPLIER_KEYS = {"supplier_names", "supplier_country"}
+_WAREHOUSE_KEYS = {"warehouse_names"}
+
+
+def _inherit_scope(row: dict, old: dict | None, data: dict) -> dict:
+    """Fix B: "Replace the rice and curry paste rule with 30 days in Hamburg only" names no products: the new rule
+    is about the old rule's products. For each part of the scope the replacing row leaves unsaid (products,
+    suppliers, warehouses), take the old rule's. Runs after grounding (inherited names aren't in the message)."""
+    if not old:
+        return row
+    sel = {k: v for k, v in (row.get("selector") or {}).items() if v not in (None, [], {})}
+    old_scope = old.get("scope") or {}
+    old_sel = old_scope.get("selector") or {}
+    tables = {"products": "products", "suppliers": "suppliers", "warehouses": "warehouses"}
+    names_key = {"products": "product_names", "suppliers": "supplier_names", "warehouses": "warehouse_names"}
+    for part, keys in (("products", _PRODUCT_KEYS), ("suppliers", _SUPPLIER_KEYS), ("warehouses", _WAREHOUSE_KEYS)):
+        if any(k in sel for k in keys):
+            continue
+        from_sel = {k: v for k, v in old_sel.items() if k in keys}
+        if from_sel:
+            sel.update(from_sel)
+        elif old_scope.get(part):
+            sel[names_key[part]] = [data[tables[part]][i]["name"] for i in old_scope[part]]
+    if old_sel.get("exclude") and "exclude" not in sel:
+        sel["exclude"] = old_sel["exclude"]
+    return {**row, "selector": sel}
+
+
 def _same_scope(a: dict, b: dict) -> bool:
     """Same type, same products, suppliers and warehouses (weeks may differ)."""
     if a.get("type") != b.get("type"):
@@ -289,6 +318,8 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
                      number_problems(row, quote)]
         problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
+        if action == "replace":
+            row = _inherit_scope(row, active.get(row.get("target")), data)
         rule, row_issues, names = row_to_rule(row, data, text)
         understood += names
         empty = [iss for iss in row_issues if iss["kind"] == "empty_scope"]
@@ -390,6 +421,18 @@ def _same_rule(a: dict, b: dict) -> bool:
     return key(ra) == key(rb)
 
 
+def _from_reply(op: dict, text: str) -> bool:
+    """The rule's quote is in the planner's reply (not only in their original message)."""
+    quote = ((op.get("rule") or {}).get("source") or {}).get("quote") or ""
+    norm = lambda t: " ".join(t.lower().split())
+    return bool(quote) and norm(quote)[:60] in norm(text)
+
+
+def _same_kind_numbers(a: dict, b: dict) -> bool:
+    return (a.get("op") == b.get("op") == "add" and a["rule"].get("type") == b["rule"].get("type")
+            and json.dumps(a["rule"].get("params"), sort_keys=True) == json.dumps(b["rule"].get("params"), sort_keys=True))
+
+
 def _reresolved(ops: list[dict], data: dict) -> list[dict]:
     """Added rules re-resolved from their selector on (changed) data: after "Mekoralis is in Vietnam" the
     Vietnam rule covers Mekoralis's products too. Rules without a selector stay as they are."""
@@ -417,9 +460,9 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if pending:
         drafts = pending.get("draft_ops") or []
         # (1) "Apply the rule exactly as I wrote it." -> the literal reading, no model call, never ask again.
-        if pending.get("literal_ops") and _AS_WRITTEN.search(text):
-            return {"type": "proposal", "text": reply.proposal(drafts + pending["literal_ops"], [], active_rules, []),
-                    "ops": drafts + pending["literal_ops"]}
+        if (pending.get("literal_ops") or drafts) and _AS_WRITTEN.search(text):
+            ops = drafts + (pending.get("literal_ops") or [])
+            return {"type": "proposal", "text": reply.proposal(ops, [], active_rules, []), "ops": ops}
     texts, unreadable = read_files(files)
     if unreadable:      # never guess what a file says: ask about it by name (no model call needed)
         bad = unreadable[0]
@@ -458,8 +501,8 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         kind = (tbl.get("reply") or {}).get("kind") or "none"
         options = pending.get("options") or []
         pick = (tbl.get("reply") or {}).get("option")
-        if kind == "as_written" and pending.get("literal_ops"):
-            return _proposal(drafts + pending["literal_ops"], [], active_rules, [])
+        if kind == "as_written" and (pending.get("literal_ops") or drafts):
+            return _proposal(drafts + (pending.get("literal_ops") or []), [], active_rules, [])
         if kind == "option" and isinstance(pick, int) and 1 <= pick <= len(options):
             return _proposal(drafts + options[pick - 1]["ops"], [], active_rules, [])
         if kind == "unrelated":         # (5) drop pending, read it as a new message
@@ -485,17 +528,32 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         if ops and all(op["op"] == "add" and op["rule"]["type"] == "data_change" for op in ops):
             changed = rules.apply_rule_changes(data, [op["rule"] for op in ops])
             ops = ops + _reresolved(pending.get("literal_ops") or [], changed)
-        # The model re-reads the original message too: a draft rule it wrote again is not added twice.
-        drafts = [d for d in drafts if not any(_same_rule(d, op) for op in ops)]
-        ops = _reresolved(drafts, rules.apply_rule_changes(data, [op["rule"] for op in ops
-                          if op["op"] == "add" and op["rule"]["type"] == "data_change"])) + ops
-    elif pending and (pending.get("questions_asked") or 0) >= 2 and pending.get("literal_ops"):
+        # Fix D. Drafts were checked last turn: they stay as they are (re-resolved on changed data). A rule the
+        # model re-read from the ORIGINAL message that matches a draft (same type and numbers) is a copy: dropped.
+        # A rule the REPLY states that covers a draft's products replaces that draft ("make the others 25 days").
+        changed_data = rules.apply_rule_changes(data, [op["rule"] for op in ops
+                                                       if op["op"] == "add" and op["rule"]["type"] == "data_change"])
+        drafts = _reresolved(drafts, changed_data)
+        ops = [op for op in ops if not (op["op"] == "add" and not _from_reply(op, text)
+                                         and any(_same_kind_numbers(op, d) for d in drafts))]
+        drafts = [d for d in drafts if not any(_same_rule(d, op) or (op["op"] == "add" and _from_reply(op, text)
+                                                                       and d["op"] == "add"
+                                                                       and _overlaps(op["rule"], d["rule"]))
+                                               for op in ops)]
+        ops = drafts + ops
+    elif pending and (pending.get("questions_asked") or 0) >= 2 and (pending.get("literal_ops") or drafts):
         # The planner answers at most two questions per turn: never a third one, take the literal reading.
-        return _proposal(drafts + pending["literal_ops"], understood, active_rules, notes)
+        return _proposal(drafts + (pending.get("literal_ops") or []), understood, active_rules, notes)
 
     if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not ops:
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
+    # Fix A: a sentence that fits no rule type next to clear rules ("cover the rest from other suppliers") does
+    # not hold the clear rules back: propose them and say which words gave no rule.
+    if issues and all(i["kind"] == "unsupported" for i in issues) and ops:
+        notes = notes + [f"I made no rule from {i['detail'].split(' fits')[0]}: it fits none of the rule types."
+                         for i in issues]
+        issues = []
     # A batch: ask only about the unclear part, keep the clear rules for the proposal that answers the question.
     keep = drafts + ops
     new = [i for i in issues if i["kind"] == "new_supplier"]
@@ -512,7 +570,9 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     careful = _careful(text, ops, active_rules, data, doubts, db_path, pending, files, left, call)
     if careful is not None:
         return careful
-    return _proposal(ops, understood, active_rules, notes + binding_notes(ops, active_rules))
+    removed = {op["rule_id"] for op in ops if op["op"] == "remove"}
+    staying = [r for r in active_rules if r.get("id") not in removed]
+    return _proposal(ops, understood, active_rules, notes + binding_notes(ops, staying))
 
 
 def _careful(text, ops, active_rules, data, doubts, db_path, pending, files, left, call) -> dict | None:

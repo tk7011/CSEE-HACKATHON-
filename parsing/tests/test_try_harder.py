@@ -62,7 +62,7 @@ def test_a3_new_supplier_is_a_data_gap():
     msg = "Order 500 units of coconut milk from Kokoya Ltd, our new coconut supplier, in week 3."
     row = _row("sum_limit", "Order 500 units of coconut milk from Kokoya Ltd", selector={
         "supplier_names": ["Kokoya Ltd"], "product_names": ["Coconut Milk 400 ml"]},
-        when={"mode": "during", "weeks": [3]}, params={"measure": "units", "op": ">=", "value": 500})
+        when={"mode": "during", "weeks": [3]}, params={"measure": "quantity", "op": ">=", "value": 500})
     out = parse(msg, [], [], DB, _call=fake(_table([row]), _table([row])))
     assert out["type"] == "data_gap" and "Kokoya Ltd" in out["text"]
 

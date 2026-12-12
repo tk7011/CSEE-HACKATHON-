@@ -90,6 +90,10 @@ def continue_rhythm(when: dict, quote: str) -> dict:
     elif odd_even and not when.get("every_n_weeks"):
         word = (odd_even.group(1) or odd_even.group(2)).lower()
         if not weeks or all(w % 2 == (0 if word == "even" else 1) for w in weeks):
+            # "odd weeks 1 to 11": the range the planner states still bounds the rhythm
+            if weeks and re.search(rf"\b{weeks[0]}\s*(?:to|-|–|until|through|thru)\s*(?:week\s*)?{weeks[-1]}\b",
+                                   quote or "", re.I):
+                when.update(from_week=weeks[0], to_week=weeks[-1])
             when.update(weeks=None, every_n_weeks=2, start_week=2 if word == "even" else 1)
     return when
 
@@ -109,21 +113,34 @@ def weeks_of(when: dict) -> tuple[list[int] | None, list[str]]:
         add(w for w in when["weeks"] if 1 <= w <= 13)
         if any(not 1 <= w <= 13 for w in when["weeks"]):
             problems.append("weeks outside 1-13")
+    # A span (from/to, before, until, after, first/last n) and a rhythm (every n weeks) together mean the rhythm
+    # INSIDE the span: "the odd weeks 1 to 11" -> 1, 3, ..., 11 (live run 14:31: a union blocked only week 12).
+    span: set[int] | None = None
+
+    def within(ws):
+        nonlocal span
+        span = (span or set()) | set(ws)
+
     if when.get("from_week") or when.get("to_week"):
-        add(range(when.get("from_week") or 1, (when.get("to_week") or 13) + 1))
+        within(range(when.get("from_week") or 1, (when.get("to_week") or 13) + 1))
     # Relative words: the planner's number is kept as said, code counts the weeks.
     if when.get("before_week"):
-        add(range(1, when["before_week"]))                    # before week 5 -> 1..4
+        within(range(1, when["before_week"]))                 # before week 5 -> 1..4
     if when.get("until_week"):
-        add(range(1, when["until_week"] + 1))                 # until / up to / through week 5 -> 1..5
+        within(range(1, when["until_week"] + 1))              # until / up to / through week 5 -> 1..5
     if when.get("after_week"):
-        add(range(when["after_week"] + 1, 14))                # after week 5 -> 6..13
+        within(range(when["after_week"] + 1, 14))             # after week 5 -> 6..13
     if when.get("first_n_weeks"):
-        add(range(1, when["first_n_weeks"] + 1))              # the first 3 weeks -> 1..3
+        within(range(1, when["first_n_weeks"] + 1))           # the first 3 weeks -> 1..3
     if when.get("last_n_weeks"):
-        add(range(14 - when["last_n_weeks"], 14))             # the last 3 weeks -> 11..13
-    if when.get("every_n_weeks"):
-        add(range(when.get("start_week") or 1, 14, when["every_n_weeks"]))
+        within(range(14 - when["last_n_weeks"], 14))          # the last 3 weeks -> 11..13
+    rhythm = set(range(when.get("start_week") or 1, 14, when["every_n_weeks"])) if when.get("every_n_weeks") else None
+    if span is not None and rhythm is not None:
+        add(span & rhythm)
+    elif span is not None:
+        add(span)
+    elif rhythm is not None:
+        add(rhythm)
     if when.get("months"):
         for m in when["months"]:
             num = _MONTHS.get(str(m).strip().lower())
@@ -294,6 +311,8 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
         selector = _supplier_to_products(selector, data)
     if weeks == []:
         return None, [_issue("invalid", "no week of the plan is left for this rule")], understood
+    if weeks is not None and sorted(weeks) == ALL_WEEKS:
+        weeks = None            # "weeks 1 to 13" / "this quarter" = every week of the plan: stored as all weeks
     params = {k: (int(v) if isinstance(v, float) and v.is_integer() and k not in _FLOAT_PARAMS else v)
               for k, v in params.items()}
 

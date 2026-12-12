@@ -84,9 +84,10 @@ Rules for every row:
   events, staff). In an email, "we" / "our plant" is the sender's company (see From and the signature).
   The quote is copied from the file and holds the rule's numbers and dates, even if that takes two sentences;
   "source" is the file name. A table gives one row per table line that is in force; quote that line.
-- When we asked the planner a question (shown before the message), the message is their reply. Fill the rows for the
-  COMPLETE rules as they now want them (their original message + the reply; quote from either, source "message"
-  for the reply or "original message"), plus data_change rows for values they give. reply.kind: "as_written"
+- When we asked the planner a question (shown before the message), the message is their reply. Fill rows only for
+  what the reply gives or changes: data_change rows for values they give, and the rules the reply states or
+  changes (quote from the reply, source "message"; or from the original message, source "original message", when
+  the reply only clarifies that rule). Do not repeat the other rules of the original message: we kept them. reply.kind: "as_written"
   ("apply it as I wrote it"), "option" (they picked one of our numbered options: reply.option = its number),
   "value" (they gave the missing value), "changed" (they changed the rule), "unrelated" (they ignore our question
   and say something else). reply.kind "none" when we asked nothing.
