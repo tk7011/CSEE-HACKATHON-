@@ -1,6 +1,6 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 10:40 (CET) by Claude Code
+**Updated:** 2026-12-12 11:15 (CET) by Claude Code
 
 ## Now
 - **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
@@ -10,7 +10,11 @@
   `eval/run_eval.py` (score log incl. 51 reworded cases), `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`,
   `EVALUATION.md`, jury `README.md`, `docs/DEMO_SCRIPT.md`, `docs/presentation/SLIDES_OUTLINE.md`,
   `docs/CODE_WALKTHROUGH.md`.
-- Kit removal and integration of the real parser/solver are on hold (Iram, 2026-12-12).
+- **Parser wired in behind a switch (PR from `claude/project-thread-un41z2`):** `PARSER=real` (default) uses the
+  `parsing` package, `PARSER=stub` the fixture stub (`service/stub_parser.py`). Taha's parser goes live on main when
+  he merges it, with no service change. Tested offline against `parser/slice-1` + PR 15 (guards, switch test,
+  run_tests without a key: 0 failed calls). Real-key run on Iram's PC still to do.
+- Kit removal: deadline tonight 23:59 (AGENTS.md).
 
 ## Done (today)
 - Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),

@@ -24,6 +24,11 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 > `decline`. On `infeasible`, a second solve (data changes + the new rule only, capped at 60 s and inside the same
 > budget) tells a clash with active rules (question naming them) from an impossible rule (decline), as CONTRACT v0.5 says.
 > Knobs: `MESSAGE_BUDGET_S`, `PARSE_TIMEOUT_S`, `SOLVE_TIME_LIMIT_S`, `CONFLICT_SOLVE_CAP_S`.
+> Parser switch (`service/parser_loader.py`): `PARSER=real` (default) calls the `parsing` package, whatever version
+> is on the branch (the stub on main until the Parser role merges, then the real parser, with no service change);
+> `PARSER=stub` calls the fixture stub kept in `service/stub_parser.py` (escape hatch). A `parsing` package that fails
+> to import is logged once and the stub answers, so the service still starts. The startup log names the parser in use.
+> Check: `python eval/test_parser_switch.py` (offline; with the real parser it also runs a recorded model answer).
 > Checks: `python eval/test_service_guards.py` (fake hanging/crashing parse and solve) and
 > `python eval/smoke_test.py --url … --db …` (odd input, `/reset` restores the file byte for byte).
 
