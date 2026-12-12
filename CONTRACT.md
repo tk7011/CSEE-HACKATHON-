@@ -1,10 +1,15 @@
 # CONTRACT.md: the interfaces between solver, parser and service
 
-**Version 0.6** (2026-12-12). Change only via the contract process in `AGENTS.md`.
+**Version 0.6.1** (2026-12-12). Change only via the contract process in `AGENTS.md`.
 Plain-language guide to every rule type, with example sentences and when to ask or decline: **`docs/RULE_MANUAL.md`**
 (written so the parser can also put it into its prompt). Why v0.3 looks like this: `docs/contract-v0.3/PROPOSAL.md`.
 
 **Changelog**
+- **v0.6.1** (docs only): the OpenAI schema files in `shared/schema/` are **reference only**. Tested with a real key
+  (2026-12-12, `eval/schema_probe.py`): OpenAI strict mode rejects them with a generic 400 because they nest objects
+  5 to 8 levels deep (all but `openai/rules_cost_max.json`); it accepts at most 4 (root included). The parser does not send them: it asks the model for its
+  own small extraction table (`parsing/schema.py`, 4 levels) and builds the `ParseResult` in code. Any schema sent to
+  OpenAI must stay within 4 nested object levels; check a new one with `python eval/schema_probe.py <file>`.
 - **v0.6**: optional `scope.selector` (Taha's proposal): the planner's grouping in names (`{"category": ["Drinks"]}`),
   for display, audit and re-resolving after a data fix (`rules.resolve_selector`, `rules.selector_drift`). The ids stay
   the only thing planned with; `validate_rule(rule, data)` refuses a selector that gives other ids. Fixtures carry
@@ -53,7 +58,7 @@ Shared files (`shared/`):
 | `docs/RULE_MANUAL.md` | The rule types in plain language: example sentences → JSON, edge cases, when to ask / decline |
 | `shared/tools/make_fixtures.py` | Source of the fixtures (edit here, re-run, re-validate) |
 | `shared/schema/rule.schema.json`, `parse_result.schema.json` | v0.4: the formal JSON Schema of a rule and of a `ParseResult` (wire form, full ranges) |
-| `shared/schema/parse_result.openai.json`, `shared/schema/openai/rules_<type>.json` | v0.4: the same for OpenAI Structured Outputs (`strict: true`); the per-type files are a two-step fallback if the model API refuses the full one |
+| `shared/schema/parse_result.openai.json`, `shared/schema/openai/rules_<type>.json` | v0.4: the same for OpenAI Structured Outputs (`strict: true`). **Reference only (v0.6.1): OpenAI rejects them, they nest deeper than its 4-level limit; the parser uses its own `parsing/schema.py`** |
 | `shared/names.json` | v0.4: every name, alias and SKU → database id (`rules.resolve_name`, `rules.name_of`) |
 | `shared/conversation_fixtures.json` | v0.4: questions, data gaps, declines, conflicts, follow-ups, batches, withdraw, undo, dates, names |
 | `shared/reword_fixtures.json` | v0.4: three rewordings of every turn of the 17 example cases (expected output = the original fixture) |

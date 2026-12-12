@@ -6,7 +6,7 @@ the JSON they become, the edge cases, and when to ask or decline instead.
 - **For people:** read it to see what the system can and can't do, and why.
 - **For the parser:** the whole file can go into the LLM prompt as reference. Everything here follows `CONTRACT.md` v0.5,
   which is the source of truth. `shared/rules.py` `validate_rule()` checks the JSON, and `shared/schema/` has it as a
-  formal JSON Schema (the OpenAI structured-outputs version is `shared/schema/parse_result.openai.json`).
+  formal JSON Schema (`shared/schema/parse_result.openai.json` is reference only: OpenAI rejects it as too deeply nested, see CONTRACT.md v0.6.1).
 - **Worked examples:** `shared/conversation_fixtures.json` (questions, data gaps, declines, follow-ups, batches, undo)
   and `shared/reword_fixtures.json` (each example rule said three other ways).
 
