@@ -12,17 +12,17 @@
   track B GET /bonus/b, GET /bonus/b/found, POST /bonus/b/find, /bonus/b/scenario and /bonus/b/propose.
   The automated test never uses this page; it is for the demo.
 
-  Look: after spherecast.ai (near-black, a light-blue horizon glow, small mono labels, pill buttons).
+  Look: after spherecast.ai (near-black, a light-blue horizon glow, small DM Mono labels, pill buttons).
   Agnes is the name of our agent. Extra UI-only calls: GET /history, GET /proposal, POST /undo.
 
-  Five tabs: Chat, All orders, Active rules, Supplier news, Notifications. Notifications are built in the
+  Five tabs: Chat, Orders, Rules, Supplier News, Notifications. Notifications are built in the
   browser from the track B analysis (risk to the plan, supplier answers, live news); the three most urgent
   unread ones pop up at the top right when the page opens. Idea throughout: the short version first, details
   only when asked for.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     /* After spherecast.ai: near-black with a hint of blue, light text, one light-blue accent with a glow;
@@ -30,7 +30,7 @@
     --bg: #0b0d12; --s1: #12151d; --s2: #181c26; --s3: #212635; --line: #252b3a; --line2: #343c50;
     --ink: #e7e9ee; --muted: #9ca3b3; --faint: #6c7486;
     --accent: #9ac8ff; --accent-hi: #b9d9ff; --accent-ink: #0b0d12; --accent-text: #9ac8ff; --accent-soft: rgba(154, 200, 255, .12);
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     --red: #ff7a7a; --red-bg: rgba(255, 106, 106, .13); --red-line: rgba(255, 106, 106, .45);
     --amber: #ffc861; --amber-bg: rgba(255, 196, 87, .12); --amber-line: rgba(255, 196, 87, .4);
     --orange: #ffa06b; --orange-bg: rgba(255, 150, 95, .12);
@@ -105,17 +105,10 @@
   .horizon { position: fixed; left: 0; right: 0; bottom: 0; height: 46vh; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .6s;
              background: radial-gradient(75% 85% at 50% 108%, rgba(240, 247, 255, .9) 0%, rgba(170, 210, 255, .55) 18%, rgba(70, 125, 225, .25) 42%, transparent 70%); }
   body.fresh-chat .horizon { opacity: 1; }
-  .welcome { text-align: center; padding: 10px 0 18px; }
+  .welcome { text-align: center; padding: 10px 0 26px; }
   .welcome h2 { font-size: 40px; line-height: 1.15; margin: 10px 0 10px; font-weight: 500; letter-spacing: -.02em;
                 background: linear-gradient(180deg, #ffffff, #b6d4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .welcome p { color: var(--muted); margin: 0 auto; max-width: 56ch; }
-  .tries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin-bottom: 12px; }
-  @media (max-width: 700px) { .tries { grid-template-columns: 1fr; } }
-  .try { white-space: normal; display: block; text-align: left; padding: 13px 16px; border-radius: 16px; background: rgba(18, 21, 29, .82); border-color: var(--line); backdrop-filter: blur(6px); }
-  .try:hover:not(:disabled) { background: var(--s2); border-color: var(--line2); }
-  .try small { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; margin-bottom: 5px; }
-  .try small i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
-  .try .ex { display: block; color: var(--faint); font-size: 12.5px; margin-top: 5px; }
   .blank { color: var(--accent-text); background: var(--accent-soft); border-radius: 5px; padding: 0 5px; }
   .t-proposal { color: var(--blue); } .t-question { color: var(--amber); } .t-decline { color: var(--red); } .t-data_gap { color: var(--orange); }
   .fillnote { color: var(--amber); font-size: 12.5px; margin: 0 0 6px 6px; }
@@ -168,8 +161,8 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   .composer { padding: 10px 0 4px; position: relative; }
-  .examples { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: thin; align-items: center; }
-  .examples button { font-size: 12.5px; padding: 4px 12px; border-radius: 999px; color: var(--muted); background: var(--s1); border-color: var(--line); }
+  .examples { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; align-items: center; }
+  .examples button { font-size: 12.5px; padding: 4px 12px; border-radius: 999px; color: var(--muted); background: rgba(18, 21, 29, .85); border-color: var(--line); }
   .examples button:hover:not(:disabled) { color: var(--ink); }
   .examples button i { width: 6px; height: 6px; border-radius: 50%; }
   .examples .t-proposal i { background: var(--blue); } .examples .t-question i { background: var(--amber); } .examples .t-decline i { background: var(--red); } .examples .t-data_gap i { background: var(--orange); }
@@ -228,14 +221,17 @@
   /* ---------- smaller screens ---------- */
   @media (max-width: 1100px) { .health span:last-child { display: none; } #resetBtn span, #aboutBtn span { display: none; } header { gap: 10px; padding: 10px 14px; } }
   @media (max-width: 900px) { .brand b { display: none; } nav.tabs { flex-wrap: nowrap; overflow-x: auto; margin-left: 0; } nav.tabs button { padding: 7px 10px; }
-    main { padding: 16px 14px 30px; } .kpis { grid-template-columns: 1fr; } }
+    main { padding: 16px 14px 30px; } }
 
   /* ---------- orders ---------- */
-  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
-  .kpi { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
-  .kpi .label { color: var(--muted); font-size: 13px; }
-  .kpi .value { font-size: 26px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-  .kpi .delta { font-size: 13px; color: var(--muted); min-height: 20px; font-variant-numeric: tabular-nums; }
+  /* Orders title on the left, three small boxes (just the label and the number) on the right. */
+  .pagehead { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pagehead h2 { margin: 0 !important; }
+  .kpis { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .kpi { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 6px 13px; }
+  .kpi .label { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+  .kpi .value { font-size: 17px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .kpi .delta { display: none; }
   .toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
   .toolbar input:not([type=checkbox]), .toolbar select { font: inherit; color: var(--ink); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 11px; background: var(--s1); }
   .toolbar #filter { flex: 1; min-width: 200px; }
@@ -364,12 +360,12 @@
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo" aria-hidden="true"></div><b>Agnes</b><span class="eyebrow">purchase planning agent</span></div>
+  <div class="brand"><div class="logo" aria-hidden="true"></div><b>Agnes</b></div>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button data-tab="chat" class="on">Chat</button>
-    <button data-tab="orders">All orders</button>
-    <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
-    <button data-tab="news">Supplier news</button>
+    <button data-tab="orders">Orders</button>
+    <button data-tab="rules">Rules <span class="count" id="rulesCount">0</span></button>
+    <button data-tab="news">Supplier News</button>
     <button data-tab="notes">Notifications <span class="count" id="notesCount">0</span></button>
   </nav>
   <div class="spacer"></div>
@@ -429,8 +425,7 @@
   <section class="page fresh" id="page-chat">
     <div class="log" id="log" aria-live="polite"></div>
     <div class="composer" id="composer">
-      <div class="tries" id="tries"></div>
-      <div class="examples hidden" id="examples" aria-label="Templates"></div>
+      <div class="examples" id="examples" aria-label="Templates"></div>
       <div class="fillnote hidden" id="fillnote">Fill in the highlighted [blanks] first. Tab jumps to the next one.</div>
       <div class="chips" id="chips"></div>
       <div class="attachmenu hidden" id="attachMenu" role="menu"></div>
@@ -447,13 +442,12 @@
 
   <!-- ALL ORDERS -->
   <section class="page hidden" id="page-orders">
-    <h2>All orders</h2>
-    <p class="lede">The purchase plan for weeks 1–13 of 2027, one row per product, supplier and warehouse.</p>
-    <div class="kpis">
-      <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
-      <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
-      <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
-    </div>
+    <div class="pagehead"><h2>Orders</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
+        <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
+        <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
+      </div></div>
     <div class="flowcard"><div class="hd"><b>Where the units flow</b><span class="eyebrow">supplier → warehouse → category · 13 weeks</span></div>
       <div id="sankey"></div></div>
     <div class="toolbar">
@@ -469,17 +463,16 @@
 
   <!-- ACTIVE RULES -->
   <section class="page hidden" id="page-rules">
-    <h2>Active rules</h2>
-    <p class="lede">Every rule the plan follows, in plain words. Each one is stored as data, not code.</p>
+    <h2 style="margin-bottom:14px">Rules</h2>
     <div id="rulesList"></div>
     <h2 style="margin-top:28px">Change history</h2>
-    <p class="lede">Every change you approved, newest at the bottom. Undo proposes going back; nothing changes until you approve it in the chat.</p>
+    <p class="lede">Every change you approved, newest at the top. Undo proposes going back; nothing changes until you approve it in the chat.</p>
     <div class="card" id="histList"></div>
   </section>
 
   <!-- SUPPLIER NEWS -->
   <section class="page hidden" id="page-news">
-    <h2>Supplier news</h2>
+    <h2>Supplier News</h2>
     <p class="lede">What the news means for our plan, whom we asked, and the rules their answers suggest. Nothing here changes the plan until you approve a rule in the chat.</p>
     <div id="newsBody"><div class="none">Loading the news analysis…</div></div>
   </section>
@@ -590,18 +583,12 @@ const KIND = {
 // Templates: the four kinds of message Agnes handles. No numbers or names on purpose: the [blanks] are for the
 // planner to fill in (clicking one puts it in the box and selects the first blank; Tab jumps to the next).
 const TEMPLATES = [
-  { tag: "proposal", label: "Clear rule", short: "Clear",
-    text: "Keep at least [number] days of stock of [product or category] in [warehouse].",
-    ex: "Agnes turns it into a rule and shows the new plan." },
-  { tag: "question", label: "Unclear · we talk it through", short: "Unclear",
-    text: "Don't let our stock of [product or category] get too high.",
-    ex: "Agnes asks what you mean, then proposes the rule." },
-  { tag: "decline", label: "Impossible", short: "Impossible",
-    text: "We must never lose a single sale of [product], starting in week [number].",
-    ex: "Agnes explains why no plan can do it." },
-  { tag: "data_gap", label: "Missing data", short: "Missing data",
-    text: "Only buy [category] from suppliers based in [country].",
-    ex: "Agnes names the value that is missing instead of guessing." },
+  { tag: "proposal", short: "Safety stock", text: "Keep at least [number] days of stock of [product or category] in [warehouse]." },
+  { tag: "proposal", short: "Supplier closure", text: "Don't order anything from [supplier] in weeks [number] to [number]." },
+  { tag: "proposal", short: "Order sizes", text: "Order [product] from [supplier] only in multiples of [number] units." },
+  { tag: "question", short: "Something unclear", text: "Don't let our stock of [product or category] get too high." },
+  { tag: "decline", short: "Something impossible", text: "We must never lose a single sale of [product], starting in week [number]." },
+  { tag: "data_gap", short: "Missing data", text: "Only buy [category] from suppliers based in [country]." },
 ];
 const BLANK = /\[[^\]\n]{1,40}\]/;
 const BLANKS = /\[[^\]\n]{1,40}\]/g;
@@ -628,15 +615,13 @@ function attachDoc(i) {
 }
 const blanksHtml = (text) => esc(text).replace(/\[([^\]]+)\]/g, '<span class="blank">$1</span>');
 function welcome() {
-  return `<div class="welcome"><div class="eyebrow">Agnes · purchase planning for weeks 1–13 of 2027</div>
-    <h2>Which rule should the plan follow?</h2>
+  return `<div class="welcome"><h2>Which rule should the plan follow?</h2>
     <p>Tell me the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p></div>`;
 }
+// Six small templates above the box; the dot colour says which answer it shows (blue = a rule, amber = a
+// question, red = impossible, orange = missing data).
 function renderTemplates() {
-  $("tries").innerHTML = TEMPLATES.map((x, i) => `<button class="try" data-template="${i}" ${busy ? "disabled" : ""}>
-      <small class="t-${x.tag}"><i></i>${esc(x.label)}</small>${blanksHtml(x.text)}<span class="ex">${esc(x.ex)}</span></button>`).join("");
-  $("examples").innerHTML = '<span class="eyebrow" style="flex:none">Templates</span>' +
-    TEMPLATES.map((x, i) => `<button data-template="${i}" title="${esc(x.text)}" class="t-${x.tag}"><i></i><span style="color:var(--muted)">${esc(x.short)}</span></button>`).join("");
+  $("examples").innerHTML = TEMPLATES.map((x, i) => `<button data-template="${i}" title="${esc(x.text)}" class="t-${x.tag}"><i></i><span>${esc(x.short)}</span></button>`).join("");
 }
 // Put a template in the box and select its first blank.
 function useTemplate(i) {
@@ -691,8 +676,6 @@ function placeComposer() {
   if (page.classList.contains("fresh") === fresh) return;
   const before = c.getBoundingClientRect().top;
   page.classList.toggle("fresh", fresh);
-  $("tries").classList.toggle("hidden", !fresh);
-  $("examples").classList.toggle("hidden", fresh);
   const after = c.getBoundingClientRect().top;
   if (!fresh && before && after !== before && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     c.animate([{ transform: `translateY(${before - after}px)` }, { transform: "none" }], { duration: 550, easing: "cubic-bezier(.2,.8,.2,1)" });
@@ -1098,13 +1081,13 @@ function renderHistory() {
   const el = $("histList");
   if (!hist.length) { el.innerHTML = `<div class="none" style="padding:24px 10px">No approved changes yet.</div>`; return; }
   const line = (cls, word, r) => `<div class="ln"><span class="tag ${cls}">${word}</span><span class="rid">${esc(r.id)}</span> ${esc(r.description || "")}</div>`;
-  el.innerHTML = `<ul class="hist">${hist.map((c, i) => {
+  el.innerHTML = `<ul class="hist">${hist.map((c, i) => [c, i]).reverse().map(([c, i]) => {  // newest first
     const last = i === hist.length - 1;
     const btn = last ? `<button data-undo="${c.n - 1}" ${busy ? "disabled" : ""}>Undo</button>`
                      : `<button class="link" data-undo="${c.n}" ${busy ? "disabled" : ""} title="Undo every change after this one">Go back to here</button>`;
     return `<li class="${last ? "last" : ""}"><span class="n">${c.n}</span><div>${c.added.map((r) => line("add", "added", r)).join("")}${c.removed.map((r) => line("rem", "removed", r)).join("")}</div>${btn}</li>`;
   }).join("")}</ul>
-  <div style="margin-top:10px"><button class="link" data-undo="0" ${busy ? "disabled" : ""} style="color:var(--muted)">Go back to the basic plan (before change 1)</button></div>`;
+  <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px"><button class="link" data-undo="0" ${busy ? "disabled" : ""} style="color:var(--muted)">Go back to the basic plan (before change 1)</button></div>`;
 }
 
 function renderAll() { renderKpis(); renderSankey(); renderPlan(); renderSuppliers(); renderRules(); renderHistory(); renderLog(); }
@@ -1261,14 +1244,14 @@ function buildNotes() {
     inRisk.add(w.file);
     const lvl = w.level === "high" ? "urgent" : "warn";
     out.push({ id: `risk:${w.file}`, level: lvl, title: endDot(w.title), text: shortText(dropTitle(w.text, w.title), 320),
-               meta: "Risk for the current plan", go: { tab: "news", anchor: `risk-${w.file}`, label: "Open in Supplier news" } });
+               meta: "Risk for the current plan", go: { tab: "news", anchor: `risk-${w.file}`, label: "Open in Supplier News" } });
   }
   for (const r of news.news || []) {
     if (inRisk.has(r.file) || r.level === "none") continue;
     const body = dropTitle(String(r.summary).replace(/^[A-Za-z ()]+:\s*/, ""), r.title).replace(/^[.\s]+/, "");
     out.push({ id: `news:${r.file}`, level: r.level === "high" ? "urgent" : "info", title: endDot(r.title),
                text: shortText(body, 200), meta: [r.source, r.date].filter(Boolean).join(" · ") || "News",
-               go: { tab: "news", label: "Open in Supplier news" } });
+               go: { tab: "news", label: "Open in Supplier News" } });
   }
   for (const r of news.replies || []) {
     const props = (news.proposals || []).filter((p) => p.supplier_name === r.supplier_name);
@@ -1280,7 +1263,7 @@ function buildNotes() {
   }
   for (const a of (newsFound?.news || []).filter((x) => x.level === "high")) {
     out.push({ id: `found:${a.url || a.title}`, level: "urgent", title: endDot(a.title), text: shortText(a.summary, 200),
-               meta: `Live news · ${a.source || ""}`, go: { tab: "news", label: "Open in Supplier news" } });
+               meta: `Live news · ${a.source || ""}`, go: { tab: "news", label: "Open in Supplier News" } });
   }
   out.sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
   notes = out;
