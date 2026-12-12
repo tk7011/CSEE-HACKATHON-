@@ -66,6 +66,34 @@ def neighborhoods(model, old, active, prior):
     changed = [r for r in old if r not in active] + [r for r in active if r not in old]
     if not changed or any(r["type"] in ("data_change", "cost_max") for r in changed):
         return []
+    # For one new hard spending cap, resize existing purchases or defer
+    # them to the first week outside the cap. Global search still follows.
+    if os.getenv("SOLVER_BUDGET_REPAIR", "1") == "1" and len(changed) == 1 and prior:
+        rule = changed[0]
+        params = rule["params"]
+        if (
+            rule in active
+            and rule["type"] == "sum_limit"
+            and params.get("measure") == "spend"
+            and params.get("op") == "<="
+            and not params.get("per")
+            and params.get("penalty_per_unit") is None
+        ):
+            scoped = matches(prior, rule["scope"], DIMS)
+            weeks = rule["scope"].get("weeks")
+            if (
+                weeks
+                and scoped
+                and all(k in keys for k in prior)
+                and sum(prior[k] * model.price(k) for k in scoped) > params["value"]
+            ):
+                after = max(weeks) + 1
+                lanes = {k[:3] for k in scoped}
+                free = {
+                    k for k in keys if k[:3] in lanes and (k in prior or k[3] == after)
+                }
+                if len(free) < len(keys):
+                    return [("budget", free, 0.30)]
     direct = set()
     for r in changed:
         scope = dict(r["scope"])

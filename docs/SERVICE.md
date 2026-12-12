@@ -57,4 +57,4 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 4. ✓ Bonus A: `bonus_work/track_a/` (miner, `GET /discoveries`, `POST /discoveries/propose|reject`, UI tab "Found in the log"; `FINDINGS.md`).
 5. Bonus B (the track we present): `bonus_work/track_b/` (`GET /bonus/b`, `POST /bonus/b/propose`, UI tab "Supplier news"; demo guide `bonus_work/track_b/README.md`).
 5. README (where each deliverable is), decision log, presentation. README and log kept current; presentation not started.
-6. Remove the organisers' kit from the repo and its history before 2026-12-12 23:59 (see `AGENTS.md`).
+6. (Dropped 2026-12-12) The organisers' kit stays; keep the repo private while it is in it (see `AGENTS.md`).

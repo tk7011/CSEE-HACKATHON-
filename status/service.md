@@ -1,6 +1,6 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 12:45 (CET) by Claude Code
+**Updated:** 2026-12-12 15:25 (CET) by Claude Code
 
 ## Now
 - **Bonus track B (chosen; draft PR 25, branch `claude/bonus-track-b`, replaces PRs 10+11):** plan-aware warnings
@@ -27,7 +27,7 @@
   `parsing` package, `PARSER=stub` the fixture stub (`service/stub_parser.py`). Taha's parser goes live on main when
   he merges it, with no service change. Tested offline against `parser/slice-1` + PR 15 (guards, switch test,
   run_tests without a key: 0 failed calls). Real-key run on Iram's PC still to do.
-- Kit removal: deadline tonight 23:59 (AGENTS.md).
+- Kit: stays in the repo, repo stays private (Iram, 2026-12-12). Never make the repo public with the kit in it.
 
 ## Done (today)
 - Bonus A: 4 patterns in the suggestion log (Mekoralis multiples of 500: 90/0; Wiszelka closed week 7: 9/0; drinks +16%
@@ -48,7 +48,10 @@
   impossible.
 
 ## Last score
-`Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
+**95.3% on the 17 examples, 0 failed calls** (2026-12-12, Iram's PC, real key, 15 s per solve): main 35acbae (real
+solver) + `parser/slice-1` c35edf9 merged on a test branch. Losses on cost only. The parser is not on main until Taha
+opens a PR. Details: `EVALUATION.md` §3–5.
+Earlier: `Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
 Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /health 1.6 s, 76 MiB).
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
@@ -101,4 +104,4 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
 2. Models set: gpt-6.2-astra, fallback gpt-6.2-sol (`service/llm.py`). Test one real call with the key (`python service/llm.py`).
 3. Build the slides from `docs/presentation/SLIDES_OUTLINE.md`; rehearse `docs/DEMO_SCRIPT.md` with the real parts.
    (Bonus A and B are in PRs 10 and 11.)
-4. **Remove the organisers' kit from the repo and its history before 2026-12-12 23:59** (AGENTS.md).
+4. (Dropped 2026-12-12: the kit stays and the repo stays private, see DECISIONS.md.)
