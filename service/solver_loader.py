@@ -64,18 +64,29 @@ def load(which: str, repo: str, service_dir: str):
     return stub_solver.solve, "stub (SOLVER=stub)"
 
 
-def plan_follows(db_path: str, orders: list, rules_now: list[dict]) -> tuple[bool, float | None]:
-    """(True, cost) when `orders` passes the basic constraints and every rule in `rules_now`, as graded by
-    shared/rules.py check_plan (the kit checker on our rule JSON). Never raises: an error means no."""
+def plan_check(db_path: str, orders: list, rules_now: list[dict]) -> tuple[bool | None, float | None, list[str]]:
+    """Grade `orders` with shared/rules.py check_plan (the kit checker on our rule JSON).
+    Returns (verdict, cost, broken): verdict True = passes the basic constraints and every rule in `rules_now`,
+    False = the check ran and the plan breaks something (`broken` names it: "basic constraints" and/or rule ids),
+    None = the check itself failed, so we do not know. Never raises."""
     if not orders:
-        return False, None
+        return False, None, ["empty plan"]
     try:
         import rules  # shared/rules.py (on sys.path in the server)
         result = rules.check_plan(db_path, orders, rules_now)
     except Exception:
         traceback.print_exc()
-        return False, None
-    return bool(result.get("valid") and result.get("all_rules_obeyed", True)), result.get("cost")
+        return None, None, []
+    broken = [] if result.get("valid") else ["basic constraints"]
+    broken += [rid for rid, r in (result.get("rules") or {}).items() if not r.get("obeyed", True)]
+    ok = bool(result.get("valid") and result.get("all_rules_obeyed", True))
+    return ok, result.get("cost"), ([] if ok else broken or ["a rule"])
+
+
+def plan_follows(db_path: str, orders: list, rules_now: list[dict]) -> tuple[bool, float | None]:
+    """(True, cost) when `orders` passes the basic constraints and every rule in `rules_now`. An error means no."""
+    verdict, cost, _ = plan_check(db_path, orders, rules_now)
+    return verdict is True, cost
 
 
 def fallback(db_path: str, candidate: list[dict], plans: list[tuple[str, list]], failure: dict) -> dict:
