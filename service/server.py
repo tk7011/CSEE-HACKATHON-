@@ -1,7 +1,7 @@
 """Service: the six calls of INTERFACE.md, the conversation state and the wiring.
 
 Built from the kit's service_skeleton/server.py (kept unchanged for reference).
-The service never contains rule logic: it calls parse() (parsing/) and solve()
+The service never contains rule logic: it calls parse() (parsing/, or the stub: PARSER, parser_loader.py) and solve()
 (solver/) as CONTRACT.md defines them; the flow is CONTRACT.md section 5.
 
     python service/server.py
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import importlib.util
 import json
 import math
 import os
@@ -38,6 +39,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import basic_plan  # noqa: E402  (service/basic_plan.py)
+import parser_loader  # noqa: E402  (service/parser_loader.py: PARSER=real|stub)
+import solver_loader  # noqa: E402  (service/solver_loader.py: SOLVER=real|stub, fallback after a failed solve)
 import rules  # noqa: E402  (shared/rules.py: validate_rule, normalize_rule, describe)
 from solve_worker import SolverProcess, SolveTimeout  # noqa: E402
 
@@ -49,8 +52,11 @@ ANSWER_TYPES = ("proposal", "question", "data_gap", "decline")
 # all cases together have 120 minutes, so a normal turn should take far less than the maximum.
 MESSAGE_BUDGET_S = float(os.environ.get("MESSAGE_BUDGET_S", "270"))   # whole /message call
 PARSE_TIMEOUT_S = float(os.environ.get("PARSE_TIMEOUT_S", "110"))     # parse() incl. the model calls
-SOLVE_TIME_LIMIT_S = float(os.environ.get("SOLVE_TIME_LIMIT_S", "120"))  # passed to solve()
-SOLVE_GRACE_S = 30.0   # after solve()'s own limit, before we kill the process
+# Per-solve cap, passed to solve() as time_limit_s. 60 s, not the contract's 120 s maximum: the final test has
+# ~66 turns in 120 minutes and one /message can need two solves (the clash check), so 60 s keeps the overall
+# budget even when the solver uses every second it is given. Lower it (e.g. SOLVE_TIME_LIMIT_S=30) on a slow PC.
+SOLVE_TIME_LIMIT_S = float(os.environ.get("SOLVE_TIME_LIMIT_S", "60"))
+SOLVE_GRACE_S = float(os.environ.get("SOLVE_GRACE_S", "20"))  # after solve()'s own limit, before we kill it
 STARTUP_BUDGET_S = 270.0  # /health must be 200 within 300 s
 
 
@@ -258,9 +264,30 @@ class State:
 
 def run_solve(state: State, candidate: list[dict], seconds_left: float) -> dict:
     """solve() in the worker process with a hard deadline. Never raises: problems become
-    {"status": "infeasible"/"timeout"/"error", "reason": ...}."""
+    {"status": "infeasible"/"timeout"/"error", "reason": ...}. A timeout or an error first tries a plan we
+    already have that follows every candidate rule (solver_loader.fallback); "infeasible" is kept as it is."""
     if not candidate and state.basic is not None:
         return dict(state.basic)  # no rules left: the basic plan, no need to solve
+    solution = _solve_once(state, candidate, seconds_left)
+    if solution.get("status") == "infeasible":
+        return solution
+    plans = [("the last approved plan", state.plan.get("orders") or [])]
+    if state.basic is not None and state.basic.get("orders") != plans[0][1]:
+        plans.append(("the basic plan", state.basic.get("orders") or []))
+    if solution.get("status") == "ok":
+        # Trust but verify (~5 ms): an "ok" plan that breaks a rule or a basic constraint loses points, so a plan
+        # we already have that passes is better. If none passes, keep the solver's plan (still the best we have).
+        follows, _ = solver_loader.plan_follows(str(DB_PATH), solution["orders"], candidate)
+        if follows:
+            return solution
+        print("solve: the solver's plan does not pass the check, looking for a plan that does", flush=True)
+        better = solver_loader.fallback(str(DB_PATH), candidate, plans, dict(solution, status="error",
+                                        reason="the solver's plan broke a rule or a basic constraint"))
+        return better if better.get("status") == "ok" else solution
+    return solver_loader.fallback(str(DB_PATH), candidate, plans, solution)
+
+
+def _solve_once(state: State, candidate: list[dict], seconds_left: float) -> dict:
     time_limit = max(5.0, min(SOLVE_TIME_LIMIT_S, seconds_left - SOLVE_GRACE_S - 10))
     hard = max(5.0, min(time_limit + SOLVE_GRACE_S, seconds_left - 5))
     started = time.monotonic()
@@ -281,6 +308,10 @@ def run_solve(state: State, candidate: list[dict], seconds_left: float) -> dict:
         except Exception as error:
             traceback.print_exc()
             return {"status": "error", "reason": f"the solver gave a broken plan ({error})"}
+        if not solution["orders"]:  # an empty plan cannot meet the demand: a failure, never a proposal
+            return {"status": "error", "reason": "the solver gave an empty plan"}
+    elif solution.get("status") not in ("infeasible", "timeout"):
+        solution = dict(solution, status="error")  # unknown status: treat as a failure, never as a plan
     return solution
 
 
@@ -309,8 +340,8 @@ def handle_message(state: State, text, files_in) -> dict:
     if not text.strip() and not files:
         return {"type": "question", "text": "Your message was empty. Which rule should I add?"}
 
-    from parsing import parse
     try:
+        parse = parser_loader.get_parse()  # PARSER=real (default) or stub; never raises
         answer = call_with_timeout(parse, PARSE_TIMEOUT_S, text, files, list(state.rules), str(DB_PATH),
                                    pending, list(state.history))
     except TimeoutError:
@@ -358,6 +389,9 @@ def propose_ops(state: State, ops: list, reply_text: str, text: str, files: list
     if solution.get("status") != "ok":
         reason = solution.get("reason") or "the solver found no plan"
         return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
+    if solution.get("fallback"):  # say plainly that this plan was not re-optimised
+        reply_text += (f" (The optimiser gave no usable plan this time, so I kept {solution['fallback']}: "
+                       f"it already follows every rule, including this one, but it may not be the cheapest.)")
     state.proposal = {"rules": candidate, "solution": solution, "ops": recorded, "next_id": next_id,
                       "discovery": discovery}
     return {"type": "proposal", "text": reply_text}
@@ -393,7 +427,7 @@ def handle_bonus_propose(state: State, body: dict) -> dict:
     return propose_ops(state, found["ops"], text, found["quote"], [], started)
 
 
-CONFLICT_SOLVE_CAP_S = float(os.environ.get("CONFLICT_SOLVE_CAP_S", "60"))
+CONFLICT_SOLVE_CAP_S = float(os.environ.get("CONFLICT_SOLVE_CAP_S", str(SOLVE_TIME_LIMIT_S)))
 
 
 def conflict_question(state: State, text: str, files: list, candidate: list[dict], recorded: list[dict], started: float):
@@ -445,6 +479,9 @@ def explain(state: State, candidate: list[dict], solution: dict) -> str:
         delta = f" ({cost - state.cost:+,.0f} EUR)" if isinstance(state.cost, (int, float)) else ""
         parts.append(f"Cost {cost:,.0f} EUR{delta}.")
     parts.append(f"{len(candidate)} active rules.")
+    if solution.get("fallback"):
+        parts.append(f"Not re-optimised: the solver failed ({solution.get('failure') or 'no reason given'}), "
+                     f"and {solution['fallback']} already follows every rule.")
     return " ".join(parts)[:1990]
 
 
@@ -698,6 +735,20 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()  # /health answers 503 meanwhile
     STATE.solver = SolverProcess(str(REPO))
     STATE.solver.start()  # imports CP-SAT in the background
+    if importlib.util.find_spec("ortools") is None:  # the image has it; a local run may not
+        print("WARNING: ortools is not installed: the real solver cannot run (the stub answers instead). Run: "
+              "pip install -r planner/requirements.txt -r service/requirements.txt "
+              "(or scripts/run_local.ps1 / scripts/run_local.sh)", flush=True)
+    print(f"Solve cap: {SOLVE_TIME_LIMIT_S:.0f} s per solve (SOLVE_TIME_LIMIT_S), killed {SOLVE_GRACE_S:.0f} s later.",
+          flush=True)
+    try:
+        print(parser_loader.describe(), flush=True)  # imports the parser now: a broken import shows here
+    except Exception:
+        traceback.print_exc()
+    try:
+        print(STATE.solver.describe(wait_s=60), flush=True)  # waits for the solver import: a broken one shows here
+    except Exception:
+        traceback.print_exc()
     with LOCK:
         load_basic_plan(started)
         try:
@@ -708,7 +759,8 @@ def main() -> None:
     READY.set()
     print(f"Ready on port {PORT} after {time.monotonic() - started:.1f} s.", flush=True)
     try:
-        threading.Event().wait()
+        while True:  # short waits, not one endless wait: on Windows only these let Ctrl+C through
+            time.sleep(1)
     except KeyboardInterrupt:
         STATE.solver.stop()
 

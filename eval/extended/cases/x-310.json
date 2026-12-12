@@ -1,0 +1,64 @@
+{
+ "id": "x-310",
+ "level": 3,
+ "title": "Forecast updates from a CSV file",
+ "core": false,
+ "turns": [
+  {
+   "say": "Sales updated the forecast for the promotion weeks. Plan with these numbers.",
+   "files": ["promotion_forecast.csv"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 267261.8,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The forecast of Lime Soda 330 ml in Munich is 900 units in weeks 6 and 7, and the forecast of Iced Green Tea 500 ml in Hamburg is 1,200 units in week 8.",
+      "checks": [
+       {
+        "type": "lost_sales_max",
+        "products": [9],
+        "warehouses": [1],
+        "weeks": null,
+        "value": 92
+       },
+       {
+        "type": "lost_sales_max",
+        "products": [11],
+        "warehouses": [2],
+        "weeks": null,
+        "value": 620
+       }
+      ]
+     }
+    ],
+    "data_changes": {
+     "demand": [
+      {
+       "product": 11,
+       "warehouse": 2,
+       "week": 6,
+       "quantity": 900
+      },
+      {
+       "product": 11,
+       "warehouse": 2,
+       "week": 7,
+       "quantity": 900
+      },
+      {
+       "product": 9,
+       "warehouse": 1,
+       "week": 8,
+       "quantity": 1200
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

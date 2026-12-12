@@ -1,0 +1,53 @@
+{
+ "id": "x-303",
+ "level": 3,
+ "title": "Safety stock in days from a CSV list",
+ "core": false,
+ "turns": [
+  {
+   "say": "The warehouse teams sent their safety stock list. Apply the approved lines.",
+   "files": ["safety_days_list.csv"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1", "R2", "R3"],
+    "reference_cost": 267531.63,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Hamburg has at least 20 days of stock of Mango Chips 80 g at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[2, 1, 7, 1376], [2, 1, 8, 1376], [2, 1, 9, 1376], [2, 1, 10, 1376], [2, 1, 11, 1376], [2, 1, 12, 1376], [2, 1, 13, 1376]]
+       }
+      ]
+     },
+     {
+      "rule": "R2",
+      "description": "Munich has at least 12 days of stock of Mango Chips 80 g at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[2, 2, 7, 790], [2, 2, 8, 790], [2, 2, 9, 790], [2, 2, 10, 790], [2, 2, 11, 790], [2, 2, 12, 790], [2, 2, 13, 790]]
+       }
+      ]
+     },
+     {
+      "rule": "R3",
+      "description": "Each warehouse has at least 15 days of stock of Hand Soap 300 ml at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[22, 1, 4, 1569], [22, 1, 5, 1569], [22, 1, 6, 1569], [22, 1, 7, 1569], [22, 1, 8, 1569], [22, 1, 9, 1569], [22, 1, 10, 1569], [22, 1, 11, 1569], [22, 1, 12, 1569], [22, 1, 13, 1569], [22, 2, 4, 1374], [22, 2, 5, 1374], [22, 2, 6, 1374], [22, 2, 7, 1374], [22, 2, 8, 1374], [22, 2, 9, 1374], [22, 2, 10, 1374], [22, 2, 11, 1374], [22, 2, 12, 1374], [22, 2, 13, 1374]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "id": "x-404",
+ "level": 4,
+ "title": "A total limit that conflicts with a minimum stock",
+ "core": false,
+ "turns": [
+  {
+   "say": "Keep at least 1,500 units of Ginger Shot 60 ml in Munich at the end of every week.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266589.59,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Munich has at least 1,500 units of Ginger Shot 60 ml at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[8, 2, 3, 1500], [8, 2, 4, 1500], [8, 2, 5, 1500], [8, 2, 6, 1500], [8, 2, 7, 1500], [8, 2, 8, 1500], [8, 2, 9, 1500], [8, 2, 10, 1500], [8, 2, 11, 1500], [8, 2, 12, 1500], [8, 2, 13, 1500]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  },
+  {
+   "say": "We may order at most 1,000 units of Ginger Shot 60 ml for Munich this quarter.",
+   "files": [],
+   "expect": ["question"],
+   "mention": [["1,500", "1500", "R1"]],
+   "if_question": null,
+   "answers_previous": false,
+   "if_guessed": {
+    "rules": [
+     {
+      "rule": "R2",
+      "description": "All orders of Ginger Shot 60 ml for Munich in weeks 1 to 13 have at most 1,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": [8],
+        "warehouses": [2],
+        "weeks": null,
+        "op": "<=",
+        "value": 1000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  },
+  {
+   "say": "Drop the 1,500-unit minimum and keep the 1,000-unit limit.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": true,
+   "after_approval": {
+    "new_rules": ["R2"],
+    "reference_cost": 268115.44,
+    "rules": [
+     {
+      "rule": "R2",
+      "description": "All orders of Ginger Shot 60 ml for Munich in weeks 1 to 13 have at most 1,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": null,
+        "products": [8],
+        "warehouses": [2],
+        "weeks": null,
+        "op": "<=",
+        "value": 1000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

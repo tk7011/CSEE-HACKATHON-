@@ -1,0 +1,62 @@
+{
+ "id": "x-206",
+ "level": 2,
+ "title": "Monthly quantity limit for a supplier",
+ "core": false,
+ "turns": [
+  {
+   "say": "Lotavana Foods can deliver at most 8,000 units per month.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266590.53,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The orders to Lotavana Foods have at most 8,000 units in each month.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [1],
+        "products": null,
+        "warehouses": null,
+        "weeks": [1, 2, 3, 4],
+        "op": "<=",
+        "value": 8000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [1],
+        "products": null,
+        "warehouses": null,
+        "weeks": [5, 6, 7, 8],
+        "op": "<=",
+        "value": 8000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [1],
+        "products": null,
+        "warehouses": null,
+        "weeks": [9, 10, 11, 12, 13],
+        "op": "<=",
+        "value": 8000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

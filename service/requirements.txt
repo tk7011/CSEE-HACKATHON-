@@ -1,0 +1,2 @@
+# Python libraries the service and the parser need beyond the planner (planner/requirements.txt is the kit's).
+pypdf==6.17.0    # parser: text of attached PDF files (parsing/files.py)

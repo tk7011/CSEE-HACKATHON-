@@ -1,0 +1,172 @@
+{
+ "id": "x-304",
+ "level": 3,
+ "title": "A weekly budget in a policy PDF",
+ "core": false,
+ "turns": [
+  {
+   "say": "Finance published the attached policy. Apply its budget rule to our plan.",
+   "files": ["finance_policy_2027.pdf"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 267784.79,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The orders of each week cost at most 35,000 euros.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [1],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [2],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [3],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [4],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [5],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [6],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [7],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [8],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [9],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [10],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [11],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [12],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       },
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": null,
+        "warehouses": null,
+        "weeks": [13],
+        "op": "<=",
+        "value": 35000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

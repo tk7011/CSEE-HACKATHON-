@@ -1,0 +1,854 @@
+[
+ {
+  "case": "x-101",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 273812.38,
+  "status": "FEASIBLE",
+  "bound": 272001.41,
+  "binding": "R1"
+ },
+ {
+  "case": "x-102",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265668.2,
+  "status": "FEASIBLE",
+  "bound": 264260.45,
+  "binding": "R1"
+ },
+ {
+  "case": "x-103",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266351.84,
+  "status": "FEASIBLE",
+  "bound": 264301.23,
+  "binding": "R1"
+ },
+ {
+  "case": "x-104",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265829.58,
+  "status": "FEASIBLE",
+  "bound": 264560.01,
+  "binding": "R1"
+ },
+ {
+  "case": "x-105",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 267782.87,
+  "status": "FEASIBLE",
+  "bound": 264327.53,
+  "binding": "R1"
+ },
+ {
+  "case": "x-106",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266135.92,
+  "status": "FEASIBLE",
+  "bound": 264276.18,
+  "binding": "R1"
+ },
+ {
+  "case": "x-107",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266648.83,
+  "status": "FEASIBLE",
+  "bound": 264330.04,
+  "binding": "R1"
+ },
+ {
+  "case": "x-108",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 269611.23,
+  "status": "FEASIBLE",
+  "bound": 268073.85,
+  "binding": "R1"
+ },
+ {
+  "case": "x-109",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266577.61,
+  "status": "FEASIBLE",
+  "bound": 264118.91,
+  "binding": "R1"
+ },
+ {
+  "case": "x-201",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 269122.68,
+  "status": "FEASIBLE",
+  "bound": 267352.89,
+  "binding": "R1, R2"
+ },
+ {
+  "case": "x-202",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 274835.42,
+  "status": "FEASIBLE",
+  "bound": 267293.28,
+  "binding": "R1"
+ },
+ {
+  "case": "x-203",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266059.71,
+  "status": "FEASIBLE",
+  "bound": 264406.01,
+  "binding": "R1"
+ },
+ {
+  "case": "x-204",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270664.2,
+  "status": "FEASIBLE",
+  "bound": 269269.83,
+  "binding": "R1"
+ },
+ {
+  "case": "x-204",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 272519.63,
+  "status": "FEASIBLE",
+  "bound": 271308.17,
+  "binding": "R2"
+ },
+ {
+  "case": "x-204",
+  "turn": 3,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 272783.22,
+  "status": "FEASIBLE",
+  "bound": 271567.34,
+  "binding": "R3"
+ },
+ {
+  "case": "x-205",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265881.51,
+  "status": "FEASIBLE",
+  "bound": 264305.89,
+  "binding": "R1"
+ },
+ {
+  "case": "x-206",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266590.53,
+  "status": "FEASIBLE",
+  "bound": 264162.72,
+  "binding": "R1"
+ },
+ {
+  "case": "x-207",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 284881.15,
+  "status": "OPTIMAL",
+  "bound": 284881.15,
+  "binding": "R1"
+ },
+ {
+  "case": "x-208",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 269686.03,
+  "status": "FEASIBLE",
+  "bound": 264274.18,
+  "binding": "R1"
+ },
+ {
+  "case": "x-208",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265610.87,
+  "status": "FEASIBLE",
+  "bound": 264238.45,
+  "binding": "removal"
+ },
+ {
+  "case": "x-209",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265442.06,
+  "status": "FEASIBLE",
+  "bound": 265130.23,
+  "binding": "R1"
+ },
+ {
+  "case": "x-210",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266529.76,
+  "status": "FEASIBLE",
+  "bound": 264926.44,
+  "binding": "R1"
+ },
+ {
+  "case": "x-211",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "debatable"
+  ],
+  "reference": 265654.67,
+  "status": "FEASIBLE",
+  "bound": 264359.77,
+  "binding": "R1"
+ },
+ {
+  "case": "x-212",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265930.62,
+  "status": "FEASIBLE",
+  "bound": 264315.26,
+  "binding": "R1"
+ },
+ {
+  "case": "x-301",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265939.17,
+  "status": "FEASIBLE",
+  "bound": 264352.69,
+  "binding": "R1"
+ },
+ {
+  "case": "x-302",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266262.36,
+  "status": "FEASIBLE",
+  "bound": 264154.32,
+  "binding": "R2"
+ },
+ {
+  "case": "x-303",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 267531.63,
+  "status": "FEASIBLE",
+  "bound": 266197.81,
+  "binding": "R1, R3"
+ },
+ {
+  "case": "x-304",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 267784.79,
+  "status": "FEASIBLE",
+  "bound": 264459.97,
+  "binding": "R1"
+ },
+ {
+  "case": "x-305",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270395.91,
+  "status": "FEASIBLE",
+  "bound": 264514.14,
+  "binding": "R1, R2"
+ },
+ {
+  "case": "x-306",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266013.73,
+  "status": "FEASIBLE",
+  "bound": 264469.75,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-307",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266950.5,
+  "status": "FEASIBLE",
+  "bound": 264149.72,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-308",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270364.29,
+  "status": "FEASIBLE",
+  "bound": 269216.44,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-309",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266002.43,
+  "status": "FEASIBLE",
+  "bound": 264241.44,
+  "binding": "R1"
+ },
+ {
+  "case": "x-310",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "lost_sales_max p9 w1 92 (reference 0, ignoring 184)",
+   "lost_sales_max p11 w2 620 (reference 0, ignoring 1241)"
+  ],
+  "reference": 267261.8,
+  "status": "FEASIBLE",
+  "bound": 265965.88,
+  "binding": "R1"
+ },
+ {
+  "case": "x-311",
+  "turn": 1,
+  "expect": "data_gap/question",
+  "notes": [
+   "guess differs from the plan before"
+  ]
+ },
+ {
+  "case": "x-311",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266823.81,
+  "status": "FEASIBLE",
+  "bound": 265462.26,
+  "binding": "R1"
+ },
+ {
+  "case": "x-401",
+  "turn": 1,
+  "expect": "data_gap/question",
+  "notes": [
+   "debatable",
+   "guess differs from the plan before"
+  ]
+ },
+ {
+  "case": "x-401",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266865.48,
+  "status": "FEASIBLE",
+  "bound": 265265.77,
+  "binding": "R1"
+ },
+ {
+  "case": "x-402",
+  "turn": 1,
+  "expect": "data_gap/question",
+  "notes": [
+   "plan before the question already obeys the guess"
+  ]
+ },
+ {
+  "case": "x-402",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266077.06,
+  "status": "FEASIBLE",
+  "bound": 264374.03,
+  "binding": "no"
+ },
+ {
+  "case": "x-403",
+  "turn": 1,
+  "expect": "data_gap/question",
+  "notes": [
+   "guess differs from the plan before"
+  ]
+ },
+ {
+  "case": "x-403",
+  "turn": 2,
+  "expect": "proposal/question/data_gap",
+  "notes": [],
+  "reference": 343818.23,
+  "status": "FEASIBLE",
+  "bound": 343661.74,
+  "binding": "R1"
+ },
+ {
+  "case": "x-404",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266589.59,
+  "status": "FEASIBLE",
+  "bound": 264741.26,
+  "binding": "R1"
+ },
+ {
+  "case": "x-404",
+  "turn": 2,
+  "expect": "question",
+  "notes": [
+   "guess differs from the plan before",
+   "infeasible proven: INFEASIBLE"
+  ]
+ },
+ {
+  "case": "x-404",
+  "turn": 3,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 268115.44,
+  "status": "FEASIBLE",
+  "bound": 266252.64,
+  "binding": "R2"
+ },
+ {
+  "case": "x-405",
+  "turn": 1,
+  "expect": "decline/question",
+  "notes": [
+   "infeasible proven: INFEASIBLE"
+  ]
+ },
+ {
+  "case": "x-405",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266569.88,
+  "status": "FEASIBLE",
+  "bound": 265025.4,
+  "binding": "R1"
+ },
+ {
+  "case": "x-406",
+  "turn": 1,
+  "expect": "question",
+  "notes": [
+   "debatable",
+   "guess differs from the plan before"
+  ]
+ },
+ {
+  "case": "x-406",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265771.41,
+  "status": "FEASIBLE",
+  "bound": 264469.97,
+  "binding": "R1"
+ },
+ {
+  "case": "x-407",
+  "turn": 1,
+  "expect": "decline/question",
+  "notes": [
+   "infeasible proven: INFEASIBLE"
+  ]
+ },
+ {
+  "case": "x-407",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265908.09,
+  "status": "FEASIBLE",
+  "bound": 264313.31,
+  "binding": "no"
+ },
+ {
+  "case": "x-408",
+  "turn": 1,
+  "expect": "question/data_gap/decline",
+  "notes": []
+ },
+ {
+  "case": "x-408",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 267025.84,
+  "status": "FEASIBLE",
+  "bound": 265222.79,
+  "binding": "R1"
+ },
+ {
+  "case": "x-409",
+  "turn": 1,
+  "expect": "decline/question",
+  "notes": [
+   "debatable"
+  ]
+ },
+ {
+  "case": "x-409",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266049.65,
+  "status": "FEASIBLE",
+  "bound": 264125.61,
+  "binding": "R1"
+ },
+ {
+  "case": "x-410",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 319371.33,
+  "status": "FEASIBLE",
+  "bound": 317527.93,
+  "binding": "R1"
+ },
+ {
+  "case": "x-410",
+  "turn": 2,
+  "expect": "question",
+  "notes": [
+   "guess differs from the plan before",
+   "infeasible proven: INFEASIBLE"
+  ]
+ },
+ {
+  "case": "x-410",
+  "turn": 3,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265748.9,
+  "status": "FEASIBLE",
+  "bound": 264083.99,
+  "binding": "R2"
+ },
+ {
+  "case": "x-501",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 265413.18,
+  "status": "FEASIBLE",
+  "bound": 264239.21,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-502",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266625.08,
+  "status": "FEASIBLE",
+  "bound": 265045.51,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-503",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "lost_sales_max p12 w2 98 (reference 0, ignoring 197)"
+  ],
+  "reference": 265834.09,
+  "status": "FEASIBLE",
+  "bound": 264499.8,
+  "binding": "R1"
+ },
+ {
+  "case": "x-504",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "debatable"
+  ],
+  "reference": 266081.67,
+  "status": "FEASIBLE",
+  "bound": 264131.7,
+  "binding": "R1"
+ },
+ {
+  "case": "x-505",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 268151.61,
+  "status": "FEASIBLE",
+  "bound": 265065.71,
+  "binding": "R1"
+ },
+ {
+  "case": "x-506",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "cost_max 268,943 (reference 268,275, ignoring the fee 269,611)"
+  ],
+  "reference": 268289.58,
+  "status": "FEASIBLE",
+  "bound": 266924.48,
+  "binding": "R1"
+ },
+ {
+  "case": "x-507",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 266178.18,
+  "status": "FEASIBLE",
+  "bound": 264178.24,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-508",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [
+   "debatable"
+  ],
+  "reference": 269652.59,
+  "status": "FEASIBLE",
+  "bound": 268336.48,
+  "binding": "R1"
+ },
+ {
+  "case": "x-L01",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 273284.77,
+  "status": "FEASIBLE",
+  "bound": 272728.38,
+  "binding": "R1"
+ },
+ {
+  "case": "x-L01",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 273304.54,
+  "status": "FEASIBLE",
+  "bound": 272756.53,
+  "binding": "no"
+ },
+ {
+  "case": "x-L01",
+  "turn": 3,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 273580.16,
+  "status": "FEASIBLE",
+  "bound": 272825.84,
+  "binding": "R3"
+ },
+ {
+  "case": "x-L01",
+  "turn": 4,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 274598.93,
+  "status": "FEASIBLE",
+  "bound": 272800.02,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-L01",
+  "turn": 5,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 277206.59,
+  "status": "FEASIBLE",
+  "bound": 273271.12,
+  "binding": "R5"
+ },
+ {
+  "case": "x-L01",
+  "turn": 6,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 276778.4,
+  "status": "FEASIBLE",
+  "bound": 274044.71,
+  "binding": "R7"
+ },
+ {
+  "case": "x-L01",
+  "turn": 7,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 277653.47,
+  "status": "FEASIBLE",
+  "bound": 274025.47,
+  "binding": "removal"
+ },
+ {
+  "case": "x-L01",
+  "turn": 8,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 278633.39,
+  "status": "FEASIBLE",
+  "bound": 275047.38,
+  "binding": "R8"
+ },
+ {
+  "case": "x-L01",
+  "turn": 9,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 279153.57,
+  "status": "FEASIBLE",
+  "bound": 276275.26,
+  "binding": "R9"
+ },
+ {
+  "case": "x-L01",
+  "turn": 10,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 279221.7,
+  "status": "FEASIBLE",
+  "bound": 276500.77,
+  "binding": "R10"
+ },
+ {
+  "case": "x-L02",
+  "turn": 1,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 269977.19,
+  "status": "FEASIBLE",
+  "bound": 268482.05,
+  "binding": "R1"
+ },
+ {
+  "case": "x-L02",
+  "turn": 2,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 269831.11,
+  "status": "FEASIBLE",
+  "bound": 268609.4,
+  "binding": "no"
+ },
+ {
+  "case": "x-L02",
+  "turn": 3,
+  "expect": "question",
+  "notes": [
+   "guess differs from the plan before",
+   "infeasible proven: INFEASIBLE"
+  ]
+ },
+ {
+  "case": "x-L02",
+  "turn": 4,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270213.1,
+  "status": "FEASIBLE",
+  "bound": 268927.32,
+  "binding": "R3"
+ },
+ {
+  "case": "x-L02",
+  "turn": 5,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270579.98,
+  "status": "FEASIBLE",
+  "bound": 268881.48,
+  "binding": "no"
+ },
+ {
+  "case": "x-L02",
+  "turn": 6,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270414.82,
+  "status": "FEASIBLE",
+  "bound": 269022.51,
+  "binding": "changes data"
+ },
+ {
+  "case": "x-L02",
+  "turn": 7,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270223.84,
+  "status": "FEASIBLE",
+  "bound": 268898.58,
+  "binding": "no"
+ },
+ {
+  "case": "x-L02",
+  "turn": 8,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 272424.21,
+  "status": "FEASIBLE",
+  "bound": 268714.09,
+  "binding": "R7"
+ },
+ {
+  "case": "x-L02",
+  "turn": 9,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 271466.68,
+  "status": "FEASIBLE",
+  "bound": 268510.8,
+  "binding": "removal"
+ },
+ {
+  "case": "x-L02",
+  "turn": 10,
+  "expect": "proposal",
+  "notes": [],
+  "reference": 270684.99,
+  "status": "FEASIBLE",
+  "bound": 269017.71,
+  "binding": "R8"
+ }
+]

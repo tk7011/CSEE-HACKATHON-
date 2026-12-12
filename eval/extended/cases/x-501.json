@@ -1,0 +1,409 @@
+{
+ "id": "x-501",
+ "level": 5,
+ "title": "A percentage price rise from a month",
+ "core": false,
+ "turns": [
+  {
+   "say": "Lotavana Foods raises all its prices by 8% from February.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265413.18,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "From week 5, every price of Lotavana Foods is 8% higher.",
+      "checks": []
+     }
+    ],
+    "data_changes": {
+     "price": [
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [5],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [6],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [7],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [8],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [9],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [10],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [11],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [12],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 1,
+       "weeks": [13],
+       "price": 1.728
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [5],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [6],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [7],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [8],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [9],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [10],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [11],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [12],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 2,
+       "weeks": [13],
+       "price": 1.89
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [5],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [6],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [7],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [8],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [9],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [10],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [11],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [12],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 5,
+       "weeks": [13],
+       "price": 1.2528
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [5],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [6],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [7],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [8],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [9],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [10],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [11],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [12],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 7,
+       "weeks": [13],
+       "price": 1.512
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [5],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [6],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [7],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [8],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [9],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [10],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [11],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [12],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 13,
+       "weeks": [13],
+       "price": 2.268
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [5],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [6],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [7],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [8],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [9],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [10],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [11],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [12],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 14,
+       "weeks": [13],
+       "price": 1.458
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [5],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [6],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [7],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [8],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [9],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [10],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [11],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [12],
+       "price": 2.052
+      },
+      {
+       "supplier": 1,
+       "product": 15,
+       "weeks": [13],
+       "price": 2.052
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

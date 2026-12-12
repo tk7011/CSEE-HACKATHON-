@@ -1,0 +1,40 @@
+{
+ "id": "x-109",
+ "level": 1,
+ "title": "Limit the number of orders",
+ "core": false,
+ "turns": [
+  {
+   "say": "Lotavana Foods charges a lot per order. Place at most 2 orders with them this quarter.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266577.61,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "At most 2 orders go to Lotavana Foods in weeks 1 to 13.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "orders",
+        "suppliers": [1],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "op": "<=",
+        "value": 2,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}
