@@ -374,6 +374,17 @@ def _one(name: str | None, kind: str, issues: list, understood: list) -> int | N
     return hits[0]["id"]
 
 
+def _data_field(data: dict, entity: str, ident: int, said: str) -> str:
+    """The data's own field for a field the model named ("shelf life" -> shelf_life_days): the one key of that
+    entity that starts with the said words, else the said words as a key."""
+    key = "_".join(said.lower().replace("-", " ").split())
+    fields = list((data.get(entity + "s") or {}).get(ident, {}))
+    if key in fields:
+        return key
+    hits = [f for f in fields if f.startswith(key)]
+    return hits[0] if len(hits) == 1 else key
+
+
 def _pct(ch: dict, issues: list) -> float | None:
     """The relative change in percent: +v (up), -v (down), v-100 (only v% remaining)."""
     v, d = ch.get("value"), ch.get("change")
@@ -420,7 +431,11 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
                     issues.append(_issue("missing_number", f"the new {ch.get('field') or 'value'} of "
                                                            f"{ch.get(entity)}", ["value"]))
                 continue
-            add("attribute", {"entity": entity, "id": ident, "field": str(ch["field"]).lower(), "value": ch["value"]})
+            field = _data_field(data, entity, ident, str(ch["field"]))
+            value = ch["value"]
+            if isinstance(value, float) and value.is_integer():
+                value = int(value)
+            add("attribute", {"entity": entity, "id": ident, "field": field, "value": value})
         elif kind in ("capacity", "capacity_pct"):
             w = _one(ch.get("warehouse"), "warehouse", issues, understood)
             if w is None:

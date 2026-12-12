@@ -30,6 +30,8 @@ from .extract import extract, repair
 from .files import read_files
 from .rowcheck import is_table, judge_tables
 from .timeagent import disagreement, judge_weeks
+from .translator import apply_derived, suppliers_fit, translate
+from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
 
@@ -154,6 +156,34 @@ def _inherit_scope(row: dict, old: dict | None, data: dict) -> dict:
     if old_sel.get("exclude") and "exclude" not in sel:
         sel["exclude"] = old_sel["exclude"]
     return {**row, "selector": sel}
+
+
+def _translated(text, quotes, sources, data, active_rules, deadline, verdicts, name_text, left, call,
+                pending=None) -> dict:
+    """Run the translator on the quotes that fit no rule type. Returns {"ops", "problems", "issues",
+    "understood", "notes"} for usable rows, {"gaps": [...]} when a needed data fact is 0 or missing,
+    {"cannot": reason} when the agent says the blocks can't express it, or {} when the call failed."""
+    try:
+        system = build_messages(text, {}, rules.load_names(), active_rules)[0]["content"]
+        out = translate(system, quotes, data, min(MODEL_CAP_S, left() - 10), call=call)
+    except Exception:
+        return {}
+    if out["result"] == "cannot":
+        return {"cannot": out.get("how") or "no rule type can express it"}
+    rows = [{**r, "_translated": True} for r in out["rows"]]
+    rows, problems, gaps = apply_derived(rows, out.get("derived") or [], data)
+    if gaps:
+        return {"gaps": gaps}
+    if problems:
+        return {}
+    t_ops, t_problems, t_issues, t_understood, _ = _evaluate(
+        {"intent": "rules", "rows": rows, "targets": []}, sources, text, data, active_rules, deadline, verdicts,
+        name_text)
+    if t_problems or not t_ops:
+        return {}
+    how = out.get("how") or ""
+    return {"ops": t_ops, "problems": [], "issues": t_issues, "understood": t_understood,
+            "notes": [f"I expressed '{q}' with the rule types we have: {how}" for q in quotes[:1]] if how else []}
 
 
 def _norm(text: str) -> str:
@@ -324,7 +354,8 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             ops.append({"op": "remove", "rule_id": row["target"]})
             continue
         if row.get("type") == "unsupported":
-            issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": []})
+            issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": [],
+                           "quote": quote})
             continue
         if row.get("type") == "data_change":
             differ = disagreement(row, (times or {}).get(_norm(quote)))
@@ -347,9 +378,17 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         if differ:
             issues.append({"kind": "time_disagree", "detail": differ, "names": [quote]})
             continue
+        derived = set(row.get("_derived") or [])
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
-                     number_problems(row, quote)]
-        problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
+                     number_problems(row, quote) if path not in derived]
+        if row.get("_translated"):      # names the translator added (the other suppliers): checked in the data
+            problems += [f"{where}: {p}" for p in suppliers_fit(row, data)]
+            made = {"supplier_names"} | set(row.get("_code_names") or [])
+            scope_problems = [p for p in ungrounded_scope({**row, "selector": {
+                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, sources)]
+            problems += [f"{where}: {p}" for p in scope_problems]
+        else:
+            problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
         if action == "replace":
             row = _inherit_scope(row, active.get(row.get("target")), data)
         rule, row_issues, names = row_to_rule(row, data, text)
@@ -603,11 +642,35 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                                                                        and _overlaps(op["rule"], d["rule"]))
                                                for op in ops)]
         ops = drafts + ops
+        if pending.get("translate"):    # a rule we could only express once a data fact is known: express it now
+            found = _translated(pending.get("original_text") or text, pending["translate"], sources, changed_data,
+                                active_rules, deadline, verdicts, name_text, left, call)
+            ops = ops + (found.get("ops") or [])
         ops = sorted(ops, key=lambda op: not (op["op"] == "add" and op["rule"]["type"] == "data_change"))
     elif pending and (pending.get("questions_asked") or 0) >= 2 and (pending.get("literal_ops") or drafts):
         # The planner answers at most two questions per turn: never a third one, take the literal reading.
         return _proposal(drafts + (pending.get("literal_ops") or []), understood, active_rules, notes)
 
+    # Translator (step 2): a rule that fits no type directly gets one try with the existing building blocks.
+    unsupported = [i for i in issues if i["kind"] == "unsupported" and i.get("quote")]
+    if unsupported and not problems and left() > REPAIR_MIN_S:
+        found = _translated(text, [i["quote"] for i in unsupported], sources, data, active_rules, deadline, verdicts,
+                            name_text, left, call)
+        if found.get("gaps"):
+            g_text, cause, missing = gap_answer(found["gaps"])
+            keep = drafts + ops
+            return {"type": "data_gap", "text": g_text, "ops": [], "cause": cause,
+                    "pending": {**_pending(text, g_text, pending, files, keep), "missing": missing,
+                                "translate": [i["quote"] for i in unsupported]}}
+        if found.get("ops") is not None:
+            ops = ops + found["ops"]
+            issues = [i for i in issues if i not in unsupported] + found["issues"]
+            problems = problems + found["problems"]
+            understood = understood + found["understood"]
+            notes = notes + found["notes"]
+        elif found.get("cannot"):
+            for i in unsupported:
+                i["detail"] = f"{i['detail']} ({found['cannot']})"
     if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not ops:
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
