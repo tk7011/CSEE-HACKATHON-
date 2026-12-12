@@ -405,7 +405,15 @@ _AS_WRITTEN = re.compile(r"^\W*(please\W+)?(just\W+)?(apply|use|take|keep|go wit
                          r"(wrote|written|stated)\b[^.?!]{0,10}[.!]?\W*$", re.I)
 
 
-def _proposal(ops: list[dict], understood, active_rules, notes) -> dict:
+def _proposal(ops: list[dict], understood, active_rules, notes, data: dict | None = None) -> dict:
+    if data is not None:
+        ops, dropped = _valid_only(ops, data)
+        notes = list(notes) + dropped
+        if not ops:
+            q = ("I couldn't make a valid rule from this: " + " ".join(dropped) +
+                 " Could you say which products it is for?")
+            return {"type": "question", "text": q, "ops": [], "cause": {"kind": "ambiguous", "mention": [],
+                                                                         "evidence": q}}
     return {"type": "proposal", "text": reply.proposal(ops, understood, active_rules, notes), "ops": ops}
 
 
@@ -440,16 +448,36 @@ def _reresolved(ops: list[dict], data: dict) -> list[dict]:
     for op in ops:
         sel = (op.get("rule") or {}).get("scope", {}).get("selector") if op["op"] == "add" else None
         if sel:
-            ids, problems = rules.resolve_selector(sel, data)
-            if not problems:
-                rule = {**op["rule"], "scope": {**op["rule"]["scope"],
-                                                **{k: v for k, v in ids.items() if k in ("products", "suppliers",
-                                                                                         "warehouses")}}}
-                rule["description"] = rules.describe(rule)
-                rule["label"] = rules.label_of({k: v for k, v in rule.items() if k != "label"})
-                op = {"op": "add", "rule": rule}
+            try:
+                ids, problems = rules.resolve_selector(sel, data)
+                new_ids = {k: v for k, v in ids.items() if k in ("products", "suppliers", "warehouses")}
+                if not problems and new_ids.get("products") != []:      # never re-resolve to "no product"
+                    rule = {**op["rule"], "scope": {**op["rule"]["scope"], **new_ids}}
+                    rule["description"] = rules.describe(rule)
+                    rule["label"] = rules.label_of({k: v for k, v in rule.items() if k != "label"})
+                    op = {"op": "add", "rule": rule}
+            except Exception:           # keep the rule as it was (live 15:01: a crash here lost the turn)
+                pass
         out.append(op)
     return out
+
+
+def _valid_only(ops: list[dict], data: dict) -> tuple[list[dict], list[str]]:
+    """Last guard before a proposal: a rule that doesn't validate (e.g. a kept rule that selects no product) is
+    left out and named, instead of sending a proposal the service has to reject (a decline costs the turn)."""
+    keep, notes = [], []
+    for op in ops:
+        if op["op"] == "add":
+            try:
+                bad = rules.validate_rule(op["rule"], data)
+            except Exception as error:
+                bad = [type(error).__name__]
+            if bad:
+                quote = ((op["rule"].get("source") or {}).get("quote") or op["rule"].get("description") or "")
+                notes.append(f"I left out '{quote}': {bad[0]}.")
+                continue
+        keep.append(op)
+    return keep, notes
 
 
 def _parse(text, files, active_rules, db_path, pending, history, call, started) -> dict:
@@ -574,7 +602,9 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         return careful
     removed = {op["rule_id"] for op in ops if op["op"] == "remove"}
     staying = [r for r in active_rules if r.get("id") not in removed]
-    return _proposal(ops, understood, active_rules, notes + binding_notes(ops, staying))
+    now = rules.apply_rule_changes(data, [op["rule"] for op in ops if op["op"] == "add"
+                                          and op["rule"]["type"] == "data_change"])
+    return _proposal(ops, understood, active_rules, notes + binding_notes(ops, staying), now)
 
 
 def _careful(text, ops, active_rules, data, doubts, db_path, pending, files, left, call) -> dict | None:

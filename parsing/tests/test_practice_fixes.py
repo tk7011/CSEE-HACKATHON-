@@ -173,3 +173,22 @@ def test_reply_restating_the_kept_rule_keeps_the_rule_we_asked_about():
     out = parse("Mekoralis is Vietnamese.", [], [], DB, pending=first["pending"], _call=fake(t2))
     days = sorted(r["params"]["days"] for r in adds(out) if r["type"] == "stock_min")
     assert days == [14, 21], (asked, kept, days)
+
+
+# ---- live 15:01: a kept rule that re-resolves to no product must not crash the turn
+
+def test_kept_rule_that_selects_nothing_is_left_out_not_a_crash():
+    nothing = {"op": "add", "rule": {"type": "stock_min", "description": "x", "label": "x",
+               "source": {"kind": "planner", "text": "", "file": None, "quote": "20 days for Zebra things"},
+               "scope": {"suppliers": None, "products": [], "warehouses": None, "weeks": None,
+                         "selector": {"product_name_contains": ["zebra"]}}, "params": {"days": 20}}}
+    pending = {"original_text": FIRST, "question": "q", "questions_asked": 1, "files": [], "options": [],
+               "literal_ops": [nothing], "draft_ops": [], "missing": []}
+    t2 = _table([_row("data_change", "Mekoralis is Vietnamese",
+                      changes=[_change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")]),
+                 VIET], reply="value")
+    out = parse("Mekoralis is Vietnamese. Hold three weeks of stock for everything we source from Vietnam.", [], [],
+                DB, pending=pending, _call=fake(t2))
+    assert out["type"] == "proposal", out["text"]
+    assert "20 days for Zebra things" in out["text"]
+    assert all(r["scope"]["products"] != [] for r in adds(out))
