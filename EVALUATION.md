@@ -46,6 +46,7 @@ Latest first. Full history with notes: `eval/scores.md`.
 
 | Date | Commit | Examples | Reworded | Failed calls | Docker | What changed |
 |---|---|---|---|---|---|---|
+| 2026-12-12 | main 35acbae + `parser/slice-1` c35edf9 (test merge 77a6a1e) | **95.3%** | – | 0 | no (Iram's Windows PC, real key, 15 s per solve) | First end-to-end run with the real parser (slice 3) and the real solver (PRs 22, 24). Every turn got the expected answer type; points lost on cost only |
 | 2026-12-11 | 7d4bfed | 11.1% | 3.7% | 0 | no | Baseline: stub parser (answers only the exact example wording) + stub solver (ignores rules) |
 | 2026-12-11 | service hardening | 11.1% | – | 0 | yes, 4 CPUs / 6 GB | `/health` in 0.9 s, solve 55 s, whole run 56 s |
 | 2026-12-11 | first commit | 3.7% | – | 0 | no | Stubs, startup 4.5 min |
@@ -55,7 +56,14 @@ Why the reworded baseline is lower: the stub parser recognises the example sente
 
 ## 4. Where it fails and why
 
-_TODO once the real parser and solver land._ For each failing turn, `run_eval.py --set reworded` prints the
+**First real run (2026-12-12, 95.3%, 15 s per solve).** All 33 turns got the expected answer type (proposal,
+question, data gap or decline) and every plan obeyed its rules. The points lost are all on cost (score below 1.0 on
+"plan correct" turns): ex-06 0.74, ex-15 0.73, ex-16 turns 4–6 0.70–0.74 and turns 7–10 0.82–0.86, ex-12 turn 3 0.91.
+Cause: the solve was capped at 15 s for this run; in a cloud test (stub parser proposals, real solver) ex-01/02/03 scored
+3/3 at 60 s (main's default), ex-01/02/03/04/06 94.9% at 15 s and ex-01/02/03/06 83.2% at 2 s. Still to do: the same run at 45–60 s, and the reworded
+and extended sets with the real parts.
+
+For each failing turn, `run_eval.py --set reworded` prints the
 reworded sentence next to the original. Group the failures here by cause:
 
 | Cause | Cases / wordings | Why | Fix or accepted limit |
@@ -74,12 +82,13 @@ Measured inside Docker with `--cpus=4 --memory=6g` (the final test's limits):
 | Step | Budget | Measured |
 |---|---|---|
 | Startup to `/health` 200 | 300 s | 0.9 s (cached basic plan) |
-| `parse()` incl. model calls | 110 s (LLM client deadline 90 s) | _TODO with the real parser_ |
-| `solve()` | ≤ 120 s, target ≤ 60 s | 55 s (kit planner, no rules) |
-| `/message` total | 270 s | _TODO_ |
-| All example cases | 120 min | 56 s with stubs; _TODO_ |
+| `parse()` incl. model calls | 110 s (LLM client deadline 90 s) | 5–17 s (real parser, real key, Windows PC, 2026-12-12) |
+| `solve()` | `SOLVE_TIME_LIMIT_S`, default 60 s (was 120) | the real solver uses the whole cap: 15.0 s at 15 s, 60.0 s at 60 s |
+| `/message` total | 270 s | max 31.9 s at a 15 s cap (parse + solve) |
+| All example cases | 120 min | ~19 min at a 15 s cap (33 turns) |
 
-Rough check for the final test: ~66 turns × (≈10 s parse + ≈55 s solve) ≈ 72 minutes, inside 120 but not by much
+Final test at the measured rates: ~66 turns × (≈8 s parse + cap) ≈ 25 min at 15 s, ≈ 42 min at 30 s, ≈ 75 min at
+60 s. Older estimate: ~66 turns × (≈10 s parse + ≈55 s solve) ≈ 72 minutes, inside 120 but not by much
 if solves with many rules get slower. That is why the solver target is 60 s.
 
 ## 6. Known limits (by design)
