@@ -177,16 +177,10 @@
   .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 50%; }
   .iconbtn.on { background: var(--s3); color: var(--ink); }
   .send { padding: 9px 18px; }
-  .composer .note { color: var(--faint); font-size: 12.5px; margin-top: 7px; text-align: center; }
-  /* the paperclip menu: upload a file, or pick one of the example documents */
-  .attachmenu { position: absolute; left: 0; bottom: calc(100% - 4px); z-index: 25; width: min(360px, 100%); background: var(--s2); border: 1px solid var(--line2);
-                border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
-  .attachmenu .eyebrow { padding: 8px 10px 4px; display: block; }
-  .attachmenu button { width: 100%; border: 0; background: none; border-radius: 10px; padding: 8px 10px; justify-content: flex-start; text-align: left; white-space: normal; }
-  .attachmenu button:hover:not(:disabled) { background: var(--s3); }
-  .attachmenu button svg.i { color: var(--accent-text); width: 16px; height: 16px; }
-  .attachmenu button small { display: block; color: var(--faint); font-size: 12px; }
-  .attachmenu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+  .composer .note { color: var(--faint); font-size: 12.5px; margin-top: 8px; text-align: center; }
+  .key { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .key > span { display: inline-flex; align-items: center; gap: 6px; } .key > span > span { color: var(--muted); }
+  .key i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   .quotes { margin-top: 10px; display: grid; gap: 8px; }
   .quotes blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: 14px; }
   .quotes blockquote .eyebrow { display: flex; gap: 6px; align-items: center; margin-bottom: 3px; font-size: 10.5px; }
@@ -428,15 +422,14 @@
       <div class="examples" id="examples" aria-label="Templates"></div>
       <div class="fillnote hidden" id="fillnote">Fill in the highlighted [blanks] first. Tab jumps to the next one.</div>
       <div class="chips" id="chips"></div>
-      <div class="attachmenu hidden" id="attachMenu" role="menu"></div>
       <div class="inputrow">
-        <button class="iconbtn" id="attachBtn" title="Attach a policy, email, notes or list" aria-label="Attach a file" aria-haspopup="menu">
+        <button class="iconbtn" id="attachBtn" title="Attach a policy, email, notes or list" aria-label="Attach a file">
           <svg class="i" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>
         <input type="file" id="fileInput" multiple accept=".txt,.eml,.csv,.pdf" class="hidden">
         <textarea id="text" rows="1" placeholder="Tell Agnes a rule, the way you'd tell a colleague…" aria-label="Your message"></textarea>
         <button class="primary send" id="sendBtn"><span>Send</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
       </div>
-      <div class="note">Nothing changes in the plan until you press Approve.</div>
+      <div class="note key" id="answerKey" aria-label="Colour key for Agnes's answers"></div>
     </div>
   </section>
 
@@ -583,45 +576,29 @@ const KIND = {
 // Templates: the four kinds of message Agnes handles. No numbers or names on purpose: the [blanks] are for the
 // planner to fill in (clicking one puts it in the box and selects the first blank; Tab jumps to the next).
 const TEMPLATES = [
-  { tag: "proposal", short: "Safety stock", text: "Keep at least [number] days of stock of [product or category] in [warehouse]." },
-  { tag: "proposal", short: "Supplier closure", text: "Don't order anything from [supplier] in weeks [number] to [number]." },
-  { tag: "proposal", short: "Order sizes", text: "Order [product] from [supplier] only in multiples of [number] units." },
-  { tag: "question", short: "Something unclear", text: "Don't let our stock of [product or category] get too high." },
-  { tag: "decline", short: "Something impossible", text: "We must never lose a single sale of [product], starting in week [number]." },
-  { tag: "data_gap", short: "Missing data", text: "Only buy [category] from suppliers based in [country]." },
+  { short: "Minimum stock", text: "Keep at least [number] days of stock of [product or category]." },
+  { short: "Maximum stock", text: "Never hold more than [number] days of stock of [product or category]." },
+  { short: "Supplier closure", text: "Don't order anything from [supplier] in weeks [number] to [number]." },
+  { short: "Order multiples", text: "Order [product] from [supplier] only in multiples of [number] units." },
+  { short: "Minimum order", text: "Every order of [product] must be at least [number] units." },
+  { short: "Spending limit", text: "Spend at most [amount] EUR per [week or month] with [supplier]." },
 ];
 const BLANK = /\[[^\]\n]{1,40}\]/;
 const BLANKS = /\[[^\]\n]{1,40}\]/g;
 
-const DOCS = [{"name": "brenkhof_thread.eml", "label": "Email thread", "text": "Please read this thread with Brenkhof and make sure the plan follows what they wrote.", "b64": "RnJvbTogSGVucmlrIFZvc3MgPGgudm9zc0BicmVua2hvZi5leGFtcGxlPgpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUkU6IFJFOiBQcmljZSBsaXN0IDIwMjcgLyBsYWJlbHMgLyB0cmFkZSBmYWlyCkRhdGU6IE1vbiwgMDQgSmFuIDIwMjcgMDg6MTI6MDAgKzAwMDAKQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluOyBjaGFyc2V0PSJ1dGYtOCIKQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQpNSU1FLVZlcnNpb246IDEuMAoKSGVsbG8gSnVsZSwKCnRoYW5rIHlvdSwgdGhlIGNvcnJlY3RlZCBpbnZvaWNlIDIwMjYtMTE4NzMgaXMgaW4gdGhlIG1haWwgdG9kYXkuIE91ciBhY2NvdW50PQppbmcgZm91bmQgdGhlIGVycm9yOiB0aGUgZnJlaWdodCBsaW5lIHdhcyBvbiBpdCB0d2ljZS4KCk9uZSBtb3JlIHBvaW50IGZyb20gb3VyIHNpZGUsIGJlY2F1c2UgaXQgY2FtZSB1cCBpbiBvdXIgcGxhbm5pbmcgbWVldGluZyBvbiBGPQpyaWRheTogb3VyIHBsYW50IGluIEthc3NlbCBpcyBjbG9zZWQgZm9yIG1haW50ZW5hbmNlIGZyb20gTW9uZGF5IDI1IEphbnVhcnkgdD0KbyBTdW5kYXkgNyBGZWJydWFyeSAyMDI3LiBXZSByZXBsYWNlIHRoZSBtYWluIGZpbGxpbmcgbGluZS4gSW4gdGhlc2UgdHdvIHdlZWs9CnMgd2UgY2Fubm90IGFjY2VwdCBvciBwcm9jZXNzIGFueSBvcmRlcnMsIGZvciBubyBwcm9kdWN0LiBPcmRlcnMgdGhhdCByZWFjaCB1PQpzIGJlZm9yZSAyNSBKYW51YXJ5IHNoaXAgYXMgbm9ybWFsLCBhbmQgY29uZmlybWVkIGRlbGl2ZXJpZXMgYXJlIG5vdCBhZmZlY3RlZC4KCkkgaG9wZSB0byBzZWUgeW91IGF0IHRoZSBmYWlyLiBPdXIgc3RhbmQgaXMgaW4gaGFsbCA0IGFnYWluLgoKQmVzdCByZWdhcmRzCkhlbnJpayBWb3NzCktleSBBY2NvdW50IE1hbmFnZXIsIEJyZW5raG9mIFByb2R1a3Rpb24KCi0tLS0tT3JpZ2luYWwgTWVzc2FnZS0tLS0tCkZyb206IEp1bGUgVGFubmVyIDxqLnRhbm5lckBxdWVsbGZlbGQuZXhhbXBsZT4KU2VudDogV2VkbmVzZGF5LCAzMCBEZWNlbWJlciAyMDI2IDE2OjQwClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFJFOiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKSGkgSGVucmlrLAoKdGhhbmtzIGZvciB0aGUgcHJpY2UgbGlzdC4gSSBjaGVja2VkIGl0IGFnYWluc3Qgb3VyIHN5c3RlbSBhbmQgZm91bmQgbm8gZGlmZmU9CnJlbmNlcywgc28gbm90aGluZyBjaGFuZ2VzIGZvciB1cyBpbiAyMDI3LiBHb29kIG5ld3MuCgpMYWJlbHM6IG91ciB3YXJlaG91c2UgaW4gTXVuaWNoIGFza3MgaWYgeW91IGNhbiBwcmludCB0aGUgYmVzdC1iZWZvcmUgZGF0ZSBpbj0KIGEgbGFyZ2VyIGZvbnQgb24gdGhlIHBhbGxldCBsYWJlbC4gVGhlIHNjYW5uZXJzIHRoZXJlIGFyZSBvbGQuIE5vIGh1cnJ5LgoKSW52b2ljZSAyMDI2LTExODczIGhhcyB0aGUgZnJlaWdodCB0d2ljZSwgSSB0aGluay4gQ2FuIHlvdSBjaGVjaz8KClRyYWRlIGZhaXI6IE9rYW4gYW5kIEkgY29tZSBvbiB0aGUgc2Vjb25kIGRheS4gU2VsaW4gY2Fubm90IG1ha2UgaXQuCgpIYXBweSBuZXcgeWVhcgpKdWxlCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClNlbnQ6IE1vbmRheSwgMjEgRGVjZW1iZXIgMjAyNiAwOTowMwpUbzogSnVsZSBUYW5uZXIgPGoudGFubmVyQHF1ZWxsZmVsZC5leGFtcGxlPgpTdWJqZWN0OiBSRTogUHJpY2UgbGlzdCAyMDI3IC8gbGFiZWxzIC8gdHJhZGUgZmFpcgoKRGVhciBKdWxlLAoKYXR0YWNoZWQgeW91IGZpbmQgdGhlIHByaWNlIGxpc3QgZm9yIDIwMjcuIEFzIGFncmVlZCBpbiBhdXR1bW4sIGFsbCBwcmljZXMgc3Q9CmF5IGFzIHRoZXkgYXJlLgoKUGxlYXNlIG5vdGUgdGhhdCBteSBjb2xsZWFndWUgQnJpdHRhIEFuc2VsbSB0YWtlcyBvdmVyIG9yZGVyIHByb2Nlc3NpbmcgZnJvbSA9CkphbnVhcnkuIFlvdSBjYW4gc3RpbGwgd3JpdGUgdG8gbWUgZm9yIGFsbCBjb21tZXJjaWFsIHRvcGljcy4KCllvdSBhbHNvIGdldCB0d28gdGlja2V0cyBmb3IgdGhlIHRyYWRlIGZhaXIgaW4gTWFyY2ggZnJvbSB1cy4gVGVsbCBtZSB0aGUgbmFtPQplcyBhbmQgSSByZWdpc3RlciB5b3UuCgpNZXJyeSBDaHJpc3RtYXMgdG8gdGhlIHdob2xlIHRlYW0KSGVucmlrCgotLS0tLU9yaWdpbmFsIE1lc3NhZ2UtLS0tLQpGcm9tOiBKdWxlIFRhbm5lciA8ai50YW5uZXJAcXVlbGxmZWxkLmV4YW1wbGU+ClNlbnQ6IFRodXJzZGF5LCAxNyBEZWNlbWJlciAyMDI2IDExOjI3ClRvOiBIZW5yaWsgVm9zcyA8aC52b3NzQGJyZW5raG9mLmV4YW1wbGU+ClN1YmplY3Q6IFByaWNlIGxpc3QgMjAyNyAvIGxhYmVscyAvIHRyYWRlIGZhaXIKCkhlbGxvIEhlbnJpaywKCmNvdWxkIHlvdSBzZW5kIG1lIHlvdXIgcHJpY2UgbGlzdCBmb3IgMjAyNyBiZWZvcmUgdGhlIGhvbGlkYXlzPyBPdXIgZmluYW5jZSB0PQplYW0gY2xvc2VzIHRoZSBidWRnZXQgdGhpcyB3ZWVrLgoKQW5kIGRvIHlvdSBhbHJlYWR5IGtub3cgeW91ciBkYXRlcyBmb3IgdGhlIHRyYWRlIGZhaXI/CgpUaGFua3MgYW5kIGJlc3QgcmVnYXJkcwpKdWxlIFRhbm5lcgpTdXBwbHkgUGxhbm5pbmcsIFF1ZWxsZmVsZCBIYW5kZWwgR21iSAo="}, {"name": "purchasing_policy_2027.pdf", "label": "Policy PDF", "text": "Attached is our new purchasing policy. Apply the stock rules from it.", "b64": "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"}, {"name": "operations_meeting_notes.txt", "label": "Meeting notes", "text": "These are the notes of Monday's operations meeting. Please put the decision about Siamelle into the plan.", "b64": "T1BFUkFUSU9OUyBNRUVUSU5HIC0gTk9URVMKTW9uZGF5IDQgSmFudWFyeSAyMDI3LCAwOTozMCB0byAxMDoyNSwgcm9vbSBFbGJlIGFuZCB2aWRlbwpQcmVzZW50OiBPa2FuIEJyYW5kdCAoSGVhZCBvZiBTdXBwbHkgQ2hhaW4pLCBKdWxlIFRhbm5lciAoU3VwcGx5IFBsYW5uaW5nKSwgU2VsaW4gQWJyZWNodCAoRmluYW5jZSksCiAgICAgICAgIEJlcm5kIEthbGx3ZWl0IChXYXJlaG91c2UgSGFtYnVyZyksIFJvc2EgSW1ob2YgKFdhcmVob3VzZSBNdW5pY2gsIGJ5IHZpZGVvKQpOb3RlczogSnVsZQoKMS4gU3RhcnQgb2YgdGhlIHllYXIKICAgLSBFdmVyeWJvZHkgaXMgYmFjay4gT2thbiB0aGFua3MgdGhlIHdhcmVob3VzZXMgZm9yIHRoZSBzdG9jayBjb3VudCBpbiBEZWNlbWJlci4gVGhlIGRpZmZlcmVuY2UgaW4KICAgICBIYW1idXJnIHdhcyAwLjYgcGVyY2VudCwgaW4gTXVuaWNoIDAuOSBwZXJjZW50LiBObyBhY3Rpb24uCiAgIC0gVGhlIG5ldyB3b3JraW5nLXRpbWUgbW9kZWwgaW4gSGFtYnVyZyBzdGFydHMgb24gMSBGZWJydWFyeS4gQmVybmQgc2VuZHMgdGhlIHNoaWZ0IHBsYW4gYnkgRnJpZGF5LgoKMi4gRm9ya2xpZnRzIE11bmljaAogICAtIE9uZSBvZiB0aGUgdGhyZWUgZm9ya2xpZnRzIGluIE11bmljaCBpcyBzdGlsbCBpbiByZXBhaXIuIFJvc2EgZXhwZWN0cyBpdCBiYWNrIGluIHRoZSB3ZWVrIG9mIDE4IEphbnVhcnkuCiAgIC0gVW50aWwgdGhlbiwgdW5sb2FkaW5nIHRha2VzIGxvbmdlciBpbiB0aGUgYWZ0ZXJub29uLiBSb3NhIGFza3MgdGhlIGNhcnJpZXJzIHRvIGNvbWUgYmVmb3JlIDEzOjAwLgogICAtIE5vIGVmZmVjdCBvbiBwbGFubmluZy4KCjMuIENvbXBsYWludCBmcm9tIFZlbmRpbW9yYQogICAtIFZlbmRpbW9yYSBjb21wbGFpbmVkIGFib3V0IHR3byBkYW1hZ2VkIHBhbGxldHMgb2YgT2F0IERyaW5rIGluIERlY2VtYmVyLiBQaG90b3MgYXJlIGluIHRoZSB0aWNrZXQuCiAgIC0gU2VsaW4gaGFzIHNlbnQgdGhlIGNyZWRpdCBub3RlLiBCZXJuZCBjaGVja3MgaG93IHRoZSBwYWxsZXRzIHdlcmUgd3JhcHBlZC4KCjQuIFNpYW1lbGxlIE5hdHVyYWxzOiBwYWxsZXRzCiAgIC0gU2lhbWVsbGUgdG9sZCB1cyBpbiBEZWNlbWJlciB0aGF0IGJyb2tlbiBwYWxsZXRzIGNhdXNlIG1vc3Qgb2YgdGhlaXIgc2hpcHBpbmcgZGFtYWdlLiBUaGV5IHBhY2sgYWxsCiAgICAgcHJvZHVjdHMgb24gcGFsbGV0cyBvZiA2MDAgdW5pdHMuCiAgIC0gRGlzY3Vzc2lvbjogbWl4ZWQgYW5kIGhhbGYgcGFsbGV0cyB3ZXJlIGNvbnZlbmllbnQgZm9yIHVzLCBidXQgdGhlIGRhbWFnZSByYXRlIGlzIGNsZWFybHkgaGlnaGVyLgogICAtIERFQ0lTSU9OOiBmcm9tIG5vdyBvbiB3ZSBvcmRlciBmcm9tIFNpYW1lbGxlIE5hdHVyYWxzIGluIGZ1bGwgcGFsbGV0cyBvbmx5LiBPbmUgcGFsbGV0IGhhcyA2MDAgdW5pdHMsCiAgICAgZm9yIGV2ZXJ5IHByb2R1Y3QuIFNvIGVhY2ggb3JkZXIgbGluZSB0byBTaWFtZWxsZSBpcyA2MDAsIDEsMjAwLCAxLDgwMCB1bml0cyBhbmQgc28gb24uCiAgIC0gT3duZXI6IEp1bGUgKHBsYW5uaW5nKS4gU3RhcnQ6IG5vdy4KCjUuIFNhZmV0eSBzdG9jayBmb3Igc25hY2tzIChpZGVhKQogICAtIFNhbGVzIGFza2VkIHdoZXRoZXIgd2Ugc2hvdWxkIGhvbGQgbW9yZSBzYWZldHkgc3RvY2sgZm9yIHNuYWNrcyBiZWNhdXNlIG9mIHRoZSBzcHJpbmcgcHJvbW90aW9ucy4KICAgLSBTZWxpbiBpcyBhZ2FpbnN0IGl0IHdpdGhvdXQgbnVtYmVycy4gT2thbiB3YW50cyB0byBzZWUgdGhlIGxvc3Qgc2FsZXMgb2YgbGFzdCBzcHJpbmcgZmlyc3QuCiAgIC0gTm8gZGVjaXNpb24uIEp1bGUgYnJpbmdzIG51bWJlcnMgdG8gdGhlIG1lZXRpbmcgaW4gQXByaWwuCgo2LiBJbnRlcm4KICAgLSBNYWx0ZSBGcmllZHJpY2hzIHN0YXJ0cyBvbiAxIEZlYnJ1YXJ5IGluIFN1cHBseSBQbGFubmluZyBmb3Igc2l4IG1vbnRocy4gSnVsZSBwcmVwYXJlcyB0aGUgbGFwdG9wCiAgICAgcmVxdWVzdCBhbmQgdGhlIGZpcnN0IHR3byB3ZWVrcy4KCjcuIE90aGVyCiAgIC0gVGhlIGNvZmZlZSBtYWNoaW5lIG9uIHRoZSBzZWNvbmQgZmxvb3IgaXMgcmVwbGFjZWQgbmV4dCB3ZWVrLgogICAtIE5leHQgbWVldGluZzogTW9uZGF5IDExIEphbnVhcnksIDA5OjMwLgo="}, {"name": "minimum_stock_list.csv", "label": "Stock list (CSV)", "text": "The warehouse team keeps this list of minimum stock levels. Apply the minimums that are approved.", "b64": "UHJvZHVjdCxXYXJlaG91c2UsTWluaW11bSB1bml0cyxTdGF0dXMsT3duZXIsQ29tbWVudApPYXQgRHJpbmsgMSBsLEhhbWJ1cmcsNjAwLGFwcHJvdmVkLEIuIEthbGx3ZWl0LG5ldyBsaXN0aW5nIGF0IE5vcmRrb3JiYQpPYXQgRHJpbmsgMSBsLE11bmljaCw0MDAsYXBwcm92ZWQsUi4gSW1ob2YsClNoYW1wb28gMzAwIG1sLEhhbWJ1cmcsMzUwLGRyYWZ0LE8uIEJyYW5kdCx3YWl0aW5nIGZvciBTYWxlcyAtIGRvIG5vdCB1c2UgeWV0ClRvb3RocGFzdGUgNzUgbWwsTXVuaWNoLDI1MCxhcHByb3ZlZCxSLiBJbWhvZixwcm9tb3Rpb24gYXQgS29vcGVsaW8KTGF1bmRyeSBEZXRlcmdlbnQgMSBsLE11bmljaCwzMDAsY2FuY2VsbGVkLFIuIEltaG9mLG5vIGxvbmdlciBuZWVkZWQK"}];
-const DOC_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>';
-const UPLOAD_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg>';
-// The paperclip menu: a file from the computer, or one of the example documents (attached, with a suggested
-// message in the box; nothing is sent until the planner presses Send).
-function renderAttachMenu() {
-  $("attachMenu").innerHTML = `<button data-upload="1" role="menuitem">${UPLOAD_ICON}<span>Upload a file<small>.txt, .eml, .csv or .pdf</small></span></button><hr>
-    <span class="eyebrow">Example documents</span>${DOCS.map((d, i) => `<button data-doc="${i}" role="menuitem">${DOC_ICON}<span>${esc(d.label)}<small>${esc(d.name)}</small></span></button>`).join("")}`;
-}
-function toggleAttachMenu(show) {
-  const m = $("attachMenu"), hide = show === undefined ? !m.classList.contains("hidden") : !show;
-  m.classList.toggle("hidden", hide); $("attachBtn").classList.toggle("on", !hide);
-}
-function attachDoc(i) {
-  const d = DOCS[i]; if (!d || busy) return;
-  files = [{ name: d.name, content_base64: d.b64, size: Math.round(d.b64.length * 3 / 4) }];
-  renderChips(); toggleAttachMenu(false);
-  const t = $("text"); if (!t.value.trim()) t.value = d.text;
-  autosize(); t.focus();
-}
 const blanksHtml = (text) => esc(text).replace(/\[([^\]]+)\]/g, '<span class="blank">$1</span>');
 function welcome() {
   return `<div class="welcome"><h2>Which rule should the plan follow?</h2>
     <p>Tell me the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p></div>`;
 }
-// Six small templates above the box; the dot colour says which answer it shows (blue = a rule, amber = a
-// question, red = impossible, orange = missing data).
+// Six common ways to say a rule, as small buttons above the box. The colour key for the four kinds of answer
+// sits under the box (renderKey).
 function renderTemplates() {
-  $("examples").innerHTML = TEMPLATES.map((x, i) => `<button data-template="${i}" title="${esc(x.text)}" class="t-${x.tag}"><i></i><span>${esc(x.short)}</span></button>`).join("");
+  $("examples").innerHTML = TEMPLATES.map((x, i) => `<button data-template="${i}" title="${esc(x.text)}">${esc(x.short)}</button>`).join("");
+}
+const KEY = [["proposal", "Clear: a rule to approve"], ["question", "Unclear: Agnes asks"], ["decline", "Impossible: Agnes says why"], ["data_gap", "Missing data: Agnes names it"]];
+function renderKey() {
+  $("answerKey").innerHTML = KEY.map(([t, l]) => `<span class="t-${t}"><i></i><span>${esc(l)}</span></span>`).join("");
 }
 // Put a template in the box and select its first blank.
 function useTemplate(i) {
@@ -738,8 +715,7 @@ function setBusy(kind, label) {
   clearInterval(tick);
   if (kind) tick = setInterval(() => { const w = document.querySelector(".working"); if (w) w.outerHTML = workingCard(); }, 1000);
   ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!kind));
-  document.querySelectorAll("[data-template], [data-doc], [data-undo]").forEach((b) => (b.disabled = !!kind));
-  if (kind) toggleAttachMenu(false);
+  document.querySelectorAll("[data-template], [data-undo]").forEach((b) => (b.disabled = !!kind));
   renderLog();
 }
 
@@ -1328,7 +1304,6 @@ function autosize() { const t = $("text"); t.style.height = "auto"; t.style.heig
 document.addEventListener("click", (e) => {
   const close = e.target.closest("[data-closetoast]");
   if (close) { e.stopPropagation(); dismissToasts(close.dataset.closetoast); return; }
-  if (!e.target.closest("#attachMenu, #attachBtn")) toggleAttachMenu(false);
   const t = e.target.closest("button");
   if (!t) { const card = e.target.closest(".note-card"); if (card && !e.target.closest("details, a")) markRead(card.dataset.note); return; }
   if (t.disabled) return;
@@ -1344,8 +1319,6 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.view) { view = t.dataset.view; document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === t)); renderPlan(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
   else if (t.dataset.template != null) useTemplate(Number(t.dataset.template));
-  else if (t.dataset.doc != null) attachDoc(Number(t.dataset.doc));
-  else if (t.dataset.upload) { toggleAttachMenu(false); $("fileInput").click(); }
   else if (t.dataset.undo != null) undo(Number(t.dataset.undo));
   else if (t.id === "aboutBtn") $("about").showModal();
   else if (t.dataset.closeabout) $("about").close();
@@ -1354,13 +1327,12 @@ $("about").addEventListener("click", (e) => { if (e.target === $("about")) $("ab
 $("markAll").onclick = () => { notes.forEach((x) => readIds.add(x.id)); saveRead(); renderNoteCount(); renderNotes(); dismissToasts(); };
 $("sendBtn").onclick = () => send();
 $("resetBtn").onclick = reset;
-$("attachBtn").onclick = () => toggleAttachMenu();
+$("attachBtn").onclick = () => $("fileInput").click();  // straight to the file picker (.txt, .eml, .csv, .pdf)
 $("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
 $("text").addEventListener("input", autosize);
 $("text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
   else if (e.key === "Tab" && !e.shiftKey && BLANK.test($("text").value)) { e.preventDefault(); if (!selectBlank($("text").selectionEnd)) selectBlank(0); }
-  else if (e.key === "Escape") toggleAttachMenu(false);
 });
 $("filter").addEventListener("input", renderPlan);
 $("whFilter").addEventListener("change", renderPlan);
@@ -1368,7 +1340,7 @@ $("onlyChanged").addEventListener("change", renderPlan);
 $("page-chat").addEventListener("dragover", (e) => e.preventDefault());
 $("page-chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
 renderTemplates();
-renderAttachMenu();
+renderKey();
 
 (async function start() {
   renderLog();
