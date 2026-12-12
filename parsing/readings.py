@@ -144,6 +144,23 @@ def describe_option(rule: dict, data: dict) -> str:
     return text if len(text) <= _MAX_LEN else text[:_MAX_LEN - 1].rstrip() + "…"
 
 
+def _weeks_words(weeks: list[int] | None) -> str:
+    """'every second week starting in week 2 (weeks 2, 4, 6, ...)' / 'weeks 3 to 5' / 'all weeks' - from the list."""
+    from .timeagent import phrase
+    if not weeks:
+        return "all weeks"
+    steps = {b - a for a, b in zip(weeks, weeks[1:])}
+    if len(weeks) >= 3 and len(steps) == 1 and steps != {1}:
+        n = steps.pop()
+        word = {2: "every second week", 3: "every third week"}.get(n, f"every {n}th week")
+        return f"{word} starting in week {weeks[0]} ({', '.join(map(str, weeks[:3]))}, ...)"
+    return phrase(weeks)
+
+
+def _first_week(weeks: list[int] | None) -> str | None:
+    return f"week {weeks[0]}" if weeks else None
+
+
 def _differing(rule_a: dict, rule_b: dict, data: dict, key: str) -> list[int]:
     return sorted(set(_ids(rule_a, key, data)) ^ set(_ids(rule_b, key, data)))
 
@@ -171,6 +188,10 @@ def ambiguity_answer(message: str, rule_a: dict, rule_b: dict, data: dict,
                  + _names(sorted(set(_ids(mine, "warehouses", data)) - set(_ids(other, "warehouses", data))), data["warehouses"])]
         if names:
             only.append(f"only reading {label} covers {_join(names)}")
+    wa, wb = (rule_a.get("scope") or {}).get("weeks"), (rule_b.get("scope") or {}).get("weeks")
+    if wa != wb:                        # the weeks differ: say each reading's weeks in plain words, made by code
+        only.append(f"reading A applies in {_weeks_words(wa)}, reading B in {_weeks_words(wb)}")
+        mention += [w for w in (_first_week(wa), _first_week(wb)) if w]
     if only:
         lines.append("The difference: " + "; ".join(only) + ".")
     lines.append("Which one do you mean, A or B?")

@@ -253,7 +253,11 @@ def _lane_gaps(rule: dict, data: dict, problems: dict) -> list[dict]:
     scope = rule.get("scope") or {}
     fields, _, ban = _needs(rule)
     weeks = scope.get("weeks")
-    full_ban = ban and (weeks is None or ALL_WEEKS <= set(weeks))
+    # A ban that runs to the end of the plan is a switch of supplier: the product must come from its other lanes,
+    # which must be usable (live 19:08, x-311: "only Wiszelka from now on" = a ban on Brenkhof in weeks 2-13).
+    # A temporary ban (a closure in weeks 4-6) is not: the planner orders from that supplier before or after.
+    ws = sorted(weeks) if weeks is not None else None
+    full_ban = ban and (ws is None or (ws[-1] == max(ALL_WEEKS) and ws == list(range(ws[0], ws[-1] + 1))))
     if not fields and not full_ban:
         return []
     sups = scope.get("suppliers")

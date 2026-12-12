@@ -71,33 +71,6 @@ def _date(s: str) -> date:
     return date.fromisoformat(s)
 
 
-# "weeks 1, 3, 5, ..." / "2, 4, 6 etc.": the planner gives the start of a rhythm, not the whole list.
-_LIST_GOES_ON = re.compile(r"\d\s*,?\s*(\.{2,}|…|\betc\b\.?|\band so (on|forth)\b)", re.I)
-_ODD_EVEN = re.compile(r"\b(odd|uneven|even)[- ]numbered weeks?\b|\b(odd|uneven|even) weeks?\b", re.I)
-
-
-def continue_rhythm(when: dict, quote: str) -> dict:
-    """A week list that the quote says goes on ("1, 3, 5, ...") or "odd / even weeks" becomes every_n_weeks +
-    start_week, so code counts the rest of the weeks up to 13 (live run 2026-12-12: the model listed only 1, 3, 5
-    and the rule wrongly blocked weeks 7-13)."""
-    when = dict(when or {})
-    weeks = sorted(set(when.get("weeks") or []))
-    odd_even = _ODD_EVEN.search(quote or "")
-    if len(weeks) >= 2 and _LIST_GOES_ON.search(quote or ""):
-        steps = {b - a for a, b in zip(weeks, weeks[1:])}
-        if len(steps) == 1:
-            when.update(weeks=None, every_n_weeks=steps.pop(), start_week=weeks[0])
-    elif odd_even and not when.get("every_n_weeks"):
-        word = (odd_even.group(1) or odd_even.group(2)).lower()
-        if not weeks or all(w % 2 == (0 if word == "even" else 1) for w in weeks):
-            # "odd weeks 1 to 11": the range the planner states still bounds the rhythm
-            if weeks and re.search(rf"\b{weeks[0]}\s*(?:to|-|–|until|through|thru)\s*(?:week\s*)?{weeks[-1]}\b",
-                                   quote or "", re.I):
-                when.update(from_week=weeks[0], to_week=weeks[-1])
-            when.update(weeks=None, every_n_weeks=2, start_week=2 if word == "even" else 1)
-    return when
-
-
 def weeks_of(when: dict) -> tuple[list[int] | None, list[str]]:
     """The weeks a rule applies in (None = all 13) and any problems. Code applies the README calendar."""
     when = when or {}
@@ -221,9 +194,6 @@ def _other_kind(name: str, kind: str) -> tuple[str, str] | None:
     return None
 
 
-_ALL_WORDS = re.compile(r"\b(all|every|each|whole|entire|range|both|any)\b", re.I)
-
-
 def _pick(name: str, candidates: list[str], message: str) -> list[str] | None:
     """A4: several data names fit what the planner wrote; code decides from the words when it can.
     A size written ("coconut water 500 ml") -> the one product of that size. "all / every / the whole range of"
@@ -232,12 +202,7 @@ def _pick(name: str, candidates: list[str], message: str) -> list[str] | None:
     if size:
         same = [c for c in candidates if _size(c) == size]
         return same if len(same) == 1 else None
-    low = " ".join(message.lower().split())
-    at = low.find(name.lower())
-    before = low[max(0, at - 40):at] if at >= 0 else ""
-    if at >= 0 and _ALL_WORDS.search(before):
-        return candidates
-    return None
+    return None     # "all coconut products" etc.: the model writes all of them, or the group agent decides
 
 
 def _canonical_selector(selector: dict, message: str = "") -> tuple[dict, list[dict], list[tuple[str, str]]]:
@@ -296,7 +261,8 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
         return None, [_issue("unsupported", f"'{row.get('quote', '')}' fits no rule type we can plan with")], []
 
     selector, issues, understood = _canonical_selector(row.get("selector") or {}, message)
-    weeks, week_problems = weeks_of(continue_rhythm(row.get("when") or {}, row.get("quote") or ""))
+    # Time is checked by a second reading (timeagent.py), not by word patterns (Taha, 16:55).
+    weeks, week_problems = weeks_of(row.get("when") or {})
     issues += [_issue("invalid", p) for p in week_problems]
 
     params = {k: v for k, v in (row.get("params") or {}).items() if k in rules.PARAM_KEYS[rtype] and v is not None}
@@ -320,8 +286,11 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
     if problems:
         return None, [_issue("invalid", p) for p in problems], understood
 
-    scope = {"suppliers": resolved.get("suppliers"), "products": resolved.get("products"),
-             "warehouses": resolved.get("warehouses"), "weeks": weeks}
+    def _all_is_null(ids, table):       # "Hamburg and Munich" = every warehouse: stored as all (null)
+        return None if ids is not None and sorted(ids) == sorted(data[table]) else ids
+    scope = {"suppliers": _all_is_null(resolved.get("suppliers"), "suppliers"),
+             "products": _all_is_null(resolved.get("products"), "products"),
+             "warehouses": _all_is_null(resolved.get("warehouses"), "warehouses"), "weeks": weeks}
     if selector:
         scope["selector"] = selector
     if selector and resolved.get("products") == [] and rtype not in ("data_change",):
@@ -373,6 +342,17 @@ def _one(name: str | None, kind: str, issues: list, understood: list) -> int | N
     return hits[0]["id"]
 
 
+def _data_field(data: dict, entity: str, ident: int, said: str) -> str:
+    """The data's own field for a field the model named ("shelf life" -> shelf_life_days): the one key of that
+    entity that starts with the said words, else the said words as a key."""
+    key = "_".join(said.lower().replace("-", " ").split())
+    fields = list((data.get(entity + "s") or {}).get(ident, {}))
+    if key in fields:
+        return key
+    hits = [f for f in fields if f.startswith(key)]
+    return hits[0] if len(hits) == 1 else key
+
+
 def _pct(ch: dict, issues: list) -> float | None:
     """The relative change in percent: +v (up), -v (down), v-100 (only v% remaining)."""
     v, d = ch.get("value"), ch.get("change")
@@ -419,7 +399,11 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
                     issues.append(_issue("missing_number", f"the new {ch.get('field') or 'value'} of "
                                                            f"{ch.get(entity)}", ["value"]))
                 continue
-            add("attribute", {"entity": entity, "id": ident, "field": str(ch["field"]).lower(), "value": ch["value"]})
+            field = _data_field(data, entity, ident, str(ch["field"]))
+            value = ch["value"]
+            if isinstance(value, float) and value.is_integer():
+                value = int(value)
+            add("attribute", {"entity": entity, "id": ident, "field": field, "value": value})
         elif kind in ("capacity", "capacity_pct"):
             w = _one(ch.get("warehouse"), "warehouse", issues, understood)
             if w is None:
@@ -437,8 +421,27 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
                     add("capacity_pct", {"warehouse": w, "weeks": weeks, "pct": pct})
         elif kind in ("demand", "demand_pct"):
             p = _one(ch.get("product"), "product", issues, understood)
+            r = _one(ch.get("retailer"), "retailer", issues, understood) if ch.get("retailer") else None
             w = _one(ch.get("warehouse"), "warehouse", issues, understood) if ch.get("warehouse") else None
-            if p is None or (ch.get("warehouse") and w is None):
+            if p is None or (ch.get("warehouse") and w is None) or (ch.get("retailer") and r is None):
+                continue
+            if r is not None:           # a retailer's demand: its own warehouse (code knows it, the model doesn't)
+                if kind == "demand_pct":
+                    pct = _pct(ch, issues)
+                    if pct is not None:
+                        add("demand_pct", {"product": p, "warehouse": None, "retailer": r, "weeks": weeks, "pct": pct})
+                    continue
+                w = (rules.load_names().get("retailers") or {}).get(str(r), {}).get("warehouse") or w
+                v = _num(ch.get("value"))
+                if v is None:
+                    issues.append(_issue("missing_number", f"the new demand of {ch.get('product')}", ["value"]))
+                    continue
+                # the warehouse serves several retailers: only this retailer's part changes
+                rd = rules._retailer_data(rules.DEFAULT_DB)
+                for wk in weeks or all_weeks:
+                    own = rd["retailer_forecast"].get((p, r, wk), 0)
+                    total = data["demand"].get((p, w, wk), 0)
+                    add("demand", {"product": p, "warehouse": w, "week": wk, "quantity": max(total - own + v, 0)})
                 continue
             if kind == "demand":
                 v = _num(ch.get("value"))

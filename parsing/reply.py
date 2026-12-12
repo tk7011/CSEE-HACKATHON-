@@ -72,6 +72,16 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
         text = (f"I couldn't match the rule to your words ({first['detail']}). "
                 "Could you say the rule again, with the products, weeks and numbers?")
         return text, {"kind": "ambiguous", "mention": []}
+    if kind == "group_unclear":
+        said = names[0] if names else "this group"
+        who = names[1:]
+        text = (f"I can't tell for sure who counts as '{said}': {first['detail']}. Which ones do you mean?" if who else
+                f"I couldn't work out who counts as '{said}'. Which suppliers or products do you mean?")
+        return text, {"kind": "ambiguous", "mention": names[:4]}
+    if kind == "time_disagree":
+        said, mine, theirs = (names + ["", "", ""])[:3]
+        return (f"I can read the time in '{said}' in two ways: {mine} or {theirs}. Which weeks do you mean?",
+                {"kind": "ambiguous", "mention": [said]})
     if kind == "empty_scope":
         text = f"I found {first['detail']}. Which products do you mean?"
         return text, {"kind": "ambiguous", "mention": names[:2]}

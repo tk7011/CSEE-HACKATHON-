@@ -77,6 +77,7 @@ _CHANGE = _obj({
     "supplier": _STR,          # supplier name (attribute of a supplier, or the supplier of a lane)
     "product": _STR,           # product name (attribute of a product, or the product of a lane)
     "warehouse": _STR,         # capacity / demand: warehouse name (null = both for demand)
+    "retailer": _STR,          # demand / demand_pct of one retailer's customers (code knows its warehouse)
     "field": _STR,             # attribute only: "country", "category", ...
     "value": {"type": ["string", "number", "null"]},   # the number (or text) exactly as stated
     "change": {"type": ["string", "null"], "enum": CHANGE_DIRECTIONS + [None]},
@@ -94,6 +95,9 @@ _ROW = _obj({
     "when": _WHEN,
     "params": _obj({k: _PARAM_SHAPES.get(k, _NUM) for k in PARAM_NAMES}),
     "changes": {"type": ["array", "null"], "items": _CHANGE},   # data_change rows only, else null
+    # A group the data has no name for ("suppliers outside the EU", "toiletries"): the group agent decides members.
+    "group": {"anyOf": [_obj({"of": {"type": "string", "enum": ["suppliers", "products"]},
+                              "said": {"type": "string"}}), {"type": "null"}]},
     "quote": {"type": "string"},
     "source": {"type": "string"},   # "message", "original message" (in a reply to our question) or a file name
     "unclear": {"type": "array", "items": _obj({"what": {"type": "string"}, "reading_a": {"type": "string"},
@@ -107,6 +111,8 @@ EXTRACTION_SCHEMA = {
         "intent": {"type": "string", "enum": INTENTS},
         "rows": {"type": "array", "items": _ROW},
         "targets": {"type": "array", "items": {"type": "string"}},  # all active rule ids the message refers to
+        # intent "undo": the change number whose state to go back to (null = undo only the last change)
+        "back_to": {"type": ["integer", "null"]},
         # Only when we asked a question: what kind of reply this is (CONTRACT §3 follow-up order).
         "reply": _obj({"kind": {"type": "string", "enum": REPLY_KINDS}, "option": _INT}),
     }),
