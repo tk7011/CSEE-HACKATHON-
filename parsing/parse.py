@@ -251,6 +251,13 @@ def _undo(text: str, back_to, history: list[dict], active_rules: list[dict], pen
                                         + "; ".join(said) + ". Approve to activate.", "ops": ops}
 
 
+def _invalid(rule: dict, data: dict) -> bool:
+    try:
+        return bool(rules.validate_rule(rule, data))
+    except Exception:
+        return True
+
+
 def _rule_names(rule: dict, data: dict) -> str:
     """The rule's own words and the names of everything in its scope (for name checks on a replace)."""
     scope = rule.get("scope") or {}
@@ -798,6 +805,21 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
             if not found.get("ops"):
                 notes = notes + ["I couldn't express this rule yet: " + "; ".join(pending["translate"])]
         ops = sorted(ops, key=lambda op: not (op["op"] == "add" and op["rule"]["type"] == "data_change"))
+        # A kept rule that still can't be finished on the corrected data (its old reading only made sense with the
+        # gap): read the ORIGINAL message again, with the reply's data changes as if approved (live 18:50, ex-11
+        # reword 3: "all other products" selected nothing). Rules the reply restated are not added twice.
+        changes = [op for op in ops if op["op"] == "add" and op["rule"]["type"] == "data_change"]
+        broken = [op for op in ops if op["op"] == "add" and op["rule"]["type"] != "data_change"
+                  and _invalid(op["rule"], changed_data)]
+        if changes and broken and pending.get("original_text") and left() > REPAIR_MIN_S + 10:
+            temp = [{**op["rule"], "id": f"D{i + 1}"} for i, op in enumerate(changes)]
+            again = _parse(pending["original_text"], files, active_rules + temp, db_path, None, history, call,
+                           started)
+            if again.get("type") == "proposal":
+                fresh = [op for op in again["ops"] if op["op"] == "add" and op["rule"]["type"] != "data_change"]
+                kept = [op for op in ops if op not in broken]
+                fresh = [op for op in fresh if not any(_same_kind_numbers(op, k) for k in kept)]
+                ops = kept + fresh
     elif pending and (pending.get("questions_asked") or 0) >= 2 and (pending.get("literal_ops") or drafts):
         # The planner answers at most two questions per turn: never a third one, take the literal reading.
         return _proposal(drafts + (pending.get("literal_ops") or []), understood, active_rules, notes)

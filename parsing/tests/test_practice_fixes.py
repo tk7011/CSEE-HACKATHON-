@@ -255,3 +255,24 @@ def test_an_add_still_needs_its_names_in_the_message():
                "warehouse_names": ["Munich"]}, params={"days": 25})
     out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row]), _table([row])))
     assert out["type"] == "question"
+
+
+def test_a_kept_rule_that_still_selects_nothing_is_read_again_from_the_original_message():
+    # live ex-11 reword 3 (invented here): the rule asked about selects nothing even after the value is given
+    original = "Hold three weeks of stock for everything we source from Vietnam, two weeks for everything else."
+    broken = {"op": "add", "rule": {"type": "stock_min", "description": "broken", "label": "broken",
+              "source": {"kind": "planner", "text": original, "file": None, "quote": "two weeks for everything else"},
+              "scope": {"suppliers": None, "products": [], "warehouses": None, "weeks": None,
+                        "selector": {"product_supplier_country": ["Vietnam"],
+                                     "exclude": {"product_supplier_country": ["Vietnam"]}}},
+              "params": {"days": 14}}}
+    pending = {"original_text": original, "question": "Mekoralis Trading has no country. Which country?",
+               "questions_asked": 1, "files": [], "options": [], "literal_ops": [broken], "draft_ops": [],
+               "missing": [{"entity": "supplier", "id": 3, "field": "country"}]}
+    reply = _table([_row("data_change", "Mekoralis is Vietnamese", changes=[
+        _change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")])], reply="value")
+    fresh = _table([VIET, OTHERS])               # the original message read again, on the corrected data
+    out = parse("Mekoralis is Vietnamese.", [], [], DB, pending=pending, _call=fake(reply, fresh))
+    assert out["type"] == "proposal", out["text"]
+    days = sorted(r["params"].get("days") or 0 for r in adds(out))
+    assert days == [0, 14, 21]                   # the data change, and both rules
