@@ -276,3 +276,23 @@ def test_a_kept_rule_that_still_selects_nothing_is_read_again_from_the_original_
     assert out["type"] == "proposal", out["text"]
     days = sorted(r["params"].get("days") or 0 for r in adds(out))
     assert days == [0, 14, 21]                   # the data change, and both rules
+
+
+def test_csv_forecast_quoted_without_row_prefix_is_a_proposal():
+    # live x-310 (invented file here): two CSV lines with "4,750" and "5,750", quoted without "row N:"
+    csv_text = "Product,Warehouse,Week,Units\nMango Chips 80 g,Hamburg,4,750\nMango Chips 80 g,Hamburg,5,750\n"
+    q1, q2 = "Mango Chips 80 g,Hamburg,4,750", "Mango Chips 80 g,Hamburg,5,750"
+    rows = [_row("data_change", q, source="forecast.csv", when={"mode": "during", "weeks": [w]},
+                 changes=[_change("demand", product="Mango Chips 80 g", warehouse="Hamburg", weeks=[w], value=750)])
+            for q, w in ((q1, 4), (q2, 5))]
+
+    def call(messages, schema=None, model=None, deadline_s=None, max_output_tokens=None):
+        if (schema or {}).get("name") == "row_status":
+            return Result({"rows": [{"row": n, "in_force": "yes", "because": "Mango Chips 80 g",
+                                     "because_from": "row"} for n in (1, 2)]})
+        if (schema or {}).get("name") == "document_values":
+            return Result({"decision": "use", "because": "Plan with these numbers"})
+        return Result(json.loads(json.dumps(_table(rows))))
+    out = parse("Sales sent new numbers. Plan with these numbers.", [{"name": "forecast.csv",
+                "content": csv_text.encode()}], [], DB, _call=call)
+    assert out["type"] == "proposal", out["text"]

@@ -71,3 +71,12 @@ def test_table_row_numbers_are_read_cell_by_cell():
     assert {4.0, 750.0, 80.0} <= _numbers_of(row) and 4750.0 not in _numbers_of(row)
     assert 6900.0 in _numbers_of('row 1: Olive Oil 500 ml,"6,900",approved')       # a quoted cell keeps its comma
     assert 6900.0 in _numbers_of("keep 6,900 units of olive oil")                    # sentences unchanged
+
+
+def test_table_text_without_the_row_prefix_is_read_cell_by_cell():
+    # live x-310 (invented row here): the model copied the CSV line without "row 2:"
+    from parsing.ground import _numbers_of
+    line = "Mango Chips 80 g,Hamburg,4,750,school holidays"
+    assert 750.0 in _numbers_of(line, table=True) and 4750.0 not in _numbers_of(line, table=True)
+    two = "Mango Chips 80 g,Hamburg,4,750,x\nrow 3: Mango Chips 80 g,Hamburg,5,750,x"
+    assert {4.0, 5.0, 750.0} <= _numbers_of(two, table=True)

@@ -215,30 +215,38 @@ def _fmt(v: float) -> str:
 _TABLE_ROW = re.compile(r"^\s*row \d+:\s*(.*)$", re.S)
 
 
-def _numbers_of(quote: str) -> set[float]:
-    """The numbers a quote states. A table row (files.py writes CSV rows as "row N: <line>") is read cell by cell:
-    in "Lime Soda 330 ml,Munich,6,900" the comma separates cells, so 6 and 900 are two values, not 6,900 (live,
-    x-310). A cell with its own quotes ("6,900") keeps its thousands separator."""
-    m = _TABLE_ROW.match(quote or "")
-    if not m:
-        return _numbers_in(quote or "")
+def _cells(line: str) -> list[str]:
     import csv as _csv
-    line = m.group(1)
     try:
         dialect = _csv.Sniffer().sniff(line, delimiters=",;\t|")
-        cells = next(_csv.reader([line], dialect))
+        return next(_csv.reader([line], dialect))
     except Exception:
-        cells = next(_csv.reader([line]))
+        try:
+            return next(_csv.reader([line]))
+        except Exception:
+            return [line]
+
+
+def _numbers_of(quote: str, table: bool = False) -> set[float]:
+    """The numbers a quote states. Text from a table (a CSV/TSV file; `table` is decided by WHERE the quote was found,
+    not by how the model copied it) is read cell by cell, line by line: in "Lime Soda 330 ml,Munich,6,900" the comma
+    separates cells, so 6 and 900 are two values, not 6,900 (live x-310, with and without the "row N:" prefix).
+    A cell with its own quotes ("6,900") keeps its thousands separator."""
+    lines = (quote or "").splitlines() or [""]
+    if not table and not _TABLE_ROW.match(quote or ""):
+        return _numbers_in(quote or "")
     nums: set[float] = set()
-    for cell in cells:
-        nums |= _numbers_in(cell)
+    for line in lines:
+        m = _TABLE_ROW.match(line)
+        for cell in _cells(m.group(1) if m else line):
+            nums |= _numbers_in(cell)
     return nums
 
 
-def number_problems(row: dict, quote: str, also: set | None = None) -> list[tuple[str, str]]:
+def number_problems(row: dict, quote: str, also: set | None = None, table: bool = False) -> list[tuple[str, str]]:
     """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded).
     `also`: numbers a second reading found in the same quote (numagent.py: numbers written in words)."""
-    nums = _numbers_of(quote or "") | set(also or ())
+    nums = _numbers_of(quote or "", table) | set(also or ())
     missing = [(path, _fmt(v)) for path, v in _stated_values(row) if not _present(v, nums, quote or "")]
     return missing      # weeks, dates and months: checked by the time agent's second reading, not by words
 
@@ -293,10 +301,10 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
     return problems
 
 
-def change_problems(row: dict, quote: str, name_text: str, also: set | None = None) -> list[str]:
+def change_problems(row: dict, quote: str, name_text: str, also: set | None = None, table: bool = False) -> list[str]:
     """data_change rows: each number in the quote, each text value in the quote (a stem: 'Vietnamese' states
     Vietnam), each supplier/product name in the input or in the question we asked (name_text)."""
-    problems, found = [], _numbers_of(quote) | set(also or ())
+    problems, found = [], _numbers_of(quote, table) | set(also or ())
     low = " ".join(quote.lower().translate(_QUOTE_MARKS).split())
     for i, ch in enumerate(row.get("changes") or []):
         value = ch.get("value")

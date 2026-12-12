@@ -379,6 +379,7 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             problems.append(f"{where}: quote: this text is not in the message" + (" or the files" if files else ""))
             continue
         row = {**row, "source": match["source"]}     # where the quote really is, not where the model says it is
+        in_table = is_table(match["source"], sources.get(match["source"], ""))   # read numbers cell by cell
         line = _row_line(match, sources)
         if line is not None and action == "add":
             n = int(line.split(":", 1)[0].split()[1]) if line.startswith("row ") else None
@@ -412,9 +413,10 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                  issues.append({"kind": "time_disagree", "detail": differ["text"],
                                 "names": [quote, differ["mine"], differ["theirs"]]}))
                 continue
-            found_problems = change_problems(row, quote, name_text or text)
-            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None:
-                found_problems = change_problems(row, quote, name_text or text, number_fn(quote))
+            found_problems = change_problems(row, quote, name_text or text, table=in_table)
+            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None \
+                    and not in_table:     # numbers in words are a sentence thing; table cells are read as cells
+                found_problems = change_problems(row, quote, name_text or text, number_fn(quote), table=in_table)
             problems += [f"{where}: {p}" for p in found_problems]
             rule, row_issues, names = change_to_rule(row, data)
             understood += names
@@ -469,10 +471,12 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             sel[key] = [table[x]["name"] for x in sorted(res["in"])]
             row = {**row, "selector": sel, "_code_names": list(row.get("_code_names") or []) + [key]}
         derived = set(row.get("_derived") or [])
-        missing = [(path, value) for path, value in number_problems(row, quote) if path not in derived]
-        if missing and number_fn is not None:     # numbers in words: a second reading of the quote's numbers
+        missing = [(path, value) for path, value in number_problems(row, quote, table=in_table)
+                   if path not in derived]
+        if missing and number_fn is not None and not in_table:   # numbers in words: a second reading
             also = number_fn(quote)
-            missing = [(path, value) for path, value in number_problems(row, quote, also) if path not in derived]
+            missing = [(path, value) for path, value in number_problems(row, quote, also, table=in_table)
+                       if path not in derived]
         problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in missing]
         if row.get("_translated"):      # names the translator added (the other suppliers): checked in the data
             problems += [f"{where}: {p}" for p in suppliers_fit(row, data)]
