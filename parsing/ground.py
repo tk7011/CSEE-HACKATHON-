@@ -84,10 +84,24 @@ _ORDINALS = {"first": 1, "second": 2, "other": 2, "third": 3, "fourth": 4, "fift
 _SCALES = {"hundred": 100, "thousand": 1000}
 
 
+_WORD_VALUES = {"fortnight": [14, 2], "fortnights": [14, 2], "fortnightly": [2], "biweekly": [2], "dozen": [12],
+                "half": [0.5], "quarter": [0.25], "double": [2], "twice": [2], "pair": [2]}
+_SCALE_SUFFIX = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "millions": 1e6}
+
+
 def _numbers_in(text: str) -> set[float]:
-    """Every number the text states: digits (with , or . thousands separators, decimals), words, ordinals."""
-    t = text.lower().translate(_QUOTE_MARKS)
+    """Every number the text states: digits (with , . ' or space thousands separators, decimals, k/m/million
+    suffixes, cents), number words and ordinals, and words like fortnight, dozen, half."""
+    t = text.lower().translate(_QUOTE_MARKS).replace("€", " ").replace("per cent", "percent")
+    t = re.sub(r"(?<=\d) (?=\d{3}\b)", "", t)                       # 1 200 / 90 000 = space thousands
     found: set[float] = set()
+    for m in re.finditer(r"(\d+(?:[.,]\d+)?)\s*(k|m|mn|million|millions|thousand)\b", t):
+        found.add(round(float(m.group(1).replace(",", ".")) * _SCALE_SUFFIX[m.group(2)], 6))
+    for m in re.finditer(r"(\d+(?:[.,]\d+)?)\s*(cent|cents|ct)\b", t):
+        found.add(round(float(m.group(1).replace(",", ".")) / 100, 6))
+    for w, vals in _WORD_VALUES.items():
+        if re.search(rf"\b{w}\b", t):
+            found.update(float(v) for v in vals)
     for m in re.finditer(r"\d[\d.,']*\d|\d", t):
         raw = m.group()
         plain = raw.replace("'", "")
@@ -128,22 +142,51 @@ def _stated_values(row: dict) -> list[float]:
             continue                       # "do not order" = 0 without the digit
         vals.append(float(v))
     when = row.get("when") or {}
-    for key in ("from_week", "to_week", "every_n_weeks", "start_week"):
+    for key in ("every_n_weeks", "start_week"):
         if isinstance(when.get(key), int):
             vals.append(float(when[key]))
     return vals
 
 
-def _week_list_grounded(weeks: list[int], nums: set[float]) -> list[int]:
-    """Weeks given as a list are grounded if each is stated or lies inside a stated range ("weeks 4 to 6")."""
-    stated = sorted(int(n) for n in nums if n == int(n) and 1 <= n <= 13)
-    missing = []
-    for w in weeks:
-        if w in stated:
-            continue
-        if stated and stated[0] <= w <= stated[-1]:
-            continue
-        missing.append(w)
+_RANGE = re.compile(r"(\d+)\s*(?:-|to|through|thru|until|till)\s*(?:week\s*)?(\d+)")
+_FROM_WORDS = re.compile(r"\b(from|after|onwards?|starting|beginning|since|later)\b|\bon\b\s*[,.]|\bon$")
+_UNTIL_WORDS = re.compile(r"\b(before|until|till|up to|prior to|through|to|by)\b")
+_NUM_WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen".split())}
+
+
+def _relative_weeks(quote: str) -> set[int]:
+    """Weeks named relatively: 'last N weeks' (14-N..13), 'final/last week' (13), 'first N weeks' (1..N),
+    'first week' (1), and n-1 for 'before / until week n'."""
+    q = quote.lower()
+    out: set[int] = set()
+    for m in re.finditer(r"\b(last|final|first)\s+(\w+)?\s*weeks?\b", q):
+        word = m.group(2)
+        n = int(word) if word and word.isdigit() else _NUM_WORDS.get(word or "", 1)
+        out.update(range(14 - n, 14) if m.group(1) in ("last", "final") else range(1, n + 1))
+    for m in re.finditer(r"\b(before|until|till|prior to)\s+(?:week\s*)?(\d+)", q):
+        out.add(int(m.group(2)) - 1)
+    return out
+
+
+def _week_missing(when: dict, quote: str, nums: set[float]) -> list[str]:
+    """Week numbers of a row that the quote doesn't state. A list or range is grounded only by the weeks the quote
+    names, a range the quote spells out ("weeks 3 to 9", "3-9"), or relative words (before, last, first)."""
+    q = quote.lower()
+    stated = {int(n) for n in nums if n == int(n) and 1 <= n <= 13} | _relative_weeks(q)
+    ranges = [(int(a), int(b)) for a, b in _RANGE.findall(q)]
+    covered = lambda w: w in stated or any(a <= w <= b for a, b in ranges)
+    missing: list[str] = []
+    for w in when.get("weeks") or []:
+        if not covered(w):
+            missing.append(str(w))
+    fw, tw = when.get("from_week"), when.get("to_week")
+    for v in (fw, tw):
+        if isinstance(v, int) and not covered(v):
+            missing.append(str(v))
+    if isinstance(fw, int) and tw is None and not _FROM_WORDS.search(q):
+        missing.append(f"from week {fw} on (the quote doesn't say 'from' or 'on')")
+    if isinstance(tw, int) and fw is None and not _UNTIL_WORDS.search(q) and tw not in _relative_weeks(q):
+        missing.append(f"until week {tw} (the quote doesn't say 'until' or 'before')")
     return missing
 
 
@@ -153,7 +196,7 @@ def _present(v: float, nums: set[float], quote: str) -> bool:
     q = quote.lower()
     if "week" in q and any(abs(v - 7 * n) < 1e-9 for n in nums):      # days given as weeks
         return True
-    if "%" in q or "percent" in q:
+    if "%" in q or "percent" in q or "per cent" in q or "half" in q or "quarter" in q:
         if any(abs(v * 100 - n) < 1e-6 for n in nums):                 # shares given as percent
             return True
     return False
@@ -167,7 +210,68 @@ def missing_numbers(row: dict, quote: str) -> list[str]:
     """The numbers of a row that its quote doesn't state ([] = all grounded)."""
     nums = _numbers_in(quote or "")
     missing = [_fmt(v) for v in _stated_values(row) if not _present(v, nums, quote or "")]
-    weeks = (row.get("when") or {}).get("weeks")
-    if isinstance(weeks, list):
-        missing += [_fmt(w) for w in _week_list_grounded(weeks, nums)]
-    return missing
+    return missing + _week_missing(row.get("when") or {}, quote or "", nums)
+
+
+# ---------------------------------------------------------------- scope: dates, months, names
+
+_MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                "november", "december"]
+_GENERIC = {"foods", "food", "trading", "partners", "produktion", "naturals", "alimentos", "ml", "g", "l", "kg",
+            "the", "and", "of", "mix", "pack"}
+
+
+def _date_stated(iso: str, quote: str) -> bool:
+    """A date is stated if its day number and its month (name, 3-letter or number) are in the quote."""
+    try:
+        y, m, d = (int(x) for x in iso.split("-"))
+    except (ValueError, AttributeError):
+        return False
+    q = quote.lower()
+    day = re.search(rf"(?<!\d){d}(st|nd|rd|th)?(?!\d)", q)
+    month = _MONTH_NAMES[m - 1]
+    mon = month in q or re.search(rf"\b{month[:3]}\b", q) or re.search(rf"(?<!\d)0?{m}(?!\d)", q)
+    return bool(day and mon)
+
+
+def _name_in(name: str, text: str) -> bool:
+    """A name is in the text as itself, as one of its aliases (names.json), or by its distinctive words, allowing
+    small typos ("Brenkof" for Brenkhof)."""
+    from .deps import rules
+    n = " ".join(name.lower().split())
+    if n and n in text:
+        return True
+    names = rules.load_names()
+    targets = {tuple(x) for x in names["alias_index"].get(n, [])}
+    for alias, hits in names["alias_index"].items():
+        if targets & {tuple(h) for h in hits} and re.search(rf"\b{re.escape(alias)}\b", text):
+            return True
+    words = re.findall(r"[a-z]+", text)
+    distinctive = [w for w in re.findall(r"[a-z]+", n) if len(w) >= 4 and w not in _GENERIC]
+    return bool(distinctive) and all(
+        any(difflib.SequenceMatcher(None, d, w).ratio() >= 0.8 for w in words) for d in distinctive)
+
+
+def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
+    """Scope the input doesn't state: dates and months not in the quote, names not in the message or files."""
+    quote = row.get("quote") or ""
+    text = " ".join(" ".join((v or "").lower().translate(_QUOTE_MARKS).split()) for v in sources.values())
+    problems = []
+    when = row.get("when") or {}
+    for key in ("from_date", "to_date"):
+        if when.get(key) and not _date_stated(when[key], quote):
+            problems.append(f"the date {when[key]} is not in your quote '{quote}'")
+    for month in when.get("months") or []:
+        if str(month).lower() not in quote.lower():
+            problems.append(f"the month {month} is not in your quote '{quote}'")
+
+    def walk(sel):
+        for key, names in (sel or {}).items():
+            if key == "exclude":
+                walk(names)
+                continue
+            for name in names or []:
+                if not _name_in(str(name), text):
+                    problems.append(f"'{name}' ({key}) is not in the message")
+    walk(row.get("selector"))
+    return problems

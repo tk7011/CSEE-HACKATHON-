@@ -15,13 +15,14 @@ questions and remove/replace come in later slices. Never raises: the service nee
 from __future__ import annotations
 
 import os
+import re
 import time
 import traceback
 
 from . import reply
 from .deps import llm, rules
 from .extract import extract, repair
-from .ground import find_quote, missing_numbers
+from .ground import find_quote, missing_numbers, ungrounded_scope
 from .resolve import row_to_rule
 
 ANSWER_TYPES = ("proposal", "question", "data_gap", "decline")
@@ -31,6 +32,9 @@ MODEL_CAP_S = 90.0       # service/llm.py's own hard deadline per call
 REPAIR_MIN_S = 20.0      # no repair round with less time left than this
 
 _DATA_CACHE: dict = {}
+# Words that mean an ACTIVE rule changes (only checked when rules are active and no question of ours is open).
+_CHANGE_WORDS = re.compile(r"\b(instead|replace[sd]?|replacing|no longer|undo|remove|delete|cancel|scrap|drop|"
+                           r"change|changes|changed|update|revise|correct(?:ion)?|not in weeks?)\b", re.I)
 
 
 def _data(db_path: str, active_rules: list[dict]) -> dict:
@@ -58,16 +62,13 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict):
             continue
         for n in missing_numbers(row, quote):
             problems.append(f"the number {n} is not in your quote '{quote}'")
+        problems += ungrounded_scope(row, sources)
         rule, row_issues, names = row_to_rule(row, data, text)
         understood += names
         for i in row_issues:
             (problems.append(f"{i['detail']} (in '{quote}')") if i["kind"] == "invalid" else issues.append(i))
         if rule is not None:
-            errors = rules.validate_rule(rule, data)
-            if errors:
-                problems += [f"{e} (in '{quote}')" for e in errors]
-            else:
-                found.append(rule)
+            found.append(rule)          # row_to_rule already ran rules.validate_rule
     return found, problems, issues, understood
 
 
@@ -77,8 +78,8 @@ def _pending(text: str, question_text: str, pending: dict | None) -> dict:
             "draft_ops": [], "questions_asked": asked, "files": []}
 
 
-def _ask(text: str, issues: list[dict], pending: dict | None) -> dict:
-    q, cause = reply.question(issues)
+def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list[dict] | None = None) -> dict:
+    q, cause = reply.question(issues, active_rules or [])
     return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": _pending(text, q, pending)}
 
 
@@ -89,11 +90,26 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     data = _data(db_path, active_rules)
     sources = {"message": text}
     tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
-    found, problems, issues, understood = _evaluate(tbl, sources, text, data)
 
+    # Slice 1 only adds rules. Changing or removing active rules (slice 4) and answers to our own questions
+    # (slice 3) must never become an add-only proposal: the old rule would stay active and bind (-0.5).
+    intent = tbl.get("intent")
+    if intent in ("new_rules", "answer") and active_rules and _CHANGE_WORDS.search(text) and not pending:
+        intent = "replace"              # the model called it new, but the planner talks about changing a rule
+    if intent == "withdraw":
+        return {"type": "decline", "text": "Understood, nothing changes: no rule was added.", "ops": [],
+                "cause": {"kind": "withdrawn", "mention": []}}
+    if intent in ("remove", "replace", "undo") or (intent == "answer" and pending):
+        return _ask(text, [{"kind": "change_rule", "detail": intent,
+                            "names": [r for r in tbl.get("targets") or []]}], pending, active_rules)
+
+    found, problems, issues, understood = _evaluate(tbl, sources, text, data)
     if problems and left() > REPAIR_MIN_S:
-        tbl = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
-        found, problems, issues, understood = _evaluate(tbl, sources, text, data)
+        try:
+            tbl2 = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
+            found, problems, issues, understood = _evaluate(tbl2, sources, text, data)
+        except llm.LLMError:
+            pass                        # keep the first reading's result: a question naming the problem
 
     if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not found:
         d, cause = reply.decline(issues)

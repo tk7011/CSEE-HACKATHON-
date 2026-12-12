@@ -11,6 +11,8 @@ Weeks: code, never the model, turns weeks, ranges, rhythms, months and dates int
 
 from __future__ import annotations
 
+import difflib
+import re
 from datetime import date
 
 from .deps import rules
@@ -36,6 +38,27 @@ _REQUIRED = {
     "surcharge": [("measure",), ("amount",)],
     "cost_max": [("max_cost",)],
 }
+
+
+# Stock is per product and warehouse: a stock rule can't be scoped by supplier (DECISIONS 2026-12-11). "Products
+# from Lotavana" lists the products Lotavana supplies; "products from Germany" uses product_supplier_country.
+STOCK_TYPES = {"stock_min", "stock_max_on_arrival", "lost_sales_max", "stock_value_max"}
+# Params that may be fractions; all other whole-number floats from the model become ints (12.0 -> 12).
+_FLOAT_PARAMS = {"days", "unless_days_below", "value", "penalty_per_unit", "max_share", "max_value", "amount", "above",
+                 "max_cost"}
+
+
+def _supplier_to_products(selector: dict, data: dict) -> dict:
+    sel = dict(selector)
+    if sel.get("supplier_country"):
+        sel["product_supplier_country"] = sorted(set(sel.get("product_supplier_country") or []) | set(sel.pop("supplier_country")))
+    if sel.get("supplier_names"):
+        wanted = sel.pop("supplier_names")
+        ids = {i for i, s in data["suppliers"].items() if s["name"] in wanted}
+        names = sorted({data["products"][p]["name"] for (s, p) in data["lanes"] if s in ids})
+        sel["product_names"] = sorted(set(sel.get("product_names") or []) | set(names)) if not sel.get("product_names") else \
+            sorted(set(sel["product_names"]) & set(names))
+    return sel
 
 
 def _issue(kind: str, detail: str, names: list[str] | None = None) -> dict:
@@ -98,6 +121,30 @@ def weeks_of(when: dict) -> tuple[list[int] | None, list[str]]:
 
 # ---------------------------------------------------------------- names
 
+_SIZE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(ml|l|g|kg)\b")
+
+
+def _size(text: str) -> str | None:
+    m = _SIZE.search(text.lower())
+    return f"{float(m.group(1).replace(',', '.')):g} {m.group(2)}" if m else None
+
+
+def _small_slip(said: str, real: str) -> bool:
+    """A close spelling counts only as a slip of the same name: the words written must match the start of the real
+    name closely (ratio >= 0.85), and a size, if written, must be the same size. "Castorela Alimentos" and
+    "Brenkof" pass; "coconut oil" (Coconut Milk), "olive oil 1 l" (500 ml) and "Mekoralis Ltd" don't."""
+    if _size(said) and _size(said) != _size(real):
+        return False
+    s_words = _SIZE.sub("", said.lower()).split()
+    r_words = _SIZE.sub("", real.lower()).split()
+    if not s_words:
+        return False
+    if len(s_words) > len(r_words):
+        return False
+    # every written word must be a slip of the real name's word in the same place ("oil" vs "milk" is not)
+    return all(difflib.SequenceMatcher(None, a, b).ratio() >= 0.8 for a, b in zip(s_words, r_words))
+
+
 def _canonical(kind: str, name: str) -> tuple[str | None, str | None, list[str]]:
     """(real name, understood-from typo or None, candidates when unclear)."""
     hits = [h for h in rules.resolve_name(name, (kind,))]
@@ -107,9 +154,20 @@ def _canonical(kind: str, name: str) -> tuple[str | None, str | None, list[str]]
     if len(exact) > 1:
         return None, None, sorted(exact)
     close = sorted({h["name"] for h in hits})
-    if len(close) == 1:
+    if len(close) == 1 and _small_slip(name, close[0]):
         return close[0], close[0], []
     return None, None, close
+
+
+_KEY_OF_KIND = {v: k for k, v in _NAME_KEYS.items()}
+
+
+def _other_kind(name: str, kind: str) -> tuple[str, str] | None:
+    """A name written under the wrong key ("Snacks" as a product): (right key, real name) if exactly one exact hit."""
+    hits = [h for h in rules.resolve_name(name) if h["exact"] and h["kind"] != kind and h["kind"] in _KEY_OF_KIND]
+    if len({(h["kind"], h["name"]) for h in hits}) == 1:
+        return _KEY_OF_KIND[hits[0]["kind"]], hits[0]["name"]
+    return None
 
 
 def _canonical_selector(selector: dict) -> tuple[dict, list[dict], list[tuple[str, str]]]:
@@ -132,6 +190,12 @@ def _canonical_selector(selector: dict) -> tuple[dict, list[dict], list[tuple[st
             real = []
             for n in names:
                 name, typo_of, candidates = _canonical(kind, n)
+                moved = None if (name or candidates) else _other_kind(n, kind)
+                if moved:
+                    out.setdefault(moved[0], [])
+                    if moved[1] not in out[moved[0]]:
+                        out[moved[0]].append(moved[1])
+                    continue
                 if name:
                     real.append(name)
                     if typo_of and n.strip().lower() != name.lower():
@@ -141,7 +205,7 @@ def _canonical_selector(selector: dict) -> tuple[dict, list[dict], list[tuple[st
                 else:
                     issues.append(_issue("unknown_name", f"no {kind} called '{n}' in the data", [n]))
             if real:
-                out[key] = real
+                out[key] = sorted(set(out.get(key, [])) | set(real), key=(out.get(key, []) + real).index)
 
     fix(selector, sel)
     return sel, issues, understood
@@ -167,6 +231,13 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
     if issues:
         return None, issues, understood
 
+    if rtype in STOCK_TYPES:
+        selector = _supplier_to_products(selector, data)
+    if weeks == []:
+        return None, [_issue("invalid", "no week of the plan is left for this rule")], understood
+    params = {k: (int(v) if isinstance(v, float) and v.is_integer() and k not in _FLOAT_PARAMS else v)
+              for k, v in params.items()}
+
     resolved, problems = rules.resolve_selector(selector, data) if selector else ({}, [])
     if problems:
         return None, [_issue("invalid", p) for p in problems], understood
@@ -180,6 +251,9 @@ def row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[
             "source": {"kind": "document" if source_file else "planner", "text": message, "file": source_file,
                        "quote": row.get("quote", "")}}
     rule = rules.normalize_rule(rule)
+    errors = rules.validate_rule(rule, data)
+    if errors:
+        return None, [_issue("invalid", e) for e in errors], understood
     rule["description"] = rules.describe(rule)
     rule["label"] = rules.label_of(rule)
     return rule, [], understood

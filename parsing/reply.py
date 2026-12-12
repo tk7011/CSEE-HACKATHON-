@@ -16,11 +16,18 @@ def proposal(rules_: list[dict], understood: list[tuple[str, str]]) -> str:
     return text + " Approve to activate."
 
 
-def question(issues: list[dict]) -> tuple[str, dict]:
+def question(issues: list[dict], active_rules: list[dict] | None = None) -> tuple[str, dict]:
     """Text and cause for the first issue that needs the planner (names, missing numbers, unreadable parts)."""
     first = issues[0]
     kind = first["kind"]
     names = first.get("names") or []
+    if kind == "change_rule":
+        by_id = {r.get("id"): r for r in active_rules or []}
+        meant = [f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id]
+        which = "; ".join(meant) if meant else "an active rule"
+        text = (f"You want to {first['detail']} {which}. Please give me the complete new rule as it should apply "
+                "from now on, and I will propose it together with removing the old one.")
+        return text, {"kind": "ambiguous", "rules": [i for i in names if i in by_id], "mention": [i for i in names if i in by_id]}
     if kind == "unknown_name":
         text = f"I couldn't find '{names[0]}' in our data. Which product, category, supplier or warehouse do you mean?"
         return text, {"kind": "ambiguous", "mention": names[:1]}
