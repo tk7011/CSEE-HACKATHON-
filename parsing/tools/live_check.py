@@ -209,6 +209,8 @@ class Conversation:
             answer = {"type": "question", "text": "I could not process this message (no valid answer).",
                       "pending": {"original_text": text, "question": "", "questions_asked": 1}}
         reply = answer["text"].strip() or "I could not word an answer."
+        if SHOW:   # --show: every answer in full, also the right ones and the questions before them
+            print(f"    >> planner: {text}\n    << {answer['type']}: {reply}")
         cause = answer.get("cause") if isinstance(answer.get("cause"), dict) else {}
         missing = _mentions_missing(reply, cause.get("mention"))
         if missing:
@@ -500,6 +502,9 @@ def run_conversations(set_name: str, case_ids: list[str] | None, reworded: bool,
     return 0
 
 
+SHOW = False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default=None, help="comma-separated case ids (default: kit first turns ex-01..10,17; "
@@ -507,7 +512,10 @@ def main() -> int:
     ap.add_argument("--reworded", action="store_true")
     ap.add_argument("--turns", choices=["first", "all"], default="first")
     ap.add_argument("--set", choices=sorted(SETS), default="kit")
+    ap.add_argument("--show", action="store_true", help="print every planner message and our full answer")
     a = ap.parse_args()
+    global SHOW
+    SHOW = a.show
     ids = [c.strip() for c in a.cases.split(",") if c.strip()] if a.cases else None
     if a.set == "kit" and a.turns == "first":  # the slice-1 check, unchanged
         return run(ids or SLICE1 + SLICE2, a.reworded)
