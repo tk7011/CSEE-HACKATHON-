@@ -3,6 +3,10 @@
 **Updated:** 2026-12-12 12:45 (CET) by Claude Code
 
 ## Now
+- **Bonus track B (chosen; draft PR 25, branch `claude/bonus-track-b`, replaces PRs 10+11):** plan-aware warnings
+  (`plan_risk.py`), what-if scenarios on the real solver (`scenario.py`, `POST /bonus/b/scenario`), 30-reply labelled
+  test set (`corpus/`, `eval_replies.py`: offline reader dev 15/15, holdout 8/15; parser run needs the key), indirect
+  news via `data/exposure_map.json` (cocoa -> nuts). Kit removal: bonus code reads `bonus/` (set `TRACK_B_DIR`).
 - **Never propose a plan that fails our own check (branch `claude/project-thread-5z0n91`):** solver plan that
   `check_plan` says breaks a rule/basic constraint -> checked older plan, else decline naming it (was: proposed anyway).
   Check error -> plan kept. Non-infeasible declines no longer claim "No plan can follow". Stub score 11.1% before/after.

@@ -41,8 +41,33 @@ def main():
     levels = {n["file"].split("_", 1)[1].rsplit(".", 1)[0]: n["level"] for n in r["news"]}
     check("coconut drought is the one high risk", [k for k, v in levels.items() if v == "high"] == ["thai_coconut_harvest"])
     check("olive oil = watch (price rise from April, after week 13)", levels["spanish_olive_oil"] == "watch")
-    check("cocoa, packaging 2030, retail sales = not relevant",
-          all(levels[k] == "none" for k in ("cocoa_record", "packaging_regulation", "retail_sales")))
+    check("packaging 2030, retail sales = not relevant",
+          all(levels[k] == "none" for k in ("packaging_regulation", "retail_sales")))
+    # Indirect news (exposure.py + data/exposure_map.json): one hop from an input to our products.
+    by_file = {n["file"].split("_", 1)[1].rsplit(".", 1)[0]: n for n in r["news"]}
+    check("cocoa = watch, indirect via nuts -> Cashew Mix + Peanut Butter, with the 'more nuts' sentence",
+          levels["cocoa_record"] == "watch" and [(l["input"], l["products"]) for l in by_file["cocoa_record"]["indirect"]]
+          == [("nuts", [4, 16])] and "nuts" in by_file["cocoa_record"]["indirect"][0]["sentence"])
+    check("packaging 2030 links plastic packaging but stays not relevant (after the plan)",
+          any(l["input"] == "plastic packaging" for l in by_file["packaging_regulation"]["indirect"])
+          and "2030" in by_file["packaging_regulation"]["summary"])
+    import news as news_mod
+    from world import Document as Doc
+    w0 = load_world_once()
+    made_up = [("Peanut harvest in Argentina fails", "BUENOS AIRES. The peanut harvest is 40 percent below last year. "
+                "Exporters raise prices from February.", "watch", "nuts"),
+               ("Red Sea attacks push container rates up", "Shipping lines avoid the Red Sea. Container rates from "
+                "Asia to Europe doubled this week and transit takes two weeks longer.", "watch", "sea freight from Asia"),
+               ("Football club wins the cup", "MUNICH. The club won the cup final on Saturday.", "none", None)]
+    for title, body, want, inp in made_up:
+        a = news_mod.assess(Doc("x.md", title, "Wire", "2027-01-06", f"# {title}\n\n{body}"), w0)
+        got_inputs = [l["input"] for l in a["indirect"]]
+        check(f"made-up news '{title}': {want}" + (f", via {inp}" if inp else ""),
+              a["level"] == want and ((inp in got_inputs) if inp else not got_inputs))
+    cocoa_w = next((x for x in r["plan_risk"] if x["file"] == by_file["cocoa_record"]["file"]), None)
+    check("cocoa warning: plan's Cashew Mix + Peanut Butter orders, suppliers to ask, no rule",
+          cocoa_w is not None and cocoa_w.get("indirect") and cocoa_w["units_exposed"] > 0
+          and {a["name"] for a in cocoa_w["ask"]} == {"Mekoralis Trading", "Wiszelka Partners"})
 
     check("6 inquiry drafts, none sent", len(r["inquiries"]) == 6 and all(d["status"].startswith("draft") for d in r["inquiries"]))
     check("every inquiry has a placeholder address", all(d["to"].startswith("<") for d in r["inquiries"]))

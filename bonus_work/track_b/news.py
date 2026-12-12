@@ -16,13 +16,16 @@ from __future__ import annotations
 import re
 from datetime import date
 
+import exposure as indirect_links
 from world import COUNTRY_WORDS, World, rules
 
 PLAN_END = rules.PLANNING_START.replace(month=4, day=4)  # Sunday of week 13
 
 SUPPLY_WORDS = ["harvest", "drought", "ration", "quantity limit", "shortage", "tight", "below", "cuts",
-                "nobody gets the full quantity", "low stocks", "weak harvest"]
-PRICE_WORDS = ["higher prices", "raise", "price", "prices", "record", "cost"]
+                "nobody gets the full quantity", "low stocks", "weak harvest", "delay", "delays", "delayed",
+                "takes longer", "weeks longer", "strike", "closed", "fails", "failed", "disruption"]
+PRICE_WORDS = ["higher prices", "raise", "price", "prices", "record", "cost", "costs", "rates", "doubled",
+               "more expensive", "surcharge"]
 REASSURING = ["not at risk", "are covered", "sufficient", "normal harvest"]
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july",
                                        "august", "september", "october", "november", "december"], 1)}
@@ -95,6 +98,11 @@ def assess(doc, world: World) -> dict:
         reasons.append("but: " + ", ".join(calm))
     reasons.append("timing: " + timing["note"])
 
+    # One hop further (exposure.py): inputs of our products that the item names, e.g. "more nuts" -> Cashew Mix.
+    indirect = indirect_links.links(doc.body, world, products)
+    for link in indirect:
+        reasons.append("indirect: " + indirect_links.chain_text(doc.title, link, world))
+
     if exposed_lanes and supply and timing["inside"]:
         level = "high"
     elif (products or retailers) and (supply or price or retailers):
@@ -103,12 +111,15 @@ def assess(doc, world: World) -> dict:
         level = "none"
     if level == "high" and calm and not _found(["ration", "quantity limit"], low):
         level = "watch"
+    if level == "none" and indirect and (supply or price) and timing["inside"]:
+        level = "watch"  # indirect + less supply or higher prices inside the plan: watch, never high (no number yet)
 
     exposure = _exposure(products, exposed_lanes, world) if level != "none" else {}
     return {"file": doc.name, "title": doc.title, "source": doc.source, "date": doc.date, "level": level,
             "products": products, "retailers": retailers, "countries": countries,
             "exposed_lanes": [list(l) for l in exposed_lanes], "reasons": reasons,
-            "summary": _summary(level, doc, world, products, retailers, exposed_lanes, timing),
+            "summary": _summary(level, doc, world, products, retailers, exposed_lanes, timing, indirect),
+            "indirect": indirect,
             "exposure": exposure, "by": "rules"}
 
 
@@ -125,8 +136,16 @@ def _exposure(products, lanes, world: World) -> dict:
     return out
 
 
-def _summary(level, doc, world, products, retailers, lanes, timing) -> str:
+def _summary(level, doc, world, products, retailers, lanes, timing, indirect=()) -> str:
     names = ", ".join(world.products[p]["name"] for p in products)
+    if indirect and not products and not retailers:
+        what = "; ".join(f"{l['input']} -> " + ", ".join(world.products[p]["name"] for p in l["products"][:4])
+                         + (" ..." if len(l["products"]) > 4 else "") for l in indirect)
+        if level == "watch":
+            return (f"Watch (indirect): {doc.title}. It names none of our products, but it touches an input of them "
+                    f"({what}). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.")
+        return (f"Not relevant for this plan: {doc.title}. It touches an input of our products ({what}), but "
+                f"{timing['note'] if not timing['inside'] else 'it reports no less supply and no price change'}.")
     if level == "high":
         sup = sorted({world.suppliers[s]["name"] for s, _ in lanes})
         return (f"Risk: {doc.title}. We buy {names} and {', '.join(sup)} supplies them from the affected region. "

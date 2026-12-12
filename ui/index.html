@@ -658,7 +658,7 @@ function renderNews() {
         <button data-scenario="${esc(w.file)}" data-share="0" ${busy ? "disabled" : ""}>…or nothing?</button>
         <span class="sub2">a scenario on the real solver (up to a minute); nothing is changed</span></div>
         ${(scen[w.file] || []).map((x) => `<div class="scen">${esc(x.error || x.text)}</div>`).join("")}` : ""}
-      ${w.level === "high" ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
+      ${w.level === "high" || w.indirect ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
   const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
       <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}${d.note ? " · " + esc(d.note) : ""}</span></div>
       ${d.why ? `<div class="sub2">Why this supplier: ${esc(d.why)}</div>` : ""}
