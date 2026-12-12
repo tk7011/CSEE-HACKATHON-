@@ -5,6 +5,9 @@
 ## Now
 Default solve() uses targeted forecast repair and progressive CP-SAT with global fallback. Set SOLVER_REPAIR=cold for the old cold path. The database-matched cache and last related candidate are rechecked against current rules. A candidate is never proof of approval.
 
+## Budget experiment
+SOLVER_BUDGET_REPAIR=1 enables a restricted first pass when a new spending limit breaks the previous plan. Default off. Linux offline comparison, one paired 10 s run each, both methods valid on 2/2 target turns. ex-06 gap +4.67% to +0.17%, ex-16 turn 4 +9.18% to +2.30% with the same prior plan. Full conversations and Docker evaluation still pending.
+
 ## Capacity diagnosis
 Explains the first detected warehouse/week overrun. A separate bounded search can suggest a lower minimum for the last stock_min rule only. A revised plan must pass the shared checker. No automatic edits or approval.
 31 tests and 4 worker checks passed locally with the earlier worker snapshot. The 90-day request produced a verified 49-day option. Verify on current service with real parser, which can decline before solving.
