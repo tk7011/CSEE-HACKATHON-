@@ -5,234 +5,291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchase planner · rule chat</title>
 <!--
-  Demo chat UI for the planner. One file, no build step, no external requests:
+  Demo chat UI for the planner. One file, no build step, no external requests (system fonts, inline SVG icons):
   it only uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules)
   plus /ui/names.json (product, supplier and warehouse names from shared/names.json),
-  for bonus track A, /discoveries (rules found in the suggestion log; propose or reject each),
-  and for bonus track B, GET /bonus/b and POST /bonus/b/propose (the "Supplier news" tab).
+  and for bonus track B, GET /bonus/b, GET /bonus/b/found, POST /bonus/b/find, /bonus/b/scenario and
+  /bonus/b/propose (the "Supplier news" tab). The automated test never uses this page; it is for the demo.
+
+  Layout: chat on the left; on the right an Overview (what changed, by supplier), the full order grid,
+  the active rules in plain words, and the supplier news.
 -->
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #667085; --line: #e4e7ec; --soft: #f2f4f7;
-    --accent: #2f5bea; --accent-soft: #eef2ff;
-    --proposal: #2f5bea; --proposal-bg: #eef2ff;
-    --question: #b54708; --question-bg: #fffaeb;
-    --gap: #c4320a; --gap-bg: #fff4ed;
-    --decline: #b42318; --decline-bg: #fef3f2;
-    --ok: #067647; --ok-bg: #ecfdf3;
-    --radius: 10px;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px; color: var(--ink); background: var(--bg);
+    /* Warm, low-glare palette: sand background, cream panels, pine green as the one brand colour. */
+    --bg: #ece5d9; --panel: #fbf8f3; --panel2: #f4eee4; --ink: #2b2925; --muted: #6b6459; --line: #e2d9c9;
+    --brand: #2f5d50; --brand-dark: #22433a; --brand-soft: #e3eee8; --brand-ink: #fff;
+    --proposal: #2f5d50; --proposal-bg: #e6f0eb;
+    --question: #8f560c; --question-bg: #fbefd9;
+    --gap: #9c4613; --gap-bg: #fae6d6;
+    --decline: #9e3a2f; --decline-bg: #f7e2dd;
+    --ok: #2c7a4d; --ok-bg: #e0f1e6;
+    --up: #9e3a2f; --down: #2c7a4d;
+    --radius: 14px; --shadow: 0 1px 2px rgba(60, 45, 20, .06), 0 4px 14px rgba(60, 45, 20, .06);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg);
   }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
-  button { white-space: nowrap; font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
-           color: var(--ink); padding: 7px 12px; }
-  button:hover:not(:disabled) { background: var(--soft); }
+  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+           transition: background .15s, border-color .15s, box-shadow .15s; }
+  button:hover:not(:disabled) { background: var(--panel2); }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #8fb9a9; outline-offset: 2px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover:not(:disabled) { background: #2449c4; }
-  button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  button.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--brand-dark); }
+  button.link { border: 0; background: none; color: var(--brand); padding: 4px 2px; font-weight: 600; }
+  button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+  a { color: var(--brand); }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
 
-  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--panel);
-           border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
-  header .sub { color: var(--muted); font-size: 13px; }
+  /* ---------- header ---------- */
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; background: var(--brand-dark); color: #f3efe6; }
+  .logo { width: 36px; height: 36px; border-radius: 10px; background: #e9c46a; color: var(--brand-dark); display: grid; place-items: center; }
+  .logo svg.i { width: 20px; height: 20px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .01em; }
+  header .sub { color: #c5d3cc; font-size: 13px; }
   header .spacer { flex: 1; }
-  .health { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #98a2b3; }
-  .dot.ok { background: #12b76a; } .dot.bad { background: #f04438; } .dot.wait { background: #f79009; }
+  .health { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #d9e3de; background: rgba(255,255,255,.08);
+            border-radius: 999px; padding: 5px 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a29a; }
+  .dot.ok { background: #6fd39b; } .dot.bad { background: #f08a7e; } .dot.wait { background: #f2c14e; }
+  header button { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: #f3efe6; }
+  header button:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+  header button.armed { background: #e9c46a; color: var(--brand-dark); border-color: #e9c46a; }
 
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(360px, 4fr) minmax(0, 8fr); }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-auto-rows: minmax(420px, auto); } body { height: auto; } }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr); gap: 16px; padding: 16px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; grid-auto-rows: minmax(480px, auto); } body { height: auto; } }
+  .panel { background: var(--panel); border-radius: 18px; box-shadow: var(--shadow); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
   /* ---------- chat ---------- */
-  .chat { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
-  .log { flex: 1; overflow-y: auto; padding: 18px 18px 8px; display: flex; flex-direction: column; gap: 12px; }
-  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 340px; line-height: 1.5; }
-  .empty h2 { color: var(--ink); font-size: 15px; margin: 0 0 6px; }
-  .msg { max-width: 92%; line-height: 1.45; overflow-wrap: anywhere; }
-  .msg .body { white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; padding: 9px 13px; border-radius: 14px 14px 4px 14px; }
-  .msg.user .files { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
-  .msg.user .files span { background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 7px; font-size: 12px; }
-  .msg.bot { align-self: flex-start; border: 1px solid var(--line); border-left: 4px solid var(--muted);
-             border-radius: 4px 12px 12px 12px; padding: 9px 13px 10px; background: var(--panel); }
-  .msg.bot .kind { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 3px; white-space: normal; }
-  .msg.bot .hint { color: var(--muted); font-size: 12px; margin-top: 6px; white-space: normal; }
-  .msg.bot .actions { margin-top: 9px; display: flex; gap: 8px; align-items: center; white-space: normal; }
-  .msg.proposal { border-left-color: var(--proposal); background: var(--proposal-bg); } .proposal .kind { color: var(--proposal); }
-  .msg.question { border-left-color: var(--question); background: var(--question-bg); } .question .kind { color: var(--question); }
-  .msg.data_gap { border-left-color: var(--gap); background: var(--gap-bg); } .data_gap .kind { color: var(--gap); }
-  .msg.decline { border-left-color: var(--decline); background: var(--decline-bg); } .decline .kind { color: var(--decline); }
-  .msg.approved { border-left-color: var(--ok); background: var(--ok-bg); } .approved .kind { color: var(--ok); }
-  .msg.system { align-self: center; color: var(--muted); font-size: 12px; border: 0; background: none; padding: 0; }
-  .msg.error { border-left-color: var(--decline); } .error .kind { color: var(--decline); }
-  .badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
-  .badge.done { background: var(--ok-bg); color: var(--ok); }
-  .badge.stale { background: var(--soft); color: var(--muted); }
-  .thinking { align-self: flex-start; color: var(--muted); display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .log { flex: 1; overflow-y: auto; padding: 22px 22px 10px; display: flex; flex-direction: column; gap: 14px; }
+  .welcome { margin: auto 0; padding: 4px 4px 10px; }
+  .welcome h2 { font-size: 22px; margin: 0 0 6px; font-weight: 650; }
+  .welcome p { margin: 0 0 18px; color: var(--muted); max-width: 46ch; }
+  .tries { display: grid; gap: 10px; }
+  .try { text-align: left; white-space: normal; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px;
+         background: var(--panel2); border-color: transparent; }
+  .try:hover:not(:disabled) { background: var(--brand-soft); border-color: #c9ddd3; }
+  .try .tag { font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 9px; flex: none; margin-top: 1px; }
+  .tag.proposal { background: var(--proposal-bg); color: var(--proposal); } .tag.question { background: var(--question-bg); color: var(--question); }
+  .tag.decline { background: var(--decline-bg); color: var(--decline); } .tag.data_gap { background: var(--gap-bg); color: var(--gap); }
+  .legend4 { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 18px; font-size: 13px; color: var(--muted); align-items: center; }
 
-  .composer { border-top: 1px solid var(--line); padding: 10px 14px 12px; }
-  .examples { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-  .examples button { font-size: 12px; padding: 3px 9px; border-radius: 999px; color: var(--muted); }
+  .msg { max-width: 92%; overflow-wrap: anywhere; }
+  .msg .body { white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--brand); color: #fff; padding: 10px 15px; border-radius: 18px 18px 6px 18px; }
+  .msg.user .files { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .msg.user .files span { background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+  .msg.user .files svg.i { width: 12px; height: 12px; }
+  .msg.bot { align-self: flex-start; border-radius: 6px 18px 18px 18px; padding: 12px 15px 13px; background: #fff; border: 1px solid var(--line); }
+  .msg.bot .head { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 4px; }
+  .msg.bot .head .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+  .msg.bot .head .ic svg.i { width: 15px; height: 15px; }
+  .msg.bot .why { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: var(--panel2); font-size: 13.5px; white-space: normal; }
+  .msg.bot .why b { font-weight: 650; }
+  .msg.bot .src { margin-top: 6px; font-size: 13px; color: var(--muted); white-space: normal; }
+  .msg.bot .src q { font-style: italic; }
+  .msg.bot .actions { margin-top: 11px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; white-space: normal; }
+  .msg.proposal .ic { background: var(--proposal-bg); color: var(--proposal); } .msg.proposal { border-color: #c9ddd3; }
+  .msg.question .ic { background: var(--question-bg); color: var(--question); } .msg.question { border-color: #ecd6ad; }
+  .msg.data_gap .ic { background: var(--gap-bg); color: var(--gap); } .msg.data_gap { border-color: #eccbb2; }
+  .msg.decline .ic { background: var(--decline-bg); color: var(--decline); } .msg.decline { border-color: #e8c4bd; }
+  .msg.approved { background: var(--ok-bg); border-color: #bfe0cb; } .msg.approved .ic { background: #fff; color: var(--ok); }
+  .msg.error .ic { background: var(--decline-bg); color: var(--decline); }
+  .msg.system { align-self: center; color: var(--muted); font-size: 13px; border: 0; background: none; padding: 0; text-align: center; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+  .pill { font-size: 13px; border-radius: 999px; padding: 3px 10px; background: #fff; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .pill.up { color: var(--up); } .pill.down { color: var(--down); }
+  .rulebox { margin-top: 8px; padding: 9px 12px; background: #fff; border-radius: 10px; border: 1px solid #bfe0cb; white-space: normal; }
+  .rulebox + .rulebox { margin-top: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+  .badge.done { background: var(--ok-bg); color: var(--ok); } .badge.stale { background: var(--panel2); color: var(--muted); }
+  .badge svg.i { width: 14px; height: 14px; }
+
+  /* progress card while a message is read and the plan re-solved (often about a minute) */
+  .working { align-self: flex-start; width: min(420px, 92%); background: #fff; border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; padding: 13px 15px; }
+  .working .steps { display: grid; gap: 7px; margin: 2px 0 10px; }
+  .working .step { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: 14px; }
+  .working .step .b { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; }
+  .working .step.done { color: var(--ink); } .working .step.done .b { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .working .step.done .b svg.i { width: 11px; height: 11px; stroke-width: 3; }
+  .working .step.now { color: var(--ink); font-weight: 600; } .working .step.now .b { border-color: var(--brand); border-top-color: transparent; animation: spin .9s linear infinite; }
+  .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #4f8a78, var(--brand)); border-radius: 3px; transition: width 1s linear; }
+  .working .t { font-size: 12.5px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .working .step.now .b { animation: none; } .bar i { transition: none; } }
+
+  .composer { padding: 10px 16px 14px; border-top: 1px solid var(--line); background: var(--panel); }
+  .examples { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: thin; }
+  .examples button { font-size: 13px; padding: 4px 11px; border-radius: 999px; color: var(--muted); background: var(--panel2); border-color: transparent; }
+  .examples button:hover:not(:disabled) { color: var(--ink); background: var(--brand-soft); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .chip { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 12px; display: flex; align-items: center; gap: 4px; }
-  .chip button { border: 0; padding: 0 4px; background: none; color: var(--muted); }
-  .inputrow { display: flex; gap: 8px; align-items: flex-end; }
-  textarea { flex: 1; resize: none; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
-             min-height: 42px; max-height: 160px; outline: none; }
-  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .attach { padding: 9px 11px; }
-  .composer .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .chip { background: var(--panel2); border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+  .chip button { border: 0; padding: 0 5px; background: none; color: var(--muted); }
+  .inputrow { display: flex; gap: 6px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 5px; }
+  .inputrow:focus-within { border-color: #8fb9a9; box-shadow: 0 0 0 3px var(--brand-soft); }
+  textarea { flex: 1; resize: none; font: inherit; border: 0; padding: 8px 6px; min-height: 40px; max-height: 160px; outline: none; background: transparent; }
+  .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 12px; }
+  .send { padding: 9px 14px; border-radius: 12px; }
+  .composer .note { color: var(--muted); font-size: 12.5px; margin-top: 7px; padding: 0 4px; }
 
   /* ---------- right side ---------- */
-  .side { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 18px 0; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
-  .kpi .label { color: var(--muted); font-size: 12px; }
-  .kpi .value { font-size: 20px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi .delta { font-size: 12px; margin-top: 1px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .delta.up { color: var(--decline); } .delta.down { color: var(--ok); }
-  .tabs { display: flex; gap: 2px; padding: 12px 18px 0; border-bottom: 1px solid var(--line); }
-  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 12px; font-weight: 550; }
-  .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
-  .tabs .count { background: var(--soft); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
-  .pane { flex: 1; overflow: auto; padding: 14px 18px 18px; }
-  .hidden { display: none !important; }
+  .tabs { display: flex; gap: 4px; padding: 12px 14px 0; flex-wrap: wrap; }
+  .tabs button { border: 0; background: none; color: var(--muted); padding: 8px 14px; border-radius: 10px; font-weight: 600; }
+  .tabs button:hover:not(:disabled) { background: var(--panel2); color: var(--ink); }
+  .tabs button.on { background: var(--brand-soft); color: var(--brand-dark); }
+  .tabs .count { background: rgba(0,0,0,.06); border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600; }
+  .pane { flex: 1; overflow: auto; padding: 14px 20px 22px; }
 
-  .explanation { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
-                 margin-bottom: 12px; line-height: 1.45; white-space: pre-wrap; }
-  .explanation b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
-  .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
-  .filters input, .filters select { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--panel); }
-  .filters #filter { flex: 1; min-width: 160px; }
-  .filters label { color: var(--muted); font-size: 12px; display: flex; gap: 5px; align-items: center; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--panel); border: 1px solid var(--line);
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--panel2); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .label { color: var(--muted); font-size: 13px; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .kpi .delta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 20px; }
+  .delta.up { color: var(--up); } .delta.down { color: var(--down); }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
+  .box h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+  .box .lead { margin: 0 0 12px; color: var(--muted); }
+  .box.change { border-color: #bfe0cb; }
+  .changes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+  .changes li { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .changes li:first-child { border-top: 0; }
+  .changes .q { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .changes .q s { color: var(--muted); margin-right: 6px; }
+  .sup { display: grid; grid-template-columns: minmax(130px, 200px) 1fr auto; gap: 12px; align-items: center; padding: 6px 0; font-size: 14px; }
+  .sup .track { height: 10px; background: var(--panel2); border-radius: 5px; overflow: hidden; position: relative; }
+  .sup .track i { position: absolute; left: 0; top: 0; bottom: 0; background: #7fae9c; border-radius: 5px; }
+  .sup .track i.was { background: none; border-right: 2px solid var(--ink); opacity: .45; border-radius: 0; }
+  .sup .n { font-variant-numeric: tabular-nums; text-align: right; min-width: 120px; }
+  .sup .n .delta { display: block; font-size: 12.5px; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .filters input[type=text], .filters input:not([type]), .filters select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; background: #fff; }
+  .filters #filter { flex: 1; min-width: 180px; }
+  .filters label { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; background: #fff; border: 1px solid var(--line);
           border-radius: var(--radius); font-variant-numeric: tabular-nums; }
-  th, td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-size: 12.5px; }
-  th { position: sticky; top: 0; background: var(--soft); color: var(--muted); font-weight: 600; z-index: 1; }
+  th, td { padding: 6px 5px; border-bottom: 1px solid #efe8dc; text-align: right; white-space: nowrap; font-size: 13px; }
+  th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-weight: 600; z-index: 1; }
   th:first-child { border-top-left-radius: var(--radius); } th:last-child { border-top-right-radius: var(--radius); }
   td.l, th.l { text-align: left; }
-  td.prod { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-  td.zero { color: #d0d5dd; }
-  td.chg { background: #fef0c7; } td.new { background: #d1fadf; } td.gone { background: #fee4e2; color: var(--decline); text-decoration: line-through; }
+  td.prod { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  td.zero { color: #cfc6b6; }
+  td.chg { background: #fbefc9; } td.new { background: #d6efdf; } td.gone { background: #f6dcd6; color: var(--decline); text-decoration: line-through; }
   tr:last-child td { border-bottom: 0; }
-  tr.total td { font-weight: 650; background: var(--soft); }
-  .legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; margin: 8px 2px 0; flex-wrap: wrap; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-  .sub2 { color: var(--muted); font-size: 11.5px; }
+  tr.total td { font-weight: 650; background: var(--panel2); }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 13px; margin: 10px 2px 0; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .sub2 { color: var(--muted); font-size: 12px; }
 
-  .rule { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 13px; margin-bottom: 10px; }
-  .rule .top { display: flex; gap: 8px; align-items: baseline; }
-  .rule .rid { font-weight: 700; color: var(--accent); }
-  .rule .rtype { font-size: 12px; color: var(--muted); background: var(--soft); border-radius: 6px; padding: 1px 7px; }
-  .rule .desc { margin-top: 5px; line-height: 1.45; }
-  .rule .scope { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 5px; }
-  .rule .scope span { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
-  details { margin-top: 7px; } summary { color: var(--muted); font-size: 12px; cursor: pointer; }
-  pre { background: var(--soft); border-radius: 8px; padding: 8px 10px; font-size: 12px; overflow: auto; margin: 6px 0 0; }
-  .none { color: var(--muted); text-align: center; padding: 40px 10px; line-height: 1.5; }
+  .rule { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+  .rule .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rid { font-weight: 700; color: var(--brand); font-size: 13px; background: var(--brand-soft); border-radius: 6px; padding: 1px 8px; }
+  .rtype { font-size: 12.5px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 1px 8px; }
+  .rule .desc { margin-top: 6px; font-size: 15px; }
+  .scope { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .scope span { font-size: 12.5px; border-radius: 999px; padding: 2px 10px; background: var(--panel2); color: var(--muted); }
+  details { margin-top: 8px; } summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+  pre { background: var(--panel2); border-radius: 10px; padding: 9px 11px; font-size: 12px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; }
+  .none { color: var(--muted); text-align: center; padding: 40px 10px; }
 
-  /* ---------- found rules (bonus A) ---------- */
-  .intro { color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
-  .found .meter { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--soft); margin-top: 8px; max-width: 320px; }
-  .found .meter i { display: block; } .found .meter .for { background: #12b76a; } .found .meter .against { background: #f04438; }
-  .found .ev { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .found .note { margin-top: 6px; line-height: 1.45; color: var(--ink); }
-  .found .effect { margin-top: 6px; font-size: 13px; }
-  .found .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
-  .found .tags span { font-size: 12px; background: var(--soft); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
-  .found .actions { margin-top: 9px; display: flex; gap: 8px; align-items: center; }
-  .st { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; }
-  .st.open { background: var(--accent-soft); color: var(--accent); } .st.proposed { background: var(--question-bg); color: var(--question); }
-  .st.approved { background: var(--ok-bg); color: var(--ok); } .st.rejected { background: var(--decline-bg); color: var(--decline); }
-  .st.outside_horizon { background: var(--soft); color: var(--muted); }
-  .found.dim { opacity: .75; }
-  h3.sec { font-size: 13px; color: var(--muted); font-weight: 650; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
-  table.rows td, table.rows th { font-size: 12px; }
   /* ---------- supplier news (bonus track B) ---------- */
-  .nb h3 { font-size: 13px; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .nb h3:first-child { margin-top: 0; }
-  .nb .lead { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; line-height: 1.45; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius);
-          padding: 10px 12px; margin-bottom: 8px; line-height: 1.45; }
-  .card.high { border-left-color: var(--decline); } .card.watch { border-left-color: var(--question); } .card.none { opacity: .75; }
-  .card .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .lvl { font-size: 11px; font-weight: 700; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; }
+  .nb .intro { margin: 0 0 6px; color: var(--muted); }
+  .nb h3 { font-size: 16px; margin: 26px 0 4px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+  .nb h3 .num { width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); font-size: 13px; display: grid; place-items: center; flex: none; }
+  .nb h3 + .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 10px 36px; }
+  .nb .lead { background: var(--panel2); border-radius: var(--radius); padding: 13px 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: var(--radius);
+          padding: 12px 15px; margin-bottom: 10px; }
+  .card.high { border-left-color: var(--decline); } .card.watch { border-left-color: #d79a2b; } .card.none { opacity: .8; }
+  .card .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 3px; }
+  .lvl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; border-radius: 999px; padding: 1px 9px; }
   .lvl.high { background: var(--decline-bg); color: var(--decline); } .lvl.watch { background: var(--question-bg); color: var(--question); }
-  .lvl.none { background: var(--soft); color: var(--muted); } .lvl.draft { background: var(--accent-soft); color: var(--accent); }
-  .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
-  .card blockquote { margin: 6px 0 0; padding: 4px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 12.5px; }
-  .card .ask { margin-top: 6px; color: var(--question); font-size: 12.5px; }
-  .card .actions { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
-  .card.empty-reply { border-left-color: var(--muted); }
-  .card table.mini { border-collapse: collapse; margin-top: 8px; font-size: 12.5px; width: 100%; }
-  .card table.mini th, .card table.mini td { border-top: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
-  .card table.mini th { color: var(--muted); font-weight: 600; }
-  .card .scen { margin-top: 6px; padding: 6px 10px; background: var(--soft); border-radius: var(--radius); font-size: 12.5px; }
-  .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 12.5px; }
+  .lvl.none { background: var(--panel2); color: var(--muted); } .lvl.draft { background: var(--brand-soft); color: var(--brand); }
+  .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  .card blockquote { margin: 8px 0 0; padding: 6px 12px; border-left: 3px solid #d7c9b0; background: var(--panel2); border-radius: 0 8px 8px 0; color: var(--ink); font-style: italic; font-size: 14px; }
+  .card .ask { margin-top: 8px; color: var(--question); font-size: 13.5px; }
+  .card .actions { margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card.empty-reply { border-left-color: #b9ae9c; }
+  .card table.mini { border-collapse: collapse; margin-top: 8px; font-size: 13px; width: 100%; border: 0; border-radius: 0; }
+  .card table.mini th, .card table.mini td { border-top: 1px solid var(--line); border-bottom: 0; padding: 4px 6px; text-align: left; vertical-align: top; white-space: normal; position: static; }
+  .card table.mini th { color: var(--muted); font-weight: 600; background: none; }
+  .card .scen { margin-top: 8px; padding: 8px 12px; background: var(--brand-soft); border-radius: 10px; font-size: 13.5px; }
+  .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; }
 </style>
 </head>
 <body>
 <header>
+  <div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
   <div>
     <h1>Purchase planner</h1>
-    <div class="sub">30 products · 6 suppliers · 2 warehouses · weeks 1–13 of 2027</div>
+    <div class="sub">Tell it your rules in plain words · 30 products · 6 suppliers · 2 warehouses · weeks 1–13 of 2027</div>
   </div>
   <div class="spacer"></div>
-  <div class="health"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
-  <button id="resetBtn" title="Delete all rules and restore the original data">Reset</button>
+  <div class="health" role="status"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
+  <button id="resetBtn" title="Delete all rules and go back to the basic plan"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Start over</span></button>
 </header>
 
 <main>
-  <section class="chat">
-    <div class="log" id="log"></div>
+  <section class="panel chat" aria-label="Chat">
+    <div class="log" id="log" aria-live="polite"></div>
     <div class="composer">
-      <div class="examples" id="examples"></div>
+      <div class="examples hidden" id="examples" aria-label="Example messages"></div>
       <div class="chips" id="chips"></div>
       <div class="inputrow">
-        <button class="attach" id="attachBtn" title="Attach .txt, .eml, .csv or .pdf">📎</button>
+        <button class="iconbtn" id="attachBtn" title="Attach a policy, email, notes or list (.txt, .eml, .csv, .pdf)" aria-label="Attach a file">
+          <svg class="i" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>
         <input type="file" id="fileInput" multiple accept=".txt,.eml,.csv,.pdf" class="hidden">
-        <textarea id="text" rows="1" placeholder="Write a rule in your own words…"></textarea>
-        <button class="primary" id="sendBtn">Send</button>
+        <textarea id="text" rows="1" placeholder="Write a rule as you would to a colleague…" aria-label="Your message"></textarea>
+        <button class="primary send" id="sendBtn"><span>Send</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
       </div>
-      <div class="note">Enter sends · Shift+Enter for a new line · nothing changes in the plan until you approve.</div>
+      <div class="note">Nothing changes in the plan until you press Approve.</div>
     </div>
   </section>
 
-  <section class="side">
-    <div class="kpis">
-      <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
-      <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
-      <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
-      <div class="kpi"><div class="label">Active rules</div><div class="value" id="kRules">–</div><div class="delta" id="kPending"></div></div>
-    </div>
-    <div class="tabs">
-      <button data-tab="plan" class="on">Plan</button>
+  <section class="panel side" aria-label="Plan">
+    <nav class="tabs" role="tablist">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="plan">All orders</button>
       <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
-      <button data-tab="found">Found in the log <span class="count" id="foundCount">0</span></button>
-      <button data-tab="news">Supplier news <span class="count" id="newsCount">B</span></button>
+      <button data-tab="news">Supplier news</button>
+    </nav>
+
+    <div class="pane" id="pane-overview">
+      <div class="kpis">
+        <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
+        <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
+        <div class="kpi"><div class="label">Active rules</div><div class="value" id="kRules">–</div><div class="delta" id="kPending"></div></div>
+      </div>
+      <div id="changeBox"></div>
+      <div class="box">
+        <h3>Units by supplier</h3>
+        <p class="lead" id="supLead">How much of the 13-week plan each supplier delivers.</p>
+        <div id="supList"></div>
+      </div>
     </div>
-    <div class="pane" id="pane-plan">
-      <div class="explanation" id="explanation"><b>What changed</b><span></span></div>
+
+    <div class="pane hidden" id="pane-plan">
       <div class="filters">
-        <input id="filter" placeholder="Filter by product, category, supplier or SKU…">
-        <select id="whFilter"><option value="">All warehouses</option></select>
+        <input id="filter" placeholder="Filter by product, category, supplier or SKU…" aria-label="Filter orders">
+        <select id="whFilter" aria-label="Warehouse"><option value="">All warehouses</option></select>
         <label><input type="checkbox" id="onlyChanged"> only changed rows</label>
       </div>
       <div id="planTable"></div>
       <div class="legend">
-        <span>Quantity ordered in each order week (the week the order is placed).</span>
-        <span><i style="background:#d1fadf"></i>new line</span>
-        <span><i style="background:#fef0c7"></i>changed quantity</span>
-        <span><i style="background:#fee4e2"></i>removed</span>
+        <span>Quantity per order week (the week the order is placed).</span>
+        <span><i style="background:#d6efdf"></i>new</span>
+        <span><i style="background:#fbefc9"></i>changed (hover for the old value)</span>
+        <span><i style="background:#f6dcd6"></i>removed</span>
       </div>
     </div>
     <div class="pane hidden" id="pane-rules"><div id="rulesList"></div></div>
-    <div class="pane hidden" id="pane-found"><div id="foundList"></div></div>
     <div class="pane hidden nb" id="pane-news"><div class="none">Loading the news analysis…</div></div>
   </section>
 </main>
@@ -241,20 +298,32 @@
 "use strict";
 // ------------------------------------------------------------------ state
 const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
-const STORE = "planner-chat-v1";            // the chat log survives a page reload (the service keeps the rules)
+const STORE = "planner-chat-v2";            // the chat log survives a page reload (the service keeps the rules)
 let names = { products: {}, suppliers: {}, warehouses: {} };
 let plan = { orders: [], explanation: "" };
-let prevPlan = null;                         // the plan before the last approval, for the highlights
+let prevPlan = null;                         // the plan before the last approval, for "what changed"
 let rules = [];
-let found = null;                            // GET /discoveries (bonus A)
 let files = [];                              // [{name, content_base64, size}]
-let busy = false;
-let log = loadLog();                         // [{role, type?, text, files?, state?, at}]
+let busy = null;                             // null, or {kind, label, started}
+let log = loadLog();                         // [{role, type?, text, files?, src?, state?, summary?, at}]
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => (typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("en-US") : "–");
 const eur = (n) => (typeof n === "number" && isFinite(n) ? "€ " + fmt(n) : "–");
+const signed = (d, money) => `${d > 0 ? "+" : "−"}${money ? "€ " : ""}${fmt(Math.abs(d))}`;
+
+// Small inline icons (Lucide-style paths), so the page needs no icon font and no emoji.
+const ICON = {
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  gap: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  x: '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/>',
+  spark: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/>',
+  clip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+};
+const icon = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
 function loadLog() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
 function saveLog() { try { localStorage.setItem(STORE, JSON.stringify(log.slice(-200))); } catch { /* full */ } }
@@ -282,16 +351,15 @@ async function checkHealth() {
     const res = await fetch("/health");
     const ok = res.status === 200;
     dot.className = "dot " + (ok ? "ok" : "wait");
-    txt.textContent = ok ? "service ready" : "starting…";
+    txt.textContent = ok ? "Ready" : "Starting…";
     return ok;
-  } catch { dot.className = "dot bad"; txt.textContent = "service offline"; return false; }
+  } catch { dot.className = "dot bad"; txt.textContent = "Offline"; return false; }
 }
 
 async function refresh() {
-  const [p, r, d] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules"), call("GET", "/discoveries")]);
+  const [p, r] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules")]);
   if (p.status === "fulfilled" && Array.isArray(p.value.orders)) plan = p.value;
   if (r.status === "fulfilled" && Array.isArray(r.value.rules)) rules = r.value.rules;
-  if (d.status === "fulfilled" && Array.isArray(d.value.findings)) found = d.value;
   renderSide();
 }
 
@@ -301,123 +369,201 @@ const supName = (id) => names.suppliers[id]?.name || `Supplier ${id}`;
 const whName = (id) => names.warehouses[id]?.name || `Warehouse ${id}`;
 
 // ------------------------------------------------------------------ chat
+// For each answer type: its title, icon, and a plain-words line on why the planner got this kind of answer.
 const KIND = {
-  proposal: ["Proposal", "Not active yet. Approve to activate it and re-plan."],
-  question: ["Question", "Answer in the box below."],
-  data_gap: ["Data gap", "A value in the data is missing or wrong. Give the correct value below."],
-  decline: ["Declined", "No rule was added."],
+  proposal: { title: "Ready to approve", icon: "check",
+    why: "<b>Why a proposal:</b> I understood your message as the rule above and found a plan that follows it and every active rule. Nothing changes until you approve." },
+  question: { title: "I need one detail first", icon: "help",
+    why: "<b>Why a question:</b> your message can be read in more than one way, or it clashes with a rule that is already active. No rule was added yet; just answer below." },
+  data_gap: { title: "Some data is missing", icon: "gap",
+    why: "<b>Why a data gap:</b> the rule depends on a value that is missing or looks wrong in our data, and I don't guess numbers. Give me the right value below." },
+  decline: { title: "I can't add this rule", icon: "x",
+    why: "<b>Why declined:</b> no rule was added and the plan is unchanged. The reason is above; you can write a different rule." },
 };
+
+// Example messages for the demo. Clicking one sends it right away.
+const EXAMPLES = [
+  { text: "Keep 30 days of safety stock for all drinks.", tag: "proposal", label: "A simple rule" },
+  { text: "Do not order from Castorella Alimentos in weeks 2 to 4.", tag: "proposal", label: "A supplier closure" },
+  { text: "Never hold more than 30 days of stock of any product.", tag: "question", label: "Clashes or unclear" },
+  { text: "Keep 90 days of safety stock for every product.", tag: "decline", label: "Impossible" },
+];
+const TAGNAME = { proposal: "proposal", question: "question", data_gap: "data gap", decline: "decline" };
+
+function welcome() {
+  return `<div class="welcome"><h2>Hi! Which rule should the plan follow?</h2>
+    <p>Write each rule the way you'd tell a colleague, or attach a policy, an email, meeting notes or a list.
+    I'll turn it into a rule, re-plan, and show you what changes before anything is applied.</p>
+    <div class="tries">${EXAMPLES.map((x, i) => `<button class="try" data-example="${i}" ${busy ? "disabled" : ""}>
+      <span class="tag ${x.tag}">${esc(x.label)}</span><span>${esc(x.text)}</span></button>`).join("")}</div>
+    <div class="legend4">Every message gets one of four answers:
+      ${Object.entries(TAGNAME).map(([k, v]) => `<span class="tag ${k}" style="border-radius:999px;padding:1px 9px;font-weight:600">${v}</span>`).join("")}</div></div>`;
+}
+
+function srcLine(m) {
+  if (!m.src) return "";
+  const t = m.src.text ? `<q>${esc(m.src.text.length > 160 ? m.src.text.slice(0, 157) + "…" : m.src.text)}</q>` : "";
+  const f = m.src.files?.length ? ` ${m.src.files.map((n) => `<span class="pill" style="padding:0 8px">${icon("clip")} ${esc(n)}</span>`).join(" ")}` : "";
+  return t || f ? `<div class="src">In reply to: ${t}${f}</div>` : "";
+}
+
+function approvedCard(m) {
+  const s = m.summary;
+  let pills = "", ruleBoxes = "";
+  if (s) {
+    if (s.cost != null) pills += `<span class="pill ${s.cost > 0 ? "up" : s.cost < 0 ? "down" : ""}">${s.cost ? signed(s.cost, true) + " cost" : "same cost"}</span>`;
+    pills += `<span class="pill">${s.lines} order line${s.lines === 1 ? "" : "s"} changed</span>`;
+    if (s.suppliers.length) pills += `<span class="pill">${s.suppliers.length} supplier${s.suppliers.length === 1 ? "" : "s"} affected</span>`;
+    ruleBoxes = (s.added || []).map((r) => `<div class="rulebox"><span class="rid">${esc(r.id)}</span> ${esc(r.description)}
+      ${r.scope ? `<div class="scope">${r.scope.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}</div>`).join("");
+    if (s.removed?.length) ruleBoxes += `<div class="rulebox">Removed: ${s.removed.map((x) => `<span class="rid">${esc(x)}</span>`).join(" ")}</div>`;
+  }
+  return `<div class="msg bot approved"><div class="head"><span class="ic">${icon("check")}</span>Rule active · plan updated</div>
+    ${pills ? `<div class="pills">${pills}</div>` : ""}${ruleBoxes || `<div class="body">${esc(m.text)}</div>`}
+    ${ruleBoxes ? `<details><summary>Full explanation</summary><div class="body small" style="margin-top:4px">${esc(m.text)}</div></details>` : ""}
+    <div class="actions"><button class="link" data-tab="overview">See what changed →</button></div></div>`;
+}
 
 function renderLog() {
   const el = $("log");
-  if (!log.length && !busy) {
-    el.innerHTML = `<div class="empty"><h2>Tell the planner your rules</h2>
-      Write each rule as you would to a colleague, and attach a policy, email, meeting notes or a list if the rule is in there.
-      Each rule comes back as a <b>proposal</b> to approve, a <b>question</b>, a <b>data gap</b> or a <b>decline</b>.</div>`;
-    return;
-  }
+  $("examples").classList.toggle("hidden", !log.length);
+  if (!log.length && !busy) { el.innerHTML = welcome(); return; }
   const lastProposal = log.map((m) => m.type).lastIndexOf("proposal");
   el.innerHTML = log.map((m, i) => {
     if (m.role === "user") {
-      const f = m.files?.length ? `<div class="files">${m.files.map((n) => `<span>📎 ${esc(n)}</span>`).join("")}</div>` : "";
+      const f = m.files?.length ? `<div class="files">${m.files.map((n) => `<span>${icon("clip")} ${esc(n)}</span>`).join("")}</div>` : "";
       return `<div class="msg user"><div class="body">${esc(m.text) || "<i>(files only)</i>"}</div>${f}</div>`;
     }
     if (m.role === "system") return `<div class="msg system">${esc(m.text)}</div>`;
-    if (m.role === "approved") {
-      return `<div class="msg bot approved"><div class="kind">Approved · plan updated</div><div class="body">${esc(m.text)}</div></div>`;
-    }
-    if (m.role === "error") return `<div class="msg bot error"><div class="kind">Error</div><div class="body">${esc(m.text)}</div></div>`;
-    const [label, hint] = KIND[m.type] || ["Answer", ""];
+    if (m.role === "approved") return approvedCard(m);
+    if (m.role === "error") return `<div class="msg bot error"><div class="head"><span class="ic">${icon("x")}</span>Something went wrong</div><div class="body">${esc(m.text)}</div></div>`;
+    const k = KIND[m.type] || { title: "Answer", icon: "info", why: "" };
+    const open = m.type === "proposal" && !m.state && i === lastProposal;
     let actions = "";
     if (m.type === "proposal") {
-      if (m.state === "approved") actions = `<div class="actions"><span class="badge done">✓ Approved</span></div>`;
-      else if (i !== lastProposal || m.state === "stale") actions = `<div class="actions"><span class="badge stale">Replaced by a newer message</span></div>`;
-      else actions = `<div class="actions"><button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>Approve</button>
-                      <span class="sub2">or write a correction to replace it</span></div>`;
+      if (m.state === "approved") actions = `<span class="badge done">${icon("check")} Approved</span>`;
+      else if (!open) actions = `<span class="badge stale">Replaced by a newer message</span>`;
+      else actions = `<button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>${icon("check")} Approve and re-plan</button>
+                      <span class="sub2">or write a correction to replace it</span>`;
     }
-    const showHint = m.type !== "proposal" || (m.state !== "approved" && i === lastProposal && m.state !== "stale");
-    return `<div class="msg bot ${esc(m.type)}"><div class="kind">${label}</div><div class="body">${esc(m.text)}</div>
-      ${hint && showHint ? `<div class="hint">${hint}</div>` : ""}${actions}</div>`;
-  }).join("") + (busy ? `<div class="thinking"><span class="spin"></span><span id="elapsed">${esc(busy)}</span></div>` : "");
+    const why = m.type !== "proposal" || open ? `<div class="why">${k.why}</div>` : "";
+    return `<div class="msg bot ${esc(m.type)}"><div class="head"><span class="ic">${icon(k.icon)}</span>${k.title}</div>
+      <div class="body">${esc(m.text)}</div>${why}${srcLine(m)}${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+  }).join("") + (busy ? workingCard() : "");
   el.scrollTop = el.scrollHeight;
 }
 
-function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); }
-
+// ------------------------------------------------------------------ progress while waiting
+// The service does not stream progress, so the steps move on by elapsed time; the bar fills towards
+// about a minute (the usual solve) and slows down after that instead of claiming to be finished.
+const STEPS = {
+  message: [[0, "Reading your message"], [4, "Turning it into a rule"], [10, "Checking it against the data"], [15, "Re-planning all 13 weeks"]],
+  approve: [[0, "Activating the rule"], [2, "Updating the plan"]],
+  other: [[0, "Working on it"]],
+};
+function workingCard() {
+  const secs = Math.round((Date.now() - busy.started) / 1000);
+  const steps = STEPS[busy.kind] || STEPS.other;
+  const now = steps.reduce((a, s, i) => (secs >= s[0] ? i : a), 0);
+  const pct = busy.kind === "message" ? Math.min(96, secs <= 60 ? secs * 1.4 : 84 + (secs - 60) / 10) : Math.min(90, secs * 12);
+  return `<div class="working" role="status"><div class="steps">${steps.map((s, i) =>
+      `<div class="step ${i < now ? "done" : i === now ? "now" : ""}"><span class="b">${i < now ? icon("check") : ""}</span>${esc(s[1])}</div>`).join("")}</div>
+    <div class="bar"><i id="pbar" style="width:${pct}%"></i></div>
+    <div class="t"><span>${esc(busy.label || "")}</span><span id="elapsed">${secs} s</span></div></div>`;
+}
 let tick = null;
-function setBusy(label) {
-  busy = label;
-  const started = Date.now();
+function setBusy(kind, label) {
+  busy = kind ? { kind, label, started: Date.now() } : null;
   clearInterval(tick);
-  if (label) tick = setInterval(() => { const e = $("elapsed"); if (e) e.textContent = `${label} ${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
-  ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!label));
+  if (kind) tick = setInterval(() => { const w = document.querySelector(".working"); if (w) w.outerHTML = workingCard(); }, 1000);
+  ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!kind));
+  document.querySelectorAll("[data-example]").forEach((b) => (b.disabled = !!kind));
   renderLog();
 }
 
-async function send() {
-  const text = $("text").value.trim();
+function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); }
+const dropOpenProposal = () => log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; }); // the service drops it too
+
+async function send(textArg) {
+  const text = (textArg ?? $("text").value).trim();
   if (busy || (!text && !files.length)) return;
   const sent = files;
-  push({ role: "user", text, files: sent.map((f) => f.name) });
-  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; }); // the service drops it too
+  const src = { text, files: sent.map((f) => f.name) };
+  dropOpenProposal();
+  push({ role: "user", ...src });
   $("text").value = ""; files = []; renderChips(); autosize();
-  setBusy("Reading the rule and checking the plan…");
+  setBusy("message", "Usually under a minute");
   try {
     const ans = await call("POST", "/message", { text, files: sent.map(({ name, content_base64 }) => ({ name, content_base64 })) });
-    setBusy(false);
-    push({ role: "bot", type: ans.type, text: ans.text || "" });
+    setBusy(null);
+    push({ role: "bot", type: ans.type, text: ans.text || "", src });
   } catch (e) {
-    setBusy(false);
+    setBusy(null);
     push({ role: "error", text: `The service did not answer (${e.message}).` });
   }
-  await refresh();  // also updates the found rules (a new message drops their open proposal)
+  await refresh();
   $("text").focus();
 }
 
 async function approve(index) {
   if (busy) return;
-  setBusy("Activating the rule…");
+  setBusy("approve", "");
   try {
-    const before = plan;
+    const before = plan, rulesBefore = rules;
     const res = await call("POST", "/approve");
     log[index].state = "approved";
     prevPlan = before;
     if (Array.isArray(res.orders)) plan = res;
-    setBusy(false);
-    push({ role: "approved", text: res.explanation || "The rule is active." });
     await refresh();
-    switchTab("plan");
-    $("onlyChanged").checked = false;
+    setBusy(null);
+    push({ role: "approved", text: res.explanation || "The rule is active.", summary: approvalSummary(before, plan, rulesBefore, rules) });
+    switchTab("overview");
+    $("onlyChanged").checked = true;
   } catch (e) {
-    setBusy(false);
+    setBusy(null);
     push({ role: "error", text: `Approval failed (${e.message}).` });
   }
 }
 
+function approvalSummary(before, after, rulesBefore, rulesAfter) {
+  const d = planDiff(before, after);
+  const oldIds = new Set(rulesBefore.map((r) => r.id)), newIds = new Set(rulesAfter.map((r) => r.id));
+  return {
+    cost: typeof after.cost === "number" && typeof before.cost === "number" ? after.cost - before.cost : null,
+    lines: d.changes.length,
+    suppliers: d.suppliers.filter((s) => s.delta).map((s) => s.id),
+    added: rulesAfter.filter((r) => !oldIds.has(r.id)).map((r) => ({ id: r.id, description: r.description || TYPE_LABEL[r.type] || r.type, scope: scopeList(r) })),
+    removed: rulesBefore.filter((r) => !newIds.has(r.id)).map((r) => r.id),
+  };
+}
+
 async function reset() {
   if (busy || !confirmReset()) return;
-  setBusy("Resetting…");
+  setBusy("other", "Deleting all rules");
   try {
     await call("POST", "/reset");
     log = []; prevPlan = null; saveLog();
-    setBusy(false);
-    push({ role: "system", text: "Reset: all rules deleted, the data restored, back to the basic plan." });
+    for (const k in scen) delete scen[k];
+    setBusy(null);
     await refresh();
-  } catch (e) { setBusy(false); push({ role: "error", text: `Reset failed (${e.message}).` }); }
+    renderLog();
+    switchTab("overview");
+  } catch (e) { setBusy(null); push({ role: "error", text: `Start over failed (${e.message}).` }); }
 }
 // An inline two-click confirm instead of window.confirm(), so the page never blocks.
 let resetArmed = 0;
 function confirmReset() {
-  if (Date.now() - resetArmed < 4000) { resetArmed = 0; $("resetBtn").textContent = "Reset"; return true; }
-  resetArmed = Date.now(); $("resetBtn").textContent = "Click again to reset";
-  setTimeout(() => { if (resetArmed && Date.now() - resetArmed >= 4000) { resetArmed = 0; $("resetBtn").textContent = "Reset"; } }, 4100);
+  const b = $("resetBtn"), lbl = b.querySelector("span");
+  if (Date.now() - resetArmed < 4000) { resetArmed = 0; lbl.textContent = "Start over"; b.classList.remove("armed"); return true; }
+  resetArmed = Date.now(); lbl.textContent = "Click again to delete all rules"; b.classList.add("armed");
+  setTimeout(() => { if (resetArmed && Date.now() - resetArmed >= 4000) { resetArmed = 0; lbl.textContent = "Start over"; b.classList.remove("armed"); } }, 4100);
   return false;
 }
 
 // ------------------------------------------------------------------ files
 function renderChips() {
   $("chips").innerHTML = files.map((f, i) =>
-    `<span class="chip">📎 ${esc(f.name)} <span class="sub2">${Math.max(1, Math.round(f.size / 1024))} KB</span><button data-unfile="${i}" title="Remove">✕</button></span>`).join("");
+    `<span class="chip">${icon("clip")} ${esc(f.name)} <span class="sub2">${Math.max(1, Math.round(f.size / 1024))} KB</span><button data-unfile="${i}" aria-label="Remove ${esc(f.name)}">✕</button></span>`).join("");
 }
 function addFiles(list) {
   for (const file of list) {
@@ -431,7 +577,7 @@ function addFiles(list) {
   }
 }
 
-// ------------------------------------------------------------------ plan
+// ------------------------------------------------------------------ plan maths
 const keyOf = (o) => `${o.SupplierId}|${o.ProductId}|${o.WarehouseId}`;
 function rowsOf(orders) {
   const rows = new Map();
@@ -443,7 +589,90 @@ function rowsOf(orders) {
   return rows;
 }
 const sumUnits = (orders) => (orders || []).reduce((a, o) => a + (Number(o.Quantity) || 0), 0);
+function unitsBySupplier(orders) {
+  const m = {};
+  for (const o of orders || []) m[o.SupplierId] = (m[o.SupplierId] || 0) + (Number(o.Quantity) || 0);
+  return m;
+}
+// Every order (supplier, product, warehouse, week) whose quantity differs, and the unit change per supplier.
+function planDiff(before, after) {
+  const a = rowsOf(before?.orders), b = rowsOf(after?.orders);
+  const changes = [];
+  for (const k of new Set([...a.keys(), ...b.keys()])) {
+    const r = b.get(k) || a.get(k), qa = a.get(k)?.q || {}, qb = b.get(k)?.q || {};
+    for (const w of WEEKS) if ((qa[w] || 0) !== (qb[w] || 0)) changes.push({ ...r, week: w, was: qa[w] || 0, now: qb[w] || 0 });
+  }
+  changes.sort((x, y) => Math.abs(y.now - y.was) - Math.abs(x.now - x.was));
+  const ua = unitsBySupplier(before?.orders), ub = unitsBySupplier(after?.orders);
+  const ids = new Set([...Object.keys(names.suppliers), ...Object.keys(ua), ...Object.keys(ub)].map(String));
+  const suppliers = [...ids].map((id) => ({ id, now: ub[id] || 0, was: ua[id] || 0, delta: (ub[id] || 0) - (ua[id] || 0) }));
+  return { changes, suppliers };
+}
 
+// ------------------------------------------------------------------ overview
+function delta(el, now, before, money) {
+  if (before == null || now == null || !isFinite(now) || !isFinite(before)) { el.textContent = ""; el.className = "delta"; return; }
+  if (Math.round(now) === Math.round(before)) { el.textContent = "no change"; el.className = "delta"; return; }
+  const d = now - before;
+  const pct = before ? ` (${d > 0 ? "+" : "−"}${Math.abs(100 * d / before).toFixed(1)}%)` : "";
+  el.textContent = `${signed(d, money)}${money ? pct : ""} vs before`;
+  el.className = "delta " + (money ? (d > 0 ? "up" : "down") : "");
+}
+
+function renderChange() {
+  const box = $("changeBox");
+  if (!prevPlan) {
+    box.innerHTML = `<div class="box"><h3>${rules.length ? "Current plan" : "This is the basic plan"}</h3>
+      <p class="lead" style="margin:0">${esc(plan.explanation || "")} ${rules.length ? "" : "Send a rule in the chat; after you approve it, this card shows what changed: the cost, the orders and the suppliers."}</p></div>`;
+    return;
+  }
+  const d = planDiff(prevPlan, plan);
+  const dc = typeof plan.cost === "number" && typeof prevPlan.cost === "number" ? plan.cost - prevPlan.cost : null;
+  const hit = d.suppliers.filter((s) => s.delta).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
+  const head = dc == null ? "The plan was updated." : Math.round(dc) === 0 ? "Same cost as before." :
+    `The plan now costs <b class="${dc > 0 ? "delta up" : "delta down"}" style="font-size:inherit">${signed(dc, true)}</b> ${dc > 0 ? "more" : "less"}.`;
+  const list = d.changes.slice(0, 6).map((c) => `<li><span>${esc(prodName(c.p))} <span class="muted">from ${esc(supName(c.s))} to ${esc(whName(c.w))}, week ${c.week}</span></span>
+      <span class="q">${c.was ? `<s>${fmt(c.was)}</s>` : '<span class="muted">new </span>'}${c.now ? fmt(c.now) : '<span class="delta up">removed</span>'}</span></li>`).join("");
+  box.innerHTML = `<div class="box change"><h3>What changed with the last approval</h3>
+    <p class="lead" style="color:var(--ink);margin-bottom:8px">${head} ${d.changes.length} order line${d.changes.length === 1 ? "" : "s"} changed${hit.length ? `, at ${hit.length} supplier${hit.length === 1 ? "" : "s"}` : ""}.</p>
+    ${hit.length ? `<div class="pills" style="margin:0 0 6px">${hit.map((s) => `<span class="pill ${s.delta > 0 ? "" : ""}">${esc(supName(s.id))}: ${s.delta > 0 ? "+" : "−"}${fmt(Math.abs(s.delta))} units</span>`).join("")}</div>` : ""}
+    ${list ? `<ul class="changes">${list}</ul>` : ""}
+    <div class="actions" style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      ${d.changes.length > 6 ? `<button class="link" data-showchanged="1">See all ${d.changes.length} changed lines →</button>` : d.changes.length ? `<button class="link" data-showchanged="1">See them in the order grid →</button>` : ""}
+    </div>
+    ${plan.explanation ? `<details><summary>The planner's explanation</summary><div style="white-space:pre-wrap;margin-top:6px">${esc(plan.explanation)}</div></details>` : ""}</div>`;
+}
+
+function renderSuppliers() {
+  const d = planDiff(prevPlan || plan, plan);
+  const rows = d.suppliers.filter((s) => s.now || s.was).sort((a, b) => b.now - a.now);
+  const max = Math.max(1, ...rows.map((s) => Math.max(s.now, s.was)));
+  $("supLead").textContent = prevPlan ? "How much of the 13-week plan each supplier delivers. The thin line shows the plan before the last approval."
+                                      : "How much of the 13-week plan each supplier delivers.";
+  $("supList").innerHTML = rows.map((s) => `<div class="sup"><div>${esc(supName(s.id))}<div class="sub2">${esc(names.suppliers[s.id]?.country || "")}</div></div>
+      <div class="track"><i style="width:${100 * s.now / max}%"></i>${prevPlan && s.delta ? `<i class="was" style="width:${100 * s.was / max}%"></i>` : ""}</div>
+      <div class="n">${fmt(s.now)} units${prevPlan && s.delta ? `<span class="delta">${s.delta > 0 ? "+" : "−"}${fmt(Math.abs(s.delta))}</span>` : ""}</div></div>`).join("")
+    || `<div class="none">The plan has no orders yet.</div>`;
+}
+
+function renderSide() {
+  $("kCost").textContent = eur(plan.cost);
+  delta($("kCostD"), plan.cost, prevPlan?.cost, true);
+  $("kLines").textContent = fmt(plan.orders.length);
+  delta($("kLinesD"), plan.orders.length, prevPlan?.orders.length, false);
+  if (!prevPlan) $("kLinesD").textContent = `${fmt(sumUnits(plan.orders))} units in total`;
+  $("kRules").textContent = rules.length;
+  const lp = log.map((x) => x.type).lastIndexOf("proposal");
+  const pending = lp >= 0 && !log[lp].state;
+  $("kPending").textContent = pending ? "1 proposal waiting for you" : rules.length ? "" : "none yet";
+  $("rulesCount").textContent = rules.length;
+  renderChange();
+  renderSuppliers();
+  renderPlan();
+  renderRules();
+}
+
+// ------------------------------------------------------------------ order grid
 function renderPlan() {
   const cur = rowsOf(plan.orders), old = prevPlan ? rowsOf(prevPlan.orders) : null;
   const keys = new Set([...cur.keys(), ...(old ? old.keys() : [])]);
@@ -487,30 +716,6 @@ function renderPlan() {
     </tbody></table>`;
 }
 
-function delta(el, now, before, money) {
-  if (before == null || now == null || !isFinite(now) || !isFinite(before) || now === before) { el.textContent = before == null ? "" : "no change"; el.className = "delta"; return; }
-  const d = now - before;
-  el.textContent = `${d > 0 ? "+" : "−"}${money ? "€ " : ""}${fmt(Math.abs(d))} vs before`;
-  el.className = "delta " + (money ? (d > 0 ? "up" : "down") : "");
-}
-
-function renderSide() {
-  $("kCost").textContent = eur(plan.cost);
-  delta($("kCostD"), plan.cost, prevPlan?.cost, true);
-  $("kLines").textContent = fmt(plan.orders.length);
-  delta($("kLinesD"), plan.orders.length, prevPlan?.orders.length, false);
-  $("kUnits").textContent = fmt(sumUnits(plan.orders));
-  delta($("kUnitsD"), sumUnits(plan.orders), prevPlan ? sumUnits(prevPlan.orders) : null, false);
-  $("kRules").textContent = rules.length;
-  const pending = log.some((m, i) => m.type === "proposal" && !m.state && i === log.map((x) => x.type).lastIndexOf("proposal"));
-  $("kPending").textContent = pending ? "1 proposal waiting for approval" : "";
-  $("rulesCount").textContent = rules.length;
-  $("explanation").querySelector("span").textContent = plan.explanation || "–";
-  renderPlan();
-  renderRules();
-  renderFound();
-}
-
 // ------------------------------------------------------------------ rules
 const TYPE_LABEL = {
   stock_min: "Minimum stock", stock_max_on_arrival: "Maximum stock on arrival", line_max: "Order line limit / ban",
@@ -530,108 +735,34 @@ function weeksPhrase(w) {
   const contiguous = sorted.every((x, i) => i === 0 || x === sorted[i - 1] + 1);
   return contiguous && sorted.length > 2 ? `weeks ${sorted[0]}–${sorted.at(-1)}` : `week${sorted.length > 1 ? "s" : ""} ${sorted.join(", ")}`;
 }
+function scopeList(r) {
+  const s = r && typeof r.scope === "object" && r.scope ? r.scope : null;
+  if (!s) return null;
+  return [`Products: ${listPhrase(s.products, prodName, "all")}`, `Suppliers: ${listPhrase(s.suppliers, supName, "all")}`,
+          `Warehouses: ${listPhrase(s.warehouses, whName, "all")}`, weeksPhrase(s.weeks)];
+}
 function renderRules() {
   if (!rules.length) {
-    $("rulesList").innerHTML = `<div class="none">No active rules. The plan is the basic plan.<br>Rules appear here once you approve a proposal.</div>`;
+    $("rulesList").innerHTML = `<div class="none">No active rules yet, so the plan is the basic plan.<br>A rule appears here, in plain words, once you approve it in the chat.</div>`;
     return;
   }
   $("rulesList").innerHTML = rules.map((r) => {
-    const s = r && typeof r.scope === "object" && r.scope ? r.scope : null;
-    const scope = s ? `<div class="scope">
-        <span>Products: ${esc(listPhrase(s.products, prodName, "all"))}</span>
-        <span>Suppliers: ${esc(listPhrase(s.suppliers, supName, "all"))}</span>
-        <span>Warehouses: ${esc(listPhrase(s.warehouses, whName, "all"))}</span>
-        <span>${esc(weeksPhrase(s.weeks))}</span></div>` : "";
+    const sc = scopeList(r);
     return `<div class="rule"><div class="top"><span class="rid">${esc(r.id || "")}</span>
       <span class="rtype">${esc(TYPE_LABEL[r.type] || r.type || "rule")}</span></div>
-      <div class="desc">${esc(r.description || "")}</div>${scope}
+      <div class="desc">${esc(r.description || "")}</div>${sc ? `<div class="scope">${sc.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
       <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
   }).join("");
-}
-
-// ------------------------------------------------------------------ found rules (bonus A)
-// Rules nobody wrote down, mined from two years of planner changes (bonus_work/track_a/mine.py).
-// "Propose" solves the plan with the rule and puts it in the chat as a normal proposal; only the
-// planner's Approve activates it. "Reject" drops it. Nothing found is ever activated on its own.
-const STATUS = { open: "Waiting for your decision", proposed: "Proposed in the chat", approved: "Approved · active",
-                 rejected: "Rejected", outside_horizon: "Outside weeks 1–13" };
-function rowTable(ids, limit) {
-  const det = found?.row_details || {};
-  const shown = ids.slice(0, limit);
-  if (!shown.length) return `<div class="sub2">none</div>`;
-  return `<table class="rows"><thead><tr><th class="l">Row</th><th class="l">Week of</th><th class="l">Supplier</th><th class="l">Product</th>
-    <th class="l">Warehouse</th><th>Suggested</th><th class="l">Planner</th><th>Ordered</th><th class="l">Comment</th></tr></thead><tbody>${
-    shown.map((id) => { const r = det[id] || {};
-      return `<tr><td class="l">${id}</td><td class="l">${esc(r.date)}</td><td class="l">${esc(r.supplier)}</td><td class="l">${esc(r.product)}</td>
-        <td class="l">${esc(r.warehouse)}</td><td>${fmt(r.suggested)}</td><td class="l">${esc(r.action)}</td><td>${r.final == null ? "–" : fmt(r.final)}</td>
-        <td class="l">${esc(r.comment)}</td></tr>`; }).join("")}</tbody></table>${ids.length > limit ? `<div class="sub2">+ ${ids.length - limit} more rows</div>` : ""}`;
-}
-function renderFound() {
-  const el = $("foundList");
-  if (!found) { el.innerHTML = `<div class="none">Loading the suggestion log…</div>`; return; }
-  const fs = found.findings || [];
-  $("foundCount").textContent = fs.filter((f) => f.status === "open" || f.status === "proposed").length;
-  const lg = found.log || {};
-  const head = `<p class="intro">Planners rarely write their habits down; they change or reject the software's suggestions instead.
-    From <b>${fmt(lg.rows)}</b> suggestions (${esc(lg.from)} to ${esc(lg.to)}) these patterns recur in at least
-    ${found.thresholds?.min_years ?? 2} years with few rows against them. ${fmt(found.explained_changes)} of ${fmt(found.total_changes)}
-    changes and rejections are explained; the rest look like one-time decisions. <b>Nothing here is active until you approve it.</b></p>`;
-  const cards = fs.map((f) => {
-    const nf = f.rows_for.length, na = f.rows_against.length, tot = nf + na || 1;
-    const comments = Object.entries(f.comments || {}).map(([c, n]) => `<span>“${esc(c)}” × ${n}</span>`).join("");
-    let actions = "";
-    if (f.status === "open" || f.status === "rejected")
-      actions = `<button class="primary" data-propose="${esc(f.id)}" ${busy ? "disabled" : ""}>Propose this rule</button>
-                 ${f.status === "open" ? `<button data-rejectfound="${esc(f.id)}" ${busy ? "disabled" : ""}>Not a rule</button>` : ""}`;
-    else if (f.status === "proposed") actions = `<span class="sub2">Approve it in the chat, or write anything to drop it.</span>`;
-    else if (f.status === "approved") actions = `<span class="sub2">Active as ${esc(f.active_rule)}; see Active rules.</span>`;
-    return `<div class="rule found ${f.kind !== "rule" ? "dim" : ""}"><div class="top"><span class="rid">${esc(f.id)}</span>
-        <b>${esc(f.title)}</b><span class="st ${esc(f.status)}">${esc(STATUS[f.status] || f.status)}</span></div>
-      <div class="meter"><i class="for" style="width:${100 * nf / tot}%"></i><i class="against" style="width:${100 * na / tot}%"></i></div>
-      <div class="ev"><b style="color:var(--ok)">${nf} rows for</b> · <b style="color:var(--decline)">${na} against</b> · years ${esc((f.years || []).join(", "))}</div>
-      <div class="note">${esc(f.note)}</div>
-      ${f.effect ? `<div class="effect"><b>In this plan:</b> ${esc(f.effect)}</div>` : ""}
-      ${comments ? `<div class="tags">${comments}</div>` : ""}
-      <details><summary>Rows for (${nf})</summary>${rowTable(f.rows_for, 40)}</details>
-      ${na ? `<details><summary>Rows against (${na})</summary>${rowTable(f.rows_against, 40)}</details>` : ""}
-      ${f.rule ? `<details><summary>Rule as data (JSON)</summary><pre>${esc(JSON.stringify(f.rule, null, 2))}</pre></details>` : ""}
-      ${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
-  }).join("");
-  const oneOffs = (found.one_offs || []).map((o) => `<tr><td class="l">${o.comment === "(no comment)" ? "<i>(no comment)</i>" : "“" + esc(o.comment) + "”"}</td>
-      <td>${o.count}</td><td class="l">${o.moves.up} up · ${o.moves.down} down · ${o.moves.rejected} rejected</td><td class="l">${esc(o.why_not_a_rule)}</td>
-      <td class="l"><details><summary>rows</summary>${rowTable(o.rows, 30)}</details></td></tr>`).join("");
-  el.innerHTML = head + (cards || `<div class="none">No patterns found${found.error ? ` (${esc(found.error)})` : ""}.</div>`) +
-    (oneOffs ? `<h3 class="sec">One-time decisions · not proposed</h3><table><thead><tr><th class="l">Planner comment</th><th>Rows</th>
-      <th class="l">What they did</th><th class="l">Why it is not a rule</th><th class="l"></th></tr></thead><tbody>${oneOffs}</tbody></table>` : "");
-}
-async function proposeFound(id) {
-  if (busy) return;
-  const f = (found?.findings || []).find((x) => x.id === id);
-  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; });
-  push({ role: "user", text: `Propose the rule found in the suggestion log: ${f ? f.title : id}` });
-  setBusy("Checking the plan with the found rule…");
-  try {
-    const ans = await call("POST", "/discoveries/propose", { id });
-    setBusy(false);
-    push({ role: "bot", type: ans.type, text: ans.text || "" });
-  } catch (e) { setBusy(false); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
-  await refresh();
-}
-async function rejectFound(id) {
-  if (busy) return;
-  try { await call("POST", "/discoveries/reject", { id }); } catch (e) { push({ role: "error", text: `Reject failed (${e.message}).` }); }
-  await refresh();
 }
 
 // ------------------------------------------------------------------ wiring
 function switchTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
-  $("pane-plan").classList.toggle("hidden", name !== "plan");
-  $("pane-rules").classList.toggle("hidden", name !== "rules");
-  $("pane-found").classList.toggle("hidden", name !== "found");
-  $("pane-news").classList.toggle("hidden", name !== "news");
+  for (const p of ["overview", "plan", "rules", "news"]) $("pane-" + p).classList.toggle("hidden", name !== p);
+  if (name === "plan") renderPlan();
   if (name === "news") loadNews();  // the warnings follow the approved plan
 }
+
 // ------------------------------------------------------------------ supplier news (bonus track B)
 // News -> risk warning -> inquiry drafts (never sent) -> the prepared replies -> rule proposals. "Propose"
 // makes one rule the open proposal in the chat; the planner approves it there like any other rule.
@@ -641,10 +772,11 @@ async function loadNews() {
   try { newsFound = await call("GET", "/bonus/b/found"); } catch (e) { newsFound = { error: e.message, news: [] }; }
   try { news = await call("GET", "/bonus/b"); }
   catch (e) { $("pane-news").innerHTML = `<div class="none">The news analysis failed (${esc(e.message)}).</div>`; return; }
-  $("newsCount").textContent = news.proposals.length;
   renderNews();
 }
+const sec = (n, title, hint) => `<h3><span class="num">${n}</span>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}`;
 function renderNews() {
+  if (!news) return;
   const n = news, el = $("pane-news");
   const risk = n.news.map((r) => `<div class="card ${esc(r.level)}"><div class="top"><span class="lvl ${esc(r.level)}">${esc(r.level)}</span>
       <b>${esc(r.title)}</b><span class="sub2">${esc(r.source)} · ${esc(r.date)}</span></div>
@@ -658,7 +790,7 @@ function renderNews() {
         <td>${p.alternatives.map((a) => `${esc(a.name)} (${esc(a.country)}, ${a.price.toFixed(2)} EUR, first arrival week ${a.first_arrival_week ?? "?"})`).join("; ") || "none"}</td></tr>`).join("")}</table>` : ""}
       ${w.level === "high" && w.units_at_risk ? `<div class="actions"><button data-scenario="${esc(w.file)}" data-share="0.5" ${busy ? "disabled" : ""}>What if they deliver only half?</button>
         <button data-scenario="${esc(w.file)}" data-share="0" ${busy ? "disabled" : ""}>…or nothing?</button>
-        <span class="sub2">a scenario on the real solver (up to a minute); nothing is changed</span></div>
+        <span class="sub2">a test run on the real solver (up to a minute); the plan is not changed</span></div>
         ${(scen[w.file] || []).map((x) => `<div class="scen">${esc(x.error || x.text)}</div>`).join("")}` : ""}
       ${w.level === "high" || w.indirect ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
   const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
@@ -667,7 +799,7 @@ function renderNews() {
       <details><summary>Subject: ${esc(d.subject)}</summary><pre>${esc(d.body)}</pre></details></div>`).join("");
   const replies = n.replies.map((r) => `<div class="card ${r.nothing_useful ? "empty-reply" : ""}"><div class="top">
       <b>${esc(r.supplier_name)}</b><span class="sub2">${esc(r.subject)} · ${esc(r.file)}</span></div>
-      <div>${r.nothing_useful ? "⚠ " : ""}${esc(r.verdict)}</div></div>`).join("");
+      <div>${r.nothing_useful ? '<span class="lvl none">nothing useful</span> ' : ""}${esc(r.verdict)}</div></div>`).join("");
   const props = n.proposals.map((p) => `<div class="card"><div class="top"><span class="rid">${esc(p.id)}</span>
       <b>${esc(p.supplier_name)}</b>${p.ops.map((o) => `<span class="rtype">${esc(TYPE_LABEL[o.rule.type] || o.rule.type)}</span>`).join("")}</div>
       <div>${esc(p.text)}</div><blockquote>${esc(p.quote)}</blockquote>
@@ -688,67 +820,65 @@ function renderNews() {
       ${f.errors && f.errors.length ? `<span class="sub2"> ${f.errors.length} searches failed.</span>` : ""}
       ${(f.dropped || []).length ? `<details><summary>Dropped as noise (${f.dropped.length})</summary><ul>${f.dropped.map((d) => `<li>${esc(d.title)} <span class="sub2">(${esc(d.why)})</span></li>`).join("")}</ul></details>` : ""}
       <details><summary>Search terms (${(f.queries || []).length})</summary><ul>${(f.queries || []).map((q) => `<li><b>${esc(q.q)}</b>: ${esc(q.why)}</li>`).join("")}</ul></details>
-      <div class="actions"><button data-findnews="1" ${busy ? "disabled" : ""}>Search the news now</button><span class="sub2">free news feed, about a minute; the result is saved for the demo</span></div></div>
-      ${fwarn}${fitems}`;
-  el.innerHTML = `<h3>Summary</h3><div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
-    <h3>1 · What the news means for our plan</h3>${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
-    <h3>1b · News found by searching (live)</h3>${finder}
-    <h3>2 · All news items, and why</h3>${risk}<h3>3 · Inquiries to suppliers, most useful first</h3>${drafts}
-    <h3>4 · Supplier replies</h3>${replies}<h3>5 · Rule proposals</h3>${props}`;
+      <div class="actions" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button data-findnews="1" ${busy ? "disabled" : ""}>Search the news now</button><span class="sub2">free news feed, about a minute; the result is saved for the demo</span></div></div>
+      <div style="margin-top:10px">${fwarn}${fitems}</div>`;
+  el.innerHTML = `<p class="intro">Supplier news, from headline to rule: what a news item means for our plan, whom to ask, what they answered,
+      and the rules their answers suggest. Nothing here changes the plan until you approve a rule in the chat.</p>
+    <div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
+    ${sec(1, "What the news means for our plan", "Only news that touches orders in the current plan.")}${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
+    ${sec(2, "News found by searching (live)", "Search terms built from our own suppliers, products and countries.")}${finder}
+    ${sec(3, "All news items, and why", "Each item with its risk level and the reason.")}${risk}
+    ${sec(4, "Questions to suppliers", "Drafts only, most useful first. Nothing is sent.")}${drafts}
+    ${sec(5, "What the suppliers answered", "")}${replies}
+    ${sec(6, "Rules from the answers", "Each one quotes the sentence it comes from.")}${props}`;
 }
 async function findNews() {
   if (busy) return;
-  setBusy("Searching the news…"); renderNews();
+  setBusy("other", "Searching the news"); renderNews();
   try { const r = await call("POST", "/bonus/b/find", { source: "rss" }); newsFound = r.error && !r.news.length ? Object.assign(newsFound || {}, { errors: [r.error] }) : r; }
   catch (e) { newsFound = Object.assign(newsFound || {}, { errors: [e.message] }); }
-  setBusy(false); renderNews();
+  setBusy(null); renderNews();
 }
 const scen = {};  // news file -> scenario results shown under its warning
 async function runScenario(file, share) {
   if (busy) return;
-  setBusy(`Re-planning the scenario (${Math.round(share * 100)}% delivered)…`); renderNews();
+  setBusy("other", `Test run: ${Math.round(share * 100)}% delivered`); renderNews();
   let ans;
   try { ans = await call("POST", "/bonus/b/scenario", { file, share }); }
   catch (e) { ans = { error: `The service did not answer (${e.message}).` }; }
-  setBusy(false);
+  setBusy(null);
   (scen[file] = scen[file] || []).push(ans);
   renderNews();
 }
 async function proposeBonus(id) {
   if (busy) return;
   const p = news.proposals.find((x) => x.id === id);
-  push({ role: "user", text: `Supplier reply → rule ${id}: ${p ? p.quote : ""}` });
-  log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; });
-  setBusy("Checking the plan with this rule…");
+  const src = { text: `Supplier reply → rule ${id}: ${p ? p.quote : ""}`, files: [] };
+  dropOpenProposal();
+  push({ role: "user", ...src });
+  setBusy("message", "Usually under a minute");
   try {
     const ans = await call("POST", "/bonus/b/propose", { id });
-    setBusy(false);
-    push({ role: "bot", type: ans.type, text: ans.text || "" });
-  } catch (e) { setBusy(false); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
+    setBusy(null);
+    push({ role: "bot", type: ans.type, text: ans.text || "", src });
+  } catch (e) { setBusy(null); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
   renderNews();
   renderSide();
 }
 function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
 
-const EXAMPLES = [
-  "Keep 30 days of safety stock for all drinks.",
-  "Orders to Brenkhof must be in multiples of 500 units.",
-  "Don't order anything from Lotavana in weeks 1 to 3.",
-];
-
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("button"); if (!t) return;
+  const t = e.target.closest("button"); if (!t || t.disabled) return;
   if (t.dataset.approve) approve(Number(t.dataset.approve));
   else if (t.dataset.bonus) proposeBonus(t.dataset.bonus);
   else if (t.dataset.findnews) findNews();
   else if (t.dataset.scenario) runScenario(t.dataset.scenario, Number(t.dataset.share));
-  else if (t.dataset.propose) proposeFound(t.dataset.propose);
-  else if (t.dataset.rejectfound) rejectFound(t.dataset.rejectfound);
   else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }
+  else if (t.dataset.showchanged) { $("onlyChanged").checked = true; switchTab("plan"); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
-  else if (t.dataset.example != null) { $("text").value = EXAMPLES[t.dataset.example]; autosize(); $("text").focus(); }
+  else if (t.dataset.example != null) send(EXAMPLES[t.dataset.example].text);
 });
-$("sendBtn").onclick = send;
+$("sendBtn").onclick = () => send();
 $("resetBtn").onclick = reset;
 $("attachBtn").onclick = () => $("fileInput").click();
 $("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
@@ -759,7 +889,8 @@ $("whFilter").addEventListener("change", renderPlan);
 $("onlyChanged").addEventListener("change", renderPlan);
 document.querySelector(".chat").addEventListener("dragover", (e) => e.preventDefault());
 document.querySelector(".chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
-$("examples").innerHTML = EXAMPLES.map((x, i) => `<button data-example="${i}">${esc(x)}</button>`).join("");
+$("examples").innerHTML = '<span class="sub2" style="align-self:center">Try:</span>' +
+  EXAMPLES.map((x, i) => `<button data-example="${i}" title="Send this message">${esc(x.text)}</button>`).join("");
 
 (async function start() {
   renderLog();
