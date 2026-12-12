@@ -172,6 +172,7 @@
   .card table.mini { border-collapse: collapse; margin-top: 8px; font-size: 12.5px; width: 100%; }
   .card table.mini th, .card table.mini td { border-top: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
   .card table.mini th { color: var(--muted); font-weight: 600; }
+  .card .scen { margin-top: 6px; padding: 6px 10px; background: var(--soft); border-radius: var(--radius); font-size: 12.5px; }
   .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 12.5px; }
 </style>
 </head>
@@ -653,6 +654,10 @@ function renderNews() {
       ${w.units_at_risk && w.level === "high" ? `<table class="mini"><tr><th>Product</th><th>Planned</th><th>At risk</th><th>Weeks</th><th>Other sellers in the data</th></tr>${w.products.map((p) =>
         `<tr><td>${esc(p.name)}</td><td>${fmt(p.plan_units)}</td><td>${fmt(p.units_at_risk)}</td><td>${esc(p.weeks_at_risk.join(", "))}</td>
         <td>${p.alternatives.map((a) => `${esc(a.name)} (${esc(a.country)}, ${a.price.toFixed(2)} EUR, first arrival week ${a.first_arrival_week ?? "?"})`).join("; ") || "none"}</td></tr>`).join("")}</table>` : ""}
+      ${w.level === "high" && w.units_at_risk ? `<div class="actions"><button data-scenario="${esc(w.file)}" data-share="0.5" ${busy ? "disabled" : ""}>What if they deliver only half?</button>
+        <button data-scenario="${esc(w.file)}" data-share="0" ${busy ? "disabled" : ""}>…or nothing?</button>
+        <span class="sub2">a scenario on the real solver (up to a minute); nothing is changed</span></div>
+        ${(scen[w.file] || []).map((x) => `<div class="scen">${esc(x.error || x.text)}</div>`).join("")}` : ""}
       ${w.level === "high" ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
   const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
       <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}${d.note ? " · " + esc(d.note) : ""}</span></div>
@@ -673,6 +678,17 @@ function renderNews() {
     <h3>1 · What the news means for our plan</h3>${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
     <h3>2 · All news items, and why</h3>${risk}<h3>3 · Inquiries to suppliers, most useful first</h3>${drafts}
     <h3>4 · Supplier replies</h3>${replies}<h3>5 · Rule proposals</h3>${props}`;
+}
+const scen = {};  // news file -> scenario results shown under its warning
+async function runScenario(file, share) {
+  if (busy) return;
+  setBusy(`Re-planning the scenario (${Math.round(share * 100)}% delivered)…`); renderNews();
+  let ans;
+  try { ans = await call("POST", "/bonus/b/scenario", { file, share }); }
+  catch (e) { ans = { error: `The service did not answer (${e.message}).` }; }
+  setBusy(false);
+  (scen[file] = scen[file] || []).push(ans);
+  renderNews();
 }
 async function proposeBonus(id) {
   if (busy) return;
@@ -700,6 +716,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.approve) approve(Number(t.dataset.approve));
   else if (t.dataset.bonus) proposeBonus(t.dataset.bonus);
+  else if (t.dataset.scenario) runScenario(t.dataset.scenario, Number(t.dataset.share));
   else if (t.dataset.propose) proposeFound(t.dataset.propose);
   else if (t.dataset.rejectfound) rejectFound(t.dataset.rejectfound);
   else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }

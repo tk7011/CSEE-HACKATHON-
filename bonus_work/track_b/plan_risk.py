@@ -115,6 +115,7 @@ def _warning(risk: dict, world: World, orders: list[dict], plan_name: str, body:
     return {"file": risk["file"], "title": risk["title"], "level": risk["level"], "plan": plan_name,
             "units_at_risk": units, "value_at_risk_eur": round(value, 2), "share_of_plan": round(units / total, 3) if total else 0,
             "weeks_at_risk": sorted({o["OrderWeek"] for o in hit}), "products": per_product, "quote": quote,
+            "exposed_lanes": sorted({(o["SupplierId"], o["ProductId"]) for o in hit}),
             "data_gaps": sorted({world.suppliers[o["SupplierId"]]["name"] for o in unknown}),
             "text": text, "ask": whom_to_ask(risk, world)}
 

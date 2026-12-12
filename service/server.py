@@ -444,6 +444,36 @@ def bonus_b_view(state: State) -> dict:
     return result
 
 
+SCENARIOS: dict = {}  # (file, share, active rule ids + values) -> result; a re-solve takes up to a minute
+
+
+def handle_bonus_scenario(state: State, body: dict) -> dict:
+    """POST /bonus/b/scenario {"file": <news file>, "share": 0.5}: re-solve the active rules plus a temporary cap
+    "the exposed supplier delivers only `share` of what the plan buys there" and compare. Changes nothing:
+    no rule is stored, the plan and the open proposal stay as they are."""
+    bonus_b_result()  # puts bonus_work/track_b on sys.path
+    import scenario  # noqa: E402
+    from world import load_world  # noqa: E402
+    share = min(max(float(body.get("share", 0.5)), 0.0), 1.0)
+    view = bonus_b_view(state)
+    warning = next((w for w in view.get("plan_risk", []) if w["file"] == body.get("file")), None)
+    if warning is None or not warning.get("exposed_lanes"):
+        return {"error": "no warning with orders at risk for this news item"}
+    orders = state.plan.get("orders") or []
+    key = (warning["file"], share, json.dumps(state.rules, sort_keys=True))
+    if key in SCENARIOS:
+        return SCENARIOS[key]
+    world = load_world(DB_PATH)
+    extra = scenario.scenario_rules(warning, share, world, orders)
+    solution = _solve_once(state, list(state.rules) + extra, MESSAGE_BUDGET_S)
+    if solution.get("status") != "ok":
+        return {"error": f"the solver found no plan for this scenario ({solution.get('reason') or solution.get('status')})"}
+    result = scenario.compare(str(DB_PATH), world, warning, orders, solution["orders"], list(state.rules), extra)
+    result.update(file=warning["file"], share=share, rules=extra)
+    SCENARIOS[key] = result
+    return result
+
+
 def handle_bonus_propose(state: State, body: dict) -> dict:
     started = time.monotonic()
     state.proposal = None  # like a new message: only the latest proposal can be approved
@@ -687,7 +717,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.route()
         body = self.read_body()
         if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject",
-                        "/bonus/b/propose"):
+                        "/bonus/b/propose", "/bonus/b/scenario"):
             self.reply({"error": "unknown path"}, 404)
             return
         with LOCK:
@@ -712,6 +742,12 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     traceback.print_exc()
                     answer = {"type": "decline", "text": "Something went wrong with this found rule."}
+            elif path == "/bonus/b/scenario":
+                try:
+                    answer = handle_bonus_scenario(STATE, body)
+                except Exception as error:
+                    traceback.print_exc()
+                    answer = {"error": f"the scenario failed: {error}"}
             elif path == "/bonus/b/propose":
                 try:
                     answer = handle_bonus_propose(STATE, body)

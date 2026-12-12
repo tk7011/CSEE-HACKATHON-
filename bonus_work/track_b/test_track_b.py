@@ -105,6 +105,18 @@ def main():
     check("warnings follow the plan: moving Coconut Water to Castorella lowers the units at risk",
           coco is not None and again[coco["file"]]["units_at_risk"] < coco["units_at_risk"])
 
+    # Scenario (scenario.py), offline: the cap rule is a valid contract rule, and compare() reads a moved plan right.
+    import scenario
+    caps = scenario.scenario_rules(coco, 0.5, world, world.basic_orders)
+    check("scenario: one valid cap on Lotavana at half the planned units",
+          len(caps) == 1 and caps[0]["params"]["value"] == lot // 2 and caps[0]["scope"]["suppliers"] == [1]
+          and not rules.validate_rule({k: v for k, v in caps[0].items() if k != "id"}, rules.load_data(str(DB_PATH))))
+    cmp = scenario.compare(str(DB_PATH), world, coco, world.basic_orders, moved, [], caps)
+    water = next(x for x in cmp["products"] if x["product"] == 7)
+    check("scenario compare: Coconut Water moves from Lotavana to Castorella, text says nothing changed",
+          any(b["name"] == "Castorella Alimentos" and b["after"] > b["before"] for b in water["by_supplier"])
+          and "nothing was changed" in cmp["text"])
+
     from replies import read_reply
     from world import Document
     body = ("Hi team,\n\nCoconut Water 500 ml is limited this quarter: we can ship no more than 900 units per week "
