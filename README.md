@@ -43,8 +43,21 @@ Open **http://localhost:8000/** for the chat UI. `GET /health` returns 200 withi
 
 Without Docker (Python 3.10+):
 
+One command (makes `.venv`, installs ortools and pypdf, reads `OPENAI_API_KEY` from `.env`, sets `PYTHONUTF8=1`,
+starts the server on :8000):
+
+```powershell
+.\scripts\run_local.ps1                    # Windows PowerShell; options: -Solver stub -Parser stub -SolveSeconds 30 -Port 8001
+```
+
 ```bash
-pip install -r planner/requirements.txt
+scripts/run_local.sh                      # macOS/Linux/Git Bash; options as env vars: SOLVER=stub PARSER=stub SOLVE_TIME_LIMIT_S=30 PORT=8001
+```
+
+By hand:
+
+```bash
+pip install -r planner/requirements.txt -r service/requirements.txt
 export OPENAI_API_KEY=sk-...          # never commit it; .env is git-ignored
 python service/server.py              # :8000
 ```
@@ -81,6 +94,7 @@ Checks without a server or a model: `shared/tools/validate_fixtures.py`, `shared
 |---|---|
 | Service: the six calls, state, time budgets | `service/server.py` (+ `solve_worker.py`, `basic_plan.py`, `llm.py`) |
 | Rule understanding (LLM) | `parsing/` (switch: `PARSER=real` default, `PARSER=stub`, see `service/parser_loader.py`) |
+| Planning (CP-SAT) | `solver/` (switch: `SOLVER=real` default, `SOLVER=stub`, fallback after a failed solve: `service/solver_loader.py`) |
 | Rules → CP-SAT constraints | `solver/`, `planner/` |
 | Rule contract: JSON format, validation, schemas, fixtures | `CONTRACT.md`, `shared/` |
 | Every rule type in plain language | `docs/RULE_MANUAL.md` |
