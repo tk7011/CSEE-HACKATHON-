@@ -1,0 +1,40 @@
+{
+ "id": "x-203",
+ "level": 2,
+ "title": "Monthly budget for one category",
+ "core": false,
+ "turns": [
+  {
+   "say": "In February we can spend at most 5,000 euros on Pantry products.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266059.71,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "The orders of Pantry products in weeks 5 to 8 cost at most 5,000 euros.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "spend",
+        "suppliers": null,
+        "products": [13, 14, 15, 16, 17, 18],
+        "warehouses": null,
+        "weeks": [5, 6, 7, 8],
+        "op": "<=",
+        "value": 5000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

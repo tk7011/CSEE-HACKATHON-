@@ -53,6 +53,11 @@ doesn't name ("coconut products"): resolve it from the product names, and ask if
 - **"Products from Siamelle"** in a stock, lost-sales or stock-value rule = the products Siamelle offers, listed in
   `products` (look them up in `Supplier_Product`). These types have no supplier filter: `validate_rule` rejects one.
   In an order rule (closure, cap, total, pack size) `suppliers` is right: it limits the order lines of that supplier.
+- **selector** (optional, v0.6): say how you chose the ids, in the data's names, e.g.
+  `"selector": {"category": ["Drinks"]}`, `{"exclude": {"category": ["Drinks"]}}` for "drinks don't count",
+  `{"product_name_contains": ["coconut"], "supplier_names": ["Lotavana Foods"]}`,
+  `{"product_supplier_country": ["Thailand"]}` for "products from Thailand". The ids must match it exactly
+  (`validate_rule` checks); leave it out when the planner named nothing to group by.
 - **description:** one plain sentence for the planner, with names, not ids.
 - **One rule per graded statement.** "25 days in Hamburg, 15 in Munich" is two rules.
 

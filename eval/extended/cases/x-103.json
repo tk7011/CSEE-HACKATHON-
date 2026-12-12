@@ -1,0 +1,37 @@
+{
+ "id": "x-103",
+ "level": 1,
+ "title": "Pack size for one supplier",
+ "core": false,
+ "turns": [
+  {
+   "say": "Castorella Alimentos only ships full cartons of 50, so every order line to them has to be a multiple of 50 units.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266351.84,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Each order line to Castorella Alimentos is a multiple of 50 units.",
+      "checks": [
+       {
+        "type": "multiple",
+        "suppliers": [6],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "multiple": 50
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

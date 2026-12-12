@@ -1,0 +1,40 @@
+{
+ "id": "x-504",
+ "level": 5,
+ "title": "A limit for rice products",
+ "core": false,
+ "turns": [
+  {
+   "say": "Mekoralis Trading can ship at most 1,000 units of rice products this quarter.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266081.67,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "All orders of rice products (Rice Crackers 150 g, Jasmine Rice 1 kg) to Mekoralis Trading in weeks 1 to 13 have at most 1,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [3],
+        "products": [3, 13],
+        "warehouses": null,
+        "weeks": null,
+        "op": "<=",
+        "value": 1000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

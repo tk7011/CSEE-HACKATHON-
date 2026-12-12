@@ -1,0 +1,33 @@
+{
+ "id": "x-104",
+ "level": 1,
+ "title": "Minimum units in one warehouse",
+ "core": false,
+ "turns": [
+  {
+   "say": "Hamburg should never end a week with fewer than 800 units of Lime Soda 330 ml.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 265829.58,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Hamburg has at least 800 units of Lime Soda 330 ml at the end of each week.",
+      "checks": [
+       {
+        "type": "end_stock_min",
+        "items": [[11, 1, 4, 800], [11, 1, 5, 800], [11, 1, 6, 800], [11, 1, 7, 800], [11, 1, 8, 800], [11, 1, 9, 800], [11, 1, 10, 800], [11, 1, 11, 800], [11, 1, 12, 800], [11, 1, 13, 800]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}
