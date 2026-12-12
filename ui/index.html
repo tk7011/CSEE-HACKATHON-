@@ -5,239 +5,288 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchase planner · rule chat</title>
 <!--
-  Demo chat UI for the planner. One file, no build step, no external requests (system fonts, inline SVG icons):
-  it only uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules)
-  plus /ui/names.json (product, supplier and warehouse names from shared/names.json),
-  and for bonus track B, GET /bonus/b, GET /bonus/b/found, POST /bonus/b/find, /bonus/b/scenario and
-  /bonus/b/propose (the "Supplier news" tab). The automated test never uses this page; it is for the demo.
+  Demo UI for the planner. One file, no build step. The only outside request is the web font
+  (Plus Jakarta Sans from Google Fonts); without internet the page falls back to the system font.
+  It uses the service's own calls (/health, /reset, /message, /approve, /plan, /rules),
+  /ui/names.json (product, supplier and warehouse names from shared/names.json), and for bonus
+  track B GET /bonus/b, GET /bonus/b/found, POST /bonus/b/find, /bonus/b/scenario and /bonus/b/propose.
+  The automated test never uses this page; it is for the demo.
 
-  Layout: chat on the left; on the right an Overview (what changed, by supplier), the full order grid,
-  the active rules in plain words, and the supplier news.
+  Five tabs: Chat, All orders, Active rules, Supplier news, Notifications. Notifications are built in the
+  browser from the track B analysis (risk to the plan, supplier answers, live news); the three most urgent
+  unread ones pop up at the top right when the page opens. Idea throughout: the short version first, details
+  only when asked for.
 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* Warm, low-glare palette: sand background, cream panels, pine green as the one brand colour. */
-    --bg: #ece5d9; --panel: #fbf8f3; --panel2: #f4eee4; --ink: #2b2925; --muted: #6b6459; --line: #e2d9c9;
-    --brand: #2f5d50; --brand-dark: #22433a; --brand-soft: #e3eee8; --brand-ink: #fff;
-    --proposal: #2f5d50; --proposal-bg: #e6f0eb;
-    --question: #8f560c; --question-bg: #fbefd9;
-    --gap: #9c4613; --gap-bg: #fae6d6;
-    --decline: #9e3a2f; --decline-bg: #f7e2dd;
-    --ok: #2c7a4d; --ok-bg: #e0f1e6;
-    --up: #9e3a2f; --down: #2c7a4d;
-    --radius: 14px; --shadow: 0 1px 2px rgba(60, 45, 20, .06), 0 4px 14px rgba(60, 45, 20, .06);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg);
+    /* Deep navy base; one blue accent; status colours tuned for a dark background (text contrast >= 4.5:1). */
+    --bg: #0b1426; --s1: #111d33; --s2: #172742; --s3: #1f3253; --line: #263b5e; --line2: #31496f;
+    --ink: #e8eefa; --muted: #9aabc7; --faint: #6f82a3;
+    --accent: #2f6bff; --accent-hi: #4a80ff; --accent-ink: #fff; --accent-text: #8db4ff; --accent-soft: rgba(79, 140, 255, .14);
+    --red: #ff7a7a; --red-bg: rgba(255, 106, 106, .13); --red-line: rgba(255, 106, 106, .45);
+    --amber: #ffc861; --amber-bg: rgba(255, 196, 87, .12); --amber-line: rgba(255, 196, 87, .4);
+    --orange: #ffa06b; --orange-bg: rgba(255, 150, 95, .12);
+    --green: #5ee09a; --green-bg: rgba(80, 220, 145, .12); --green-line: rgba(80, 220, 145, .4);
+    --blue: #8db4ff; --blue-bg: rgba(110, 160, 255, .13); --blue-line: rgba(110, 160, 255, .4);
+    --radius: 14px; --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; line-height: 1.55; color: var(--ink); background: var(--bg);
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 80% -10%, #16305e 0%, transparent 60%), var(--bg); background-attachment: fixed; }
   svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
-           color: var(--ink); padding: 8px 14px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-           transition: background .15s, border-color .15s, box-shadow .15s; }
-  button:hover:not(:disabled) { background: var(--panel2); }
-  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #8fb9a9; outline-offset: 2px; }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  button.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
-  button.primary:hover:not(:disabled) { background: var(--brand-dark); }
-  button.link { border: 0; background: none; color: var(--brand); padding: 4px 2px; font-weight: 600; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2);
+           color: var(--ink); padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+           transition: background .15s, border-color .15s, color .15s; }
+  button:hover:not(:disabled) { background: var(--s3); }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hi); }
+  button.link { border: 0; background: none; color: var(--accent-text); padding: 2px 0; font-weight: 600; }
   button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
-  a { color: var(--brand); }
+  a { color: var(--accent-text); }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .small { font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
 
-  /* ---------- header ---------- */
-  header { display: flex; align-items: center; gap: 14px; padding: 12px 22px; background: var(--brand-dark); color: #f3efe6; }
-  .logo { width: 36px; height: 36px; border-radius: 10px; background: #e9c46a; color: var(--brand-dark); display: grid; place-items: center; }
-  .logo svg.i { width: 20px; height: 20px; }
-  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .01em; }
-  header .sub { color: #c5d3cc; font-size: 13px; }
+  /* ---------- top bar with the five tabs ---------- */
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 12px 24px;
+           background: rgba(11, 20, 38, .85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #4a80ff, #7b5cff); display: grid; place-items: center; color: #fff; }
+  .brand b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+  nav.tabs { display: flex; gap: 4px; margin-left: 10px; flex-wrap: wrap; }
+  nav.tabs button { border: 0; background: none; color: var(--muted); padding: 8px 14px; border-radius: 10px; font-weight: 600; }
+  nav.tabs button:hover:not(:disabled) { color: var(--ink); background: var(--s2); }
+  nav.tabs button.on { color: var(--ink); background: var(--s3); }
+  .count { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 0 7px; background: var(--s3); color: var(--muted); }
+  nav.tabs button.on .count { background: var(--line2); }
+  .count.alert { background: var(--red); color: #2a0d0d; }
   header .spacer { flex: 1; }
-  .health { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #d9e3de; background: rgba(255,255,255,.08);
-            border-radius: 999px; padding: 5px 12px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a29a; }
-  .dot.ok { background: #6fd39b; } .dot.bad { background: #f08a7e; } .dot.wait { background: #f2c14e; }
-  header button { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: #f3efe6; }
-  header button:hover:not(:disabled) { background: rgba(255,255,255,.18); }
-  header button.armed { background: #e9c46a; color: var(--brand-dark); border-color: #e9c46a; }
+  .health { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.ok { background: var(--green); } .dot.bad { background: var(--red); } .dot.wait { background: var(--amber); }
+  #resetBtn.armed { background: var(--amber); color: #2b1d00; border-color: var(--amber); }
 
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr); gap: 16px; padding: 16px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; grid-auto-rows: minmax(480px, auto); } body { height: auto; } }
-  .panel { background: var(--panel); border-radius: 18px; box-shadow: var(--shadow); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 24px 40px; }
+  .page h2 { font-size: 22px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.01em; }
+  .page .lede { color: var(--muted); margin: 0 0 18px; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 
-  /* ---------- chat ---------- */
-  .log { flex: 1; overflow-y: auto; padding: 22px 22px 10px; display: flex; flex-direction: column; gap: 14px; }
-  .welcome { margin: auto 0; padding: 4px 4px 10px; }
-  .welcome h2 { font-size: 22px; margin: 0 0 6px; font-weight: 650; }
-  .welcome p { margin: 0 0 18px; color: var(--muted); max-width: 46ch; }
-  .tries { display: grid; gap: 10px; }
-  .try { text-align: left; white-space: normal; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px;
-         background: var(--panel2); border-color: transparent; }
-  .try:hover:not(:disabled) { background: var(--brand-soft); border-color: #c9ddd3; }
-  .try .tag { font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 9px; flex: none; margin-top: 1px; }
-  .tag.proposal { background: var(--proposal-bg); color: var(--proposal); } .tag.question { background: var(--question-bg); color: var(--question); }
-  .tag.decline { background: var(--decline-bg); color: var(--decline); } .tag.data_gap { background: var(--gap-bg); color: var(--gap); }
-  .legend4 { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 18px; font-size: 13px; color: var(--muted); align-items: center; }
+  /* ---------- chat page ---------- */
+  #page-chat { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 59px - 22px); }
+  .strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 13.5px; color: var(--muted); }
+  .strip .chipv { background: var(--s1); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+  .strip .chipv b { color: var(--ink); font-weight: 600; }
+  .log { flex: 1; overflow-y: auto; padding: 4px 2px 12px; display: flex; flex-direction: column; gap: 14px; }
+  .welcome { margin: auto 0; text-align: center; padding: 10px 0 20px; }
+  .welcome h2 { font-size: 28px; margin: 0 0 8px; }
+  .welcome p { color: var(--muted); margin: 0 auto 22px; max-width: 52ch; }
+  .tries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+  @media (max-width: 700px) { .tries { grid-template-columns: 1fr; } }
+  .try { white-space: normal; display: block; text-align: left; padding: 14px 16px; border-radius: 14px; background: var(--s1); border-color: var(--line); }
+  .try:hover:not(:disabled) { background: var(--s2); border-color: var(--line2); }
+  .try small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .02em; margin-bottom: 4px; }
+  .t-proposal { color: var(--blue); } .t-question { color: var(--amber); } .t-decline { color: var(--red); } .t-data_gap { color: var(--orange); }
 
-  .msg { max-width: 92%; overflow-wrap: anywhere; }
+  .msg { max-width: 88%; overflow-wrap: anywhere; }
   .msg .body { white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: var(--brand); color: #fff; padding: 10px 15px; border-radius: 18px 18px 6px 18px; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 18px 18px 6px 18px; }
   .msg.user .files { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
   .msg.user .files span { background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 8px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
-  .msg.user .files svg.i { width: 12px; height: 12px; }
-  .msg.bot { align-self: flex-start; border-radius: 6px 18px 18px 18px; padding: 12px 15px 13px; background: #fff; border: 1px solid var(--line); }
-  .msg.bot .head { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 4px; }
-  .msg.bot .head .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
-  .msg.bot .head .ic svg.i { width: 15px; height: 15px; }
-  .msg.bot .why { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: var(--panel2); font-size: 13.5px; white-space: normal; }
-  .msg.bot .why b { font-weight: 650; }
-  .msg.bot .src { margin-top: 6px; font-size: 13px; color: var(--muted); white-space: normal; }
-  .msg.bot .src q { font-style: italic; }
-  .msg.bot .actions { margin-top: 11px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; white-space: normal; }
-  .msg.proposal .ic { background: var(--proposal-bg); color: var(--proposal); } .msg.proposal { border-color: #c9ddd3; }
-  .msg.question .ic { background: var(--question-bg); color: var(--question); } .msg.question { border-color: #ecd6ad; }
-  .msg.data_gap .ic { background: var(--gap-bg); color: var(--gap); } .msg.data_gap { border-color: #eccbb2; }
-  .msg.decline .ic { background: var(--decline-bg); color: var(--decline); } .msg.decline { border-color: #e8c4bd; }
-  .msg.approved { background: var(--ok-bg); border-color: #bfe0cb; } .msg.approved .ic { background: #fff; color: var(--ok); }
-  .msg.error .ic { background: var(--decline-bg); color: var(--decline); }
-  .msg.system { align-self: center; color: var(--muted); font-size: 13px; border: 0; background: none; padding: 0; text-align: center; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
-  .pill { font-size: 13px; border-radius: 999px; padding: 3px 10px; background: #fff; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  .pill.up { color: var(--up); } .pill.down { color: var(--down); }
-  .rulebox { margin-top: 8px; padding: 9px 12px; background: #fff; border-radius: 10px; border: 1px solid #bfe0cb; white-space: normal; }
-  .rulebox + .rulebox { margin-top: 6px; }
+  .msg.user svg.i { width: 12px; height: 12px; }
+  .msg.bot { align-self: flex-start; background: var(--s1); border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; padding: 13px 16px; }
+  .msg.bot .head { display: flex; align-items: center; gap: 9px; font-weight: 700; margin-bottom: 4px; }
+  .msg.bot .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+  .msg.bot .ic svg.i { width: 15px; height: 15px; }
+  .msg.bot .actions { margin-top: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .msg.bot .more { margin-top: 10px; padding: 11px 13px; border-radius: 10px; background: var(--s2); font-size: 14px; }
+  .msg.bot .more q { font-style: italic; color: var(--muted); }
+  .msg.proposal { border-color: var(--blue-line); } .msg.proposal .ic { background: var(--blue-bg); color: var(--blue); }
+  .msg.question { border-color: var(--amber-line); } .msg.question .ic { background: var(--amber-bg); color: var(--amber); }
+  .msg.data_gap { border-color: rgba(255,150,95,.4); } .msg.data_gap .ic { background: var(--orange-bg); color: var(--orange); }
+  .msg.decline { border-color: var(--red-line); } .msg.decline .ic { background: var(--red-bg); color: var(--red); }
+  .msg.approved { border-color: var(--green-line); background: linear-gradient(180deg, rgba(80,220,145,.08), var(--s1)); } .msg.approved .ic { background: var(--green-bg); color: var(--green); }
+  .msg.error .ic { background: var(--red-bg); color: var(--red); }
+  .msg.system { align-self: center; color: var(--muted); font-size: 13px; }
   .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
-  .badge.done { background: var(--ok-bg); color: var(--ok); } .badge.stale { background: var(--panel2); color: var(--muted); }
+  .badge.done { background: var(--green-bg); color: var(--green); } .badge.stale { background: var(--s2); color: var(--muted); }
   .badge svg.i { width: 14px; height: 14px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font-size: 13px; border-radius: 999px; padding: 3px 11px; background: var(--s3); border: 1px solid var(--line); }
+  .up { color: var(--red); } .down { color: var(--green); }
+  .rid { font-weight: 700; color: var(--accent-text); font-size: 12.5px; background: var(--accent-soft); border-radius: 6px; padding: 1px 8px; }
+  .rtype { font-size: 12.5px; color: var(--muted); background: var(--s2); border-radius: 6px; padding: 1px 8px; }
+  .scope { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .scope span { font-size: 12.5px; border-radius: 999px; padding: 2px 10px; background: var(--s3); color: var(--muted); }
+  ul.changes { list-style: none; margin: 8px 0 0; padding: 0; }
+  ul.changes li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  ul.changes li:first-child { border-top: 0; }
+  ul.changes s { color: var(--faint); margin-right: 6px; }
 
-  /* progress card while a message is read and the plan re-solved (often about a minute) */
-  .working { align-self: flex-start; width: min(420px, 92%); background: #fff; border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; padding: 13px 15px; }
-  .working .steps { display: grid; gap: 7px; margin: 2px 0 10px; }
-  .working .step { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: 14px; }
-  .working .step .b { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; }
-  .working .step.done { color: var(--ink); } .working .step.done .b { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .working { align-self: flex-start; width: min(420px, 90%); background: var(--s1); border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; padding: 14px 16px; }
+  .working .steps { display: grid; gap: 7px; margin-bottom: 11px; }
+  .working .step { display: flex; gap: 9px; align-items: center; color: var(--faint); font-size: 14px; }
+  .working .step .b { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line2); flex: none; display: grid; place-items: center; }
+  .working .step.done { color: var(--muted); } .working .step.done .b { background: var(--accent); border-color: var(--accent); color: #fff; }
   .working .step.done .b svg.i { width: 11px; height: 11px; stroke-width: 3; }
-  .working .step.now { color: var(--ink); font-weight: 600; } .working .step.now .b { border-color: var(--brand); border-top-color: transparent; animation: spin .9s linear infinite; }
-  .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #4f8a78, var(--brand)); border-radius: 3px; transition: width 1s linear; }
+  .working .step.now { color: var(--ink); font-weight: 600; } .working .step.now .b { border-color: var(--accent-text); border-top-color: transparent; animation: spin .9s linear infinite; }
+  .bar { height: 6px; background: var(--s3); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #4a80ff, #7b5cff); border-radius: 3px; transition: width 1s linear; }
   .working .t { font-size: 12.5px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .working .step.now .b { animation: none; } .bar i { transition: none; } }
 
-  .composer { padding: 10px 16px 14px; border-top: 1px solid var(--line); background: var(--panel); }
+  .composer { padding: 10px 0 4px; }
   .examples { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: thin; }
-  .examples button { font-size: 13px; padding: 4px 11px; border-radius: 999px; color: var(--muted); background: var(--panel2); border-color: transparent; }
-  .examples button:hover:not(:disabled) { color: var(--ink); background: var(--brand-soft); }
+  .examples button { font-size: 13px; padding: 4px 12px; border-radius: 999px; color: var(--muted); background: var(--s1); border-color: var(--line); }
+  .examples button:hover:not(:disabled) { color: var(--ink); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .chip { background: var(--panel2); border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+  .chip { background: var(--s2); border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 13px; display: flex; align-items: center; gap: 4px; }
   .chip button { border: 0; padding: 0 5px; background: none; color: var(--muted); }
-  .inputrow { display: flex; gap: 6px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 5px; }
-  .inputrow:focus-within { border-color: #8fb9a9; box-shadow: 0 0 0 3px var(--brand-soft); }
-  textarea { flex: 1; resize: none; font: inherit; border: 0; padding: 8px 6px; min-height: 40px; max-height: 160px; outline: none; background: transparent; }
+  .inputrow { display: flex; gap: 6px; align-items: flex-end; background: var(--s1); border: 1px solid var(--line2); border-radius: 16px; padding: 6px; }
+  .inputrow:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { flex: 1; resize: none; font: inherit; color: var(--ink); border: 0; padding: 8px 6px; min-height: 40px; max-height: 160px; outline: none; background: transparent; }
+  textarea::placeholder, input::placeholder { color: var(--faint); }
   .iconbtn { border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 12px; }
-  .send { padding: 9px 14px; border-radius: 12px; }
-  .composer .note { color: var(--muted); font-size: 12.5px; margin-top: 7px; padding: 0 4px; }
+  .send { padding: 9px 16px; border-radius: 12px; }
+  .composer .note { color: var(--faint); font-size: 12.5px; margin-top: 7px; text-align: center; }
 
-  /* ---------- right side ---------- */
-  .tabs { display: flex; gap: 4px; padding: 12px 14px 0; flex-wrap: wrap; }
-  .tabs button { border: 0; background: none; color: var(--muted); padding: 8px 14px; border-radius: 10px; font-weight: 600; }
-  .tabs button:hover:not(:disabled) { background: var(--panel2); color: var(--ink); }
-  .tabs button.on { background: var(--brand-soft); color: var(--brand-dark); }
-  .tabs .count { background: rgba(0,0,0,.06); border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600; }
-  .pane { flex: 1; overflow: auto; padding: 14px 20px 22px; }
-
+  /* ---------- orders ---------- */
   .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
-  .kpi { background: var(--panel2); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
   .kpi .label { color: var(--muted); font-size: 13px; }
-  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-  .kpi .delta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 20px; }
-  .delta.up { color: var(--up); } .delta.down { color: var(--down); }
-  .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
-  .box h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
-  .box .lead { margin: 0 0 12px; color: var(--muted); }
-  .box.change { border-color: #bfe0cb; }
-  .changes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
-  .changes li { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
-  .changes li:first-child { border-top: 0; }
-  .changes .q { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .changes .q s { color: var(--muted); margin-right: 6px; }
-  .sup { display: grid; grid-template-columns: minmax(130px, 200px) 1fr auto; gap: 12px; align-items: center; padding: 6px 0; font-size: 14px; }
-  .sup .track { height: 10px; background: var(--panel2); border-radius: 5px; overflow: hidden; position: relative; }
-  .sup .track i { position: absolute; left: 0; top: 0; bottom: 0; background: #7fae9c; border-radius: 5px; }
-  .sup .track i.was { background: none; border-right: 2px solid var(--ink); opacity: .45; border-radius: 0; }
-  .sup .n { font-variant-numeric: tabular-nums; text-align: right; min-width: 120px; }
-  .sup .n .delta { display: block; font-size: 12.5px; }
-
-  .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-  .filters input[type=text], .filters input:not([type]), .filters select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; background: #fff; }
-  .filters #filter { flex: 1; min-width: 180px; }
-  .filters label { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; background: #fff; border: 1px solid var(--line);
+  .kpi .value { font-size: 26px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .kpi .delta { font-size: 13px; color: var(--muted); min-height: 20px; font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .toolbar input:not([type=checkbox]), .toolbar select { font: inherit; color: var(--ink); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 11px; background: var(--s1); }
+  .toolbar #filter { flex: 1; min-width: 200px; }
+  .toolbar label { color: var(--muted); font-size: 13.5px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: inline-flex; background: var(--s1); border: 1px solid var(--line2); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 5px 11px; border-radius: 7px; font-size: 13.5px; }
+  .seg button.on { background: var(--s3); color: var(--ink); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--s1); border: 1px solid var(--line);
           border-radius: var(--radius); font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px 5px; border-bottom: 1px solid #efe8dc; text-align: right; white-space: nowrap; font-size: 13px; }
-  th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-weight: 600; z-index: 1; }
+  th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-size: 13.5px; }
+  th { position: sticky; top: 59px; background: var(--s2); color: var(--muted); font-weight: 600; z-index: 1; font-size: 12.5px; }
   th:first-child { border-top-left-radius: var(--radius); } th:last-child { border-top-right-radius: var(--radius); }
   td.l, th.l { text-align: left; }
-  td.prod { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
-  td.zero { color: #cfc6b6; }
-  td.chg { background: #fbefc9; } td.new { background: #d6efdf; } td.gone { background: #f6dcd6; color: var(--decline); text-decoration: line-through; }
+  td.prod { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  td.zero { color: #3a4f72; }
+  td.chg { background: rgba(255, 196, 87, .16); } td.new { background: rgba(80, 220, 145, .15); } td.gone { background: rgba(255, 106, 106, .14); color: var(--red); text-decoration: line-through; }
   tr:last-child td { border-bottom: 0; }
-  tr.total td { font-weight: 650; background: var(--panel2); }
+  tr.total td { font-weight: 700; background: var(--s2); }
+  .wk { display: inline-block; font-size: 12.5px; background: var(--s3); border-radius: 6px; padding: 1px 7px; margin: 1px 2px; }
+  .wk.new { background: rgba(80, 220, 145, .18); color: var(--green); } .wk.chg { background: rgba(255, 196, 87, .18); color: var(--amber); }
+  .wk.gone { background: rgba(255, 106, 106, .15); color: var(--red); text-decoration: line-through; }
   .legend { display: flex; gap: 14px; color: var(--muted); font-size: 13px; margin: 10px 2px 0; flex-wrap: wrap; }
   .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-  .sub2 { color: var(--muted); font-size: 12px; }
+  .sub2 { color: var(--muted); font-size: 12.5px; }
+  .sup { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 14px; align-items: center; padding: 6px 0; font-size: 14px; }
+  .sup .track { height: 10px; background: var(--s3); border-radius: 5px; overflow: hidden; position: relative; }
+  .sup .track i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #4a80ff, #7b5cff); border-radius: 5px; }
+  .sup .n { text-align: right; min-width: 120px; font-variant-numeric: tabular-nums; }
+  details > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; font-size: 14px; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+  details[open] > summary::before { transform: rotate(45deg); }
+  details.sm > summary { font-size: 13px; font-weight: 600; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; overflow: auto; margin: 8px 0 0; white-space: pre-wrap; color: var(--muted); }
+  .none { color: var(--muted); text-align: center; padding: 50px 10px; }
 
-  .rule { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+  /* ---------- rules ---------- */
+  .rule { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px 18px; margin-bottom: 10px; }
   .rule .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .rid { font-weight: 700; color: var(--brand); font-size: 13px; background: var(--brand-soft); border-radius: 6px; padding: 1px 8px; }
-  .rtype { font-size: 12.5px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 1px 8px; }
-  .rule .desc { margin-top: 6px; font-size: 15px; }
-  .scope { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .scope span { font-size: 12.5px; border-radius: 999px; padding: 2px 10px; background: var(--panel2); color: var(--muted); }
-  details { margin-top: 8px; } summary { color: var(--muted); font-size: 13px; cursor: pointer; }
-  pre { background: var(--panel2); border-radius: 10px; padding: 9px 11px; font-size: 12px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; }
-  .none { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .rule .desc { margin: 6px 0 8px; font-size: 15.5px; }
 
-  /* ---------- supplier news (bonus track B) ---------- */
-  .nb .intro { margin: 0 0 6px; color: var(--muted); }
-  .nb h3 { font-size: 16px; margin: 26px 0 4px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
-  .nb h3 .num { width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); font-size: 13px; display: grid; place-items: center; flex: none; }
-  .nb h3 + .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 10px 36px; }
-  .nb .lead { background: var(--panel2); border-radius: var(--radius); padding: 13px 16px; }
-  .card { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: var(--radius);
-          padding: 12px 15px; margin-bottom: 10px; }
-  .card.high { border-left-color: var(--decline); } .card.watch { border-left-color: #d79a2b; } .card.none { opacity: .8; }
-  .card .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 3px; }
-  .lvl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; border-radius: 999px; padding: 1px 9px; }
-  .lvl.high { background: var(--decline-bg); color: var(--decline); } .lvl.watch { background: var(--question-bg); color: var(--question); }
-  .lvl.none { background: var(--panel2); color: var(--muted); } .lvl.draft { background: var(--brand-soft); color: var(--brand); }
-  .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
-  .card blockquote { margin: 8px 0 0; padding: 6px 12px; border-left: 3px solid #d7c9b0; background: var(--panel2); border-radius: 0 8px 8px 0; color: var(--ink); font-style: italic; font-size: 14px; }
-  .card .ask { margin-top: 8px; color: var(--question); font-size: 13.5px; }
-  .card .actions { margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .card.empty-reply { border-left-color: #b9ae9c; }
-  .card table.mini { border-collapse: collapse; margin-top: 8px; font-size: 13px; width: 100%; border: 0; border-radius: 0; }
-  .card table.mini th, .card table.mini td { border-top: 1px solid var(--line); border-bottom: 0; padding: 4px 6px; text-align: left; vertical-align: top; white-space: normal; position: static; }
-  .card table.mini th { color: var(--muted); font-weight: 600; background: none; }
-  .card .scen { margin-top: 8px; padding: 8px 12px; background: var(--brand-soft); border-radius: 10px; font-size: 13.5px; }
-  .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; }
+  /* ---------- supplier news ---------- */
+  .ncard { background: var(--s1); border: 1px solid var(--line); border-left: 4px solid var(--line2); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; transition: box-shadow .3s; }
+  .ncard.high { border-left-color: var(--red); } .ncard.watch { border-left-color: var(--amber); } .ncard.none { opacity: .75; }
+  .ncard .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+  .lvl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 999px; padding: 2px 9px; }
+  .lvl.high { background: var(--red-bg); color: var(--red); } .lvl.watch { background: var(--amber-bg); color: var(--amber); }
+  .lvl.none { background: var(--s2); color: var(--muted); } .lvl.draft { background: var(--accent-soft); color: var(--accent-text); }
+  .ncard ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  .ncard blockquote { margin: 8px 0 0; padding: 7px 12px; border-left: 3px solid var(--line2); background: var(--s3); border-radius: 0 8px 8px 0; font-style: italic; font-size: 14px; }
+  .ncard .ask { margin-top: 8px; color: var(--amber); font-size: 13.5px; }
+  .ncard .actions { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ncard table.mini { margin-top: 10px; font-size: 13px; border-radius: 10px; }
+  .ncard table.mini th, .ncard table.mini td { white-space: normal; text-align: left; vertical-align: top; position: static; padding: 6px 8px; }
+  .ncard .scen { margin-top: 8px; padding: 9px 12px; background: var(--accent-soft); border-radius: 10px; font-size: 14px; }
+  .ncard ol { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; }
+  .ncard .inner { margin-top: 10px; }
+  details.sect { background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; }
+  details.sect > summary { color: var(--ink); font-size: 16px; font-weight: 700; padding: 14px 18px; width: 100%; }
+  details.sect > summary .count { margin-left: 4px; }
+  details.sect > summary .hint { font-weight: 500; color: var(--muted); font-size: 13.5px; margin-left: 6px; }
+  details.sect > .in { padding: 0 18px 8px; }
+  details.sect .ncard { background: var(--s2); }
+
+  /* ---------- notifications ---------- */
+  .ntoolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .ntoolbar .spacer { flex: 1; }
+  .note-card { display: flex; gap: 14px; background: var(--s1); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 10px;
+               transition: opacity .2s, box-shadow .3s, filter .2s; cursor: pointer; }
+  .note-card .lv { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+  .note-card.urgent { border-color: var(--red-line); } .note-card.urgent .lv { background: var(--red-bg); color: var(--red); }
+  .note-card.warn .lv { background: var(--amber-bg); color: var(--amber); }
+  .note-card.info .lv { background: var(--blue-bg); color: var(--blue); }
+  .note-card .tt { font-weight: 700; font-size: 15.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .note-card .tt .new { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text); }
+  .note-card.urgent .tt .new { background: var(--red); }
+  .note-card .meta { font-size: 12.5px; color: var(--faint); margin-top: 1px; }
+  .note-card.urgent .meta b { color: var(--red); }
+  .note-card .tx { margin-top: 6px; color: var(--muted); }
+  .note-card .actions { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .note-card.read { opacity: .5; filter: saturate(.3); }
+  .note-card.read:hover { opacity: .8; }
+  .note-card.flash { box-shadow: 0 0 0 2px var(--accent-text); }
+  .note-card.urgent.flash { box-shadow: 0 0 0 2px var(--red); }
+
+  .toasts { position: fixed; top: 72px; right: 20px; z-index: 50; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 40px)); }
+  .toast { display: flex; gap: 12px; background: var(--s2); border: 1px solid var(--line2); border-left: 4px solid var(--blue); border-radius: 14px; padding: 13px 14px;
+           box-shadow: var(--shadow); cursor: pointer; animation: slidein .35s ease-out both; text-align: left; color: var(--ink); white-space: normal; width: 100%; align-items: flex-start; }
+  .toast:hover:not(:disabled) { background: var(--s3); }
+  .toast.urgent { border-left-color: var(--red); border-color: var(--red-line); background: linear-gradient(90deg, #3a1c2a, var(--s2) 70%); }
+  .toast.warn { border-left-color: var(--amber); }
+  .toast .lv { color: var(--blue); margin-top: 1px; } .toast.urgent .lv { color: var(--red); } .toast.warn .lv { color: var(--amber); }
+  .toast .tt { font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+  .toast.urgent .tt { color: #ffb3b3; }
+  .toast .tx { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  .toast .x { margin-left: auto; color: var(--faint); padding: 0 2px; font-size: 20px; line-height: 1; }
+  .toast .x:hover { color: var(--ink); }
+  .toast.out { animation: slideout .25s ease-in both; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  @keyframes slideout { to { opacity: 0; transform: translateX(24px); } }
+  @media (prefers-reduced-motion: reduce) { .toast, .toast.out { animation: none; } .working .step.now .b { animation: none; } .bar i { transition: none; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
-  <div>
-    <h1>Purchase planner</h1>
-    <div class="sub">Tell it your rules in plain words · 30 products · 6 suppliers · 2 warehouses · weeks 1–13 of 2027</div>
-  </div>
+  <div class="brand"><div class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div><b>Purchase planner</b></div>
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button data-tab="chat" class="on">Chat</button>
+    <button data-tab="orders">All orders</button>
+    <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
+    <button data-tab="news">Supplier news</button>
+    <button data-tab="notes">Notifications <span class="count" id="notesCount">0</span></button>
+  </nav>
   <div class="spacer"></div>
   <div class="health" role="status"><span class="dot" id="healthDot"></span><span id="healthText">checking…</span></div>
   <button id="resetBtn" title="Delete all rules and go back to the basic plan"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Start over</span></button>
 </header>
 
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
 <main>
-  <section class="panel chat" aria-label="Chat">
+  <!-- CHAT -->
+  <section class="page" id="page-chat">
+    <div class="strip" id="strip"></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div class="composer">
       <div class="examples hidden" id="examples" aria-label="Example messages"></div>
@@ -253,44 +302,48 @@
     </div>
   </section>
 
-  <section class="panel side" aria-label="Plan">
-    <nav class="tabs" role="tablist">
-      <button data-tab="overview" class="on">Overview</button>
-      <button data-tab="plan">All orders</button>
-      <button data-tab="rules">Active rules <span class="count" id="rulesCount">0</span></button>
-      <button data-tab="news">Supplier news</button>
-    </nav>
-
-    <div class="pane" id="pane-overview">
-      <div class="kpis">
-        <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
-        <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
-        <div class="kpi"><div class="label">Active rules</div><div class="value" id="kRules">–</div><div class="delta" id="kPending"></div></div>
-      </div>
-      <div id="changeBox"></div>
-      <div class="box">
-        <h3>Units by supplier</h3>
-        <p class="lead" id="supLead">How much of the 13-week plan each supplier delivers.</p>
-        <div id="supList"></div>
-      </div>
+  <!-- ALL ORDERS -->
+  <section class="page hidden" id="page-orders">
+    <h2>All orders</h2>
+    <p class="lede">The purchase plan for weeks 1–13 of 2027, one row per product, supplier and warehouse.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="label">Plan cost</div><div class="value" id="kCost">–</div><div class="delta" id="kCostD"></div></div>
+      <div class="kpi"><div class="label">Order lines</div><div class="value" id="kLines">–</div><div class="delta" id="kLinesD"></div></div>
+      <div class="kpi"><div class="label">Units ordered</div><div class="value" id="kUnits">–</div><div class="delta" id="kUnitsD"></div></div>
     </div>
-
-    <div class="pane hidden" id="pane-plan">
-      <div class="filters">
-        <input id="filter" placeholder="Filter by product, category, supplier or SKU…" aria-label="Filter orders">
-        <select id="whFilter" aria-label="Warehouse"><option value="">All warehouses</option></select>
-        <label><input type="checkbox" id="onlyChanged"> only changed rows</label>
-      </div>
-      <div id="planTable"></div>
-      <div class="legend">
-        <span>Quantity per order week (the week the order is placed).</span>
-        <span><i style="background:#d6efdf"></i>new</span>
-        <span><i style="background:#fbefc9"></i>changed (hover for the old value)</span>
-        <span><i style="background:#f6dcd6"></i>removed</span>
-      </div>
+    <div class="toolbar">
+      <input id="filter" placeholder="Search a product, category, supplier or SKU…" aria-label="Filter orders">
+      <select id="whFilter" aria-label="Warehouse"><option value="">All warehouses</option></select>
+      <label><input type="checkbox" id="onlyChanged"> Only what changed</label>
+      <div class="seg" role="group" aria-label="View"><button data-view="simple" class="on">Simple</button><button data-view="weeks">Week by week</button></div>
     </div>
-    <div class="pane hidden" id="pane-rules"><div id="rulesList"></div></div>
-    <div class="pane hidden nb" id="pane-news"><div class="none">Loading the news analysis…</div></div>
+    <div id="planTable"></div>
+    <div class="legend" id="legend"></div>
+    <details class="sect" style="margin-top:18px"><summary>Units by supplier</summary><div class="in" id="supList"></div></details>
+  </section>
+
+  <!-- ACTIVE RULES -->
+  <section class="page hidden" id="page-rules">
+    <h2>Active rules</h2>
+    <p class="lede">Every rule the plan follows, in plain words. Each one is stored as data, not code.</p>
+    <div id="rulesList"></div>
+  </section>
+
+  <!-- SUPPLIER NEWS -->
+  <section class="page hidden" id="page-news">
+    <h2>Supplier news</h2>
+    <p class="lede">What the news means for our plan, whom we asked, and the rules their answers suggest. Nothing here changes the plan until you approve a rule in the chat.</p>
+    <div id="newsBody"><div class="none">Loading the news analysis…</div></div>
+  </section>
+
+  <!-- NOTIFICATIONS -->
+  <section class="page hidden" id="page-notes">
+    <div class="ntoolbar">
+      <div><h2>Notifications</h2><p class="lede" style="margin:0">News that matters for our suppliers and this plan, the most urgent first.</p></div>
+      <div class="spacer"></div>
+      <button id="markAll"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/></svg>Mark all as read</button>
+    </div>
+    <div id="notesList"><div class="none">Loading…</div></div>
   </section>
 </main>
 
@@ -298,35 +351,41 @@
 "use strict";
 // ------------------------------------------------------------------ state
 const WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
-const STORE = "planner-chat-v2";            // the chat log survives a page reload (the service keeps the rules)
+const STORE = "planner-chat-v3";            // the chat log survives a page reload (the service keeps the rules)
+const READ_STORE = "planner-notes-read-v1";  // ids of notifications already read
 let names = { products: {}, suppliers: {}, warehouses: {} };
 let plan = { orders: [], explanation: "" };
 let prevPlan = null;                         // the plan before the last approval, for "what changed"
 let rules = [];
 let files = [];                              // [{name, content_base64, size}]
 let busy = null;                             // null, or {kind, label, started}
-let log = loadLog();                         // [{role, type?, text, files?, src?, state?, summary?, at}]
+let view = "simple";                         // orders: simple list or week-by-week grid
+let log = loadJSON(STORE, []);               // [{role, type?, text, files?, src?, state?, summary?, at}]
+let readIds = new Set(loadJSON(READ_STORE, []));
+let notes = [];                              // built from the track B analysis, see buildNotes()
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => (typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("en-US") : "–");
 const eur = (n) => (typeof n === "number" && isFinite(n) ? "€ " + fmt(n) : "–");
 const signed = (d, money) => `${d > 0 ? "+" : "−"}${money ? "€ " : ""}${fmt(Math.abs(d))}`;
+const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
 
-// Small inline icons (Lucide-style paths), so the page needs no icon font and no emoji.
 const ICON = {
   check: '<path d="M20 6L9 17l-5-5"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   gap: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   x: '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/>',
-  spark: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/>',
   clip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 };
 const icon = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
-function loadLog() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+function loadJSON(key, dflt) { try { return JSON.parse(localStorage.getItem(key)) ?? dflt; } catch { return dflt; } }
 function saveLog() { try { localStorage.setItem(STORE, JSON.stringify(log.slice(-200))); } catch { /* full */ } }
+function saveRead() { try { localStorage.setItem(READ_STORE, JSON.stringify([...readIds])); } catch { /* full */ } }
 
 // ------------------------------------------------------------------ calls
 // Every call can take minutes (parsing + CP-SAT solve), so no client timeout below the service's own 5 minutes.
@@ -344,7 +403,6 @@ async function call(method, path, body) {
     return data;
   } finally { clearTimeout(timer); }
 }
-
 async function checkHealth() {
   const dot = $("healthDot"), txt = $("healthText");
   try {
@@ -355,12 +413,11 @@ async function checkHealth() {
     return ok;
   } catch { dot.className = "dot bad"; txt.textContent = "Offline"; return false; }
 }
-
 async function refresh() {
   const [p, r] = await Promise.allSettled([call("GET", "/plan"), call("GET", "/rules")]);
   if (p.status === "fulfilled" && Array.isArray(p.value.orders)) plan = p.value;
   if (r.status === "fulfilled" && Array.isArray(r.value.rules)) rules = r.value.rules;
-  renderSide();
+  renderAll();
 }
 
 // ------------------------------------------------------------------ names
@@ -369,59 +426,60 @@ const supName = (id) => names.suppliers[id]?.name || `Supplier ${id}`;
 const whName = (id) => names.warehouses[id]?.name || `Warehouse ${id}`;
 
 // ------------------------------------------------------------------ chat
-// For each answer type: its title, icon, and a plain-words line on why the planner got this kind of answer.
+// Short title per answer type; the "why" line stays folded until the planner asks for it.
 const KIND = {
   proposal: { title: "Ready to approve", icon: "check",
-    why: "<b>Why a proposal:</b> I understood your message as the rule above and found a plan that follows it and every active rule. Nothing changes until you approve." },
+    why: "I understood your message as this rule and found a plan that follows it and every active rule. Nothing changes until you approve." },
   question: { title: "I need one detail first", icon: "help",
-    why: "<b>Why a question:</b> your message can be read in more than one way, or it clashes with a rule that is already active. No rule was added yet; just answer below." },
+    why: "Your message can be read in more than one way, or it clashes with a rule that is already active. No rule was added yet; just answer below." },
   data_gap: { title: "Some data is missing", icon: "gap",
-    why: "<b>Why a data gap:</b> the rule depends on a value that is missing or looks wrong in our data, and I don't guess numbers. Give me the right value below." },
+    why: "The rule depends on a value that is missing or looks wrong in our data, and I don't guess numbers. Give me the right value below." },
   decline: { title: "I can't add this rule", icon: "x",
-    why: "<b>Why declined:</b> no rule was added and the plan is unchanged. The reason is above; you can write a different rule." },
+    why: "No rule was added and the plan is unchanged. You can write a different rule." },
 };
-
-// Example messages for the demo. Clicking one sends it right away.
 const EXAMPLES = [
   { text: "Keep 30 days of safety stock for all drinks.", tag: "proposal", label: "A simple rule" },
   { text: "Do not order from Castorella Alimentos in weeks 2 to 4.", tag: "proposal", label: "A supplier closure" },
-  { text: "Never hold more than 30 days of stock of any product.", tag: "question", label: "Clashes or unclear" },
-  { text: "Keep 90 days of safety stock for every product.", tag: "decline", label: "Impossible" },
+  { text: "Never hold more than 30 days of stock of any product.", tag: "question", label: "Something unclear" },
+  { text: "Keep 90 days of safety stock for every product.", tag: "decline", label: "Something impossible" },
 ];
-const TAGNAME = { proposal: "proposal", question: "question", data_gap: "data gap", decline: "decline" };
 
 function welcome() {
-  return `<div class="welcome"><h2>Hi! Which rule should the plan follow?</h2>
-    <p>Write each rule the way you'd tell a colleague, or attach a policy, an email, meeting notes or a list.
-    I'll turn it into a rule, re-plan, and show you what changes before anything is applied.</p>
+  return `<div class="welcome"><h2>Which rule should the plan follow?</h2>
+    <p>Write it the way you'd tell a colleague, or attach a policy, an email or a list. I'll turn it into a rule and show you what changes before anything is applied.</p>
     <div class="tries">${EXAMPLES.map((x, i) => `<button class="try" data-example="${i}" ${busy ? "disabled" : ""}>
-      <span class="tag ${x.tag}">${esc(x.label)}</span><span>${esc(x.text)}</span></button>`).join("")}</div>
-    <div class="legend4">Every message gets one of four answers:
-      ${Object.entries(TAGNAME).map(([k, v]) => `<span class="tag ${k}" style="border-radius:999px;padding:1px 9px;font-weight:600">${v}</span>`).join("")}</div></div>`;
+      <small class="t-${x.tag}">${esc(x.label)}</small>${esc(x.text)}</button>`).join("")}</div></div>`;
 }
-
-function srcLine(m) {
+function quote(m) {
   if (!m.src) return "";
   const t = m.src.text ? `<q>${esc(m.src.text.length > 160 ? m.src.text.slice(0, 157) + "…" : m.src.text)}</q>` : "";
-  const f = m.src.files?.length ? ` ${m.src.files.map((n) => `<span class="pill" style="padding:0 8px">${icon("clip")} ${esc(n)}</span>`).join(" ")}` : "";
-  return t || f ? `<div class="src">In reply to: ${t}${f}</div>` : "";
+  const f = m.src.files?.length ? ` (with ${m.src.files.map(esc).join(", ")})` : "";
+  return t || f ? `<div style="margin-top:6px">You wrote: ${t}${f}</div>` : "";
 }
 
 function approvedCard(m) {
   const s = m.summary;
-  let pills = "", ruleBoxes = "";
+  let line = "The rule is active.";
+  let details = "";
   if (s) {
-    if (s.cost != null) pills += `<span class="pill ${s.cost > 0 ? "up" : s.cost < 0 ? "down" : ""}">${s.cost ? signed(s.cost, true) + " cost" : "same cost"}</span>`;
-    pills += `<span class="pill">${s.lines} order line${s.lines === 1 ? "" : "s"} changed</span>`;
-    if (s.suppliers.length) pills += `<span class="pill">${s.suppliers.length} supplier${s.suppliers.length === 1 ? "" : "s"} affected</span>`;
-    ruleBoxes = (s.added || []).map((r) => `<div class="rulebox"><span class="rid">${esc(r.id)}</span> ${esc(r.description)}
-      ${r.scope ? `<div class="scope">${r.scope.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}</div>`).join("");
-    if (s.removed?.length) ruleBoxes += `<div class="rulebox">Removed: ${s.removed.map((x) => `<span class="rid">${esc(x)}</span>`).join(" ")}</div>`;
+    const cost = s.cost == null ? "" : Math.round(s.cost) === 0 ? "The cost stays the same" :
+      `The plan costs <b class="${s.cost > 0 ? "up" : "down"}">${signed(s.cost, true)}</b> ${s.cost > 0 ? "more" : "less"}`;
+    line = `${cost}${cost ? "; " : ""}${plural(s.lines, "order line")} changed${s.suppliers.length ? ` at ${plural(s.suppliers.length, "supplier")}` : ""}.`;
+    const rulesHtml = (s.added || []).map((r) => `<div style="margin-bottom:8px"><span class="rid">${esc(r.id)}</span> ${esc(r.description)}
+      ${r.scope ? `<div class="scope">${r.scope.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}</div>`).join("") +
+      (s.removed?.length ? `<div style="margin-bottom:8px">Removed: ${s.removed.map((x) => `<span class="rid">${esc(x)}</span>`).join(" ")}</div>` : "");
+    const sup = (s.supDelta || []).map((x) => `<span class="pill">${esc(supName(x.id))}: ${x.delta > 0 ? "+" : "−"}${fmt(Math.abs(x.delta))} units</span>`).join("");
+    const top = (s.top || []).map((c) => `<li><span>${esc(prodName(c.p))} <span class="muted">· ${esc(supName(c.s))} → ${esc(whName(c.w))}, week ${c.week}</span></span>
+      <span class="num">${c.was ? `<s>${fmt(c.was)}</s>` : '<span class="muted">new </span>'}${c.now ? fmt(c.now) : '<span class="up">removed</span>'}</span></li>`).join("");
+    details = `<details class="sm" style="margin-top:10px"><summary>Show details</summary><div class="more">
+      ${rulesHtml}${sup ? `<div class="pills" style="margin:6px 0">${sup}</div>` : ""}
+      ${top ? `<div class="sub2" style="margin-top:8px">Biggest changes</div><ul class="changes">${top}</ul>` : ""}
+      <details class="sm" style="margin-top:8px"><summary>The planner's explanation</summary><div class="body small muted" style="margin-top:4px">${esc(m.text)}</div></details>
+    </div></details>`;
   }
-  return `<div class="msg bot approved"><div class="head"><span class="ic">${icon("check")}</span>Rule active · plan updated</div>
-    ${pills ? `<div class="pills">${pills}</div>` : ""}${ruleBoxes || `<div class="body">${esc(m.text)}</div>`}
-    ${ruleBoxes ? `<details><summary>Full explanation</summary><div class="body small" style="margin-top:4px">${esc(m.text)}</div></details>` : ""}
-    <div class="actions"><button class="link" data-tab="overview">See what changed →</button></div></div>`;
+  return `<div class="msg bot approved"><div class="head"><span class="ic">${icon("check")}</span>Plan updated</div>
+    <div>${line}</div>${details}
+    <div class="actions"><button class="link" data-showchanged="1">See the changed orders →</button></div></div>`;
 }
 
 function renderLog() {
@@ -443,14 +501,22 @@ function renderLog() {
     if (m.type === "proposal") {
       if (m.state === "approved") actions = `<span class="badge done">${icon("check")} Approved</span>`;
       else if (!open) actions = `<span class="badge stale">Replaced by a newer message</span>`;
-      else actions = `<button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>${icon("check")} Approve and re-plan</button>
-                      <span class="sub2">or write a correction to replace it</span>`;
+      else actions = `<button class="primary" data-approve="${i}" ${busy ? "disabled" : ""}>${icon("check")} Approve</button>`;
     }
-    const why = m.type !== "proposal" || open ? `<div class="why">${k.why}</div>` : "";
+    const why = k.why || m.src ? `<details class="sm" style="margin-top:8px"><summary>Why this answer?</summary><div class="more">${esc(k.why)}${quote(m)}</div></details>` : "";
     return `<div class="msg bot ${esc(m.type)}"><div class="head"><span class="ic">${icon(k.icon)}</span>${k.title}</div>
-      <div class="body">${esc(m.text)}</div>${why}${srcLine(m)}${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+      <div class="body">${esc(m.text)}</div>${why}${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
   }).join("") + (busy ? workingCard() : "");
   el.scrollTop = el.scrollHeight;
+}
+
+function renderStrip() {
+  const lp = log.map((x) => x.type).lastIndexOf("proposal");
+  const pending = lp >= 0 && !log[lp].state;
+  $("strip").innerHTML = `<span class="chipv">Plan cost <b>${eur(plan.cost)}</b></span>
+    <span class="chipv"><b>${fmt(plan.orders.length)}</b> order lines</span>
+    <span class="chipv"><b>${rules.length}</b> active rule${rules.length === 1 ? "" : "s"}</span>
+    ${pending ? `<span class="chipv" style="border-color:var(--blue-line);color:var(--blue)">1 proposal waiting for you</span>` : ""}`;
 }
 
 // ------------------------------------------------------------------ progress while waiting
@@ -468,8 +534,8 @@ function workingCard() {
   const pct = busy.kind === "message" ? Math.min(96, secs <= 60 ? secs * 1.4 : 84 + (secs - 60) / 10) : Math.min(90, secs * 12);
   return `<div class="working" role="status"><div class="steps">${steps.map((s, i) =>
       `<div class="step ${i < now ? "done" : i === now ? "now" : ""}"><span class="b">${i < now ? icon("check") : ""}</span>${esc(s[1])}</div>`).join("")}</div>
-    <div class="bar"><i id="pbar" style="width:${pct}%"></i></div>
-    <div class="t"><span>${esc(busy.label || "")}</span><span id="elapsed">${secs} s</span></div></div>`;
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="t"><span>${esc(busy.label || "")}</span><span>${secs} s</span></div></div>`;
 }
 let tick = null;
 function setBusy(kind, label) {
@@ -481,12 +547,13 @@ function setBusy(kind, label) {
   renderLog();
 }
 
-function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); }
+function push(entry) { log.push({ ...entry, at: Date.now() }); saveLog(); renderLog(); renderStrip(); }
 const dropOpenProposal = () => log.forEach((m) => { if (m.type === "proposal" && m.state !== "approved") m.state = "stale"; }); // the service drops it too
 
 async function send(textArg) {
   const text = (textArg ?? $("text").value).trim();
   if (busy || (!text && !files.length)) return;
+  switchTab("chat");
   const sent = files;
   const src = { text, files: sent.map((f) => f.name) };
   dropOpenProposal();
@@ -517,21 +584,22 @@ async function approve(index) {
     await refresh();
     setBusy(null);
     push({ role: "approved", text: res.explanation || "The rule is active.", summary: approvalSummary(before, plan, rulesBefore, rules) });
-    switchTab("overview");
-    $("onlyChanged").checked = true;
+    news = null;  // the news warnings follow the approved plan
   } catch (e) {
     setBusy(null);
     push({ role: "error", text: `Approval failed (${e.message}).` });
   }
 }
-
 function approvalSummary(before, after, rulesBefore, rulesAfter) {
   const d = planDiff(before, after);
   const oldIds = new Set(rulesBefore.map((r) => r.id)), newIds = new Set(rulesAfter.map((r) => r.id));
+  const supDelta = d.suppliers.filter((s) => s.delta).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   return {
     cost: typeof after.cost === "number" && typeof before.cost === "number" ? after.cost - before.cost : null,
     lines: d.changes.length,
-    suppliers: d.suppliers.filter((s) => s.delta).map((s) => s.id),
+    suppliers: supDelta.map((s) => s.id),
+    supDelta: supDelta.map(({ id, delta }) => ({ id, delta })),
+    top: d.changes.slice(0, 5).map(({ p, s, w, week, was, now }) => ({ p, s, w, week, was, now })),
     added: rulesAfter.filter((r) => !oldIds.has(r.id)).map((r) => ({ id: r.id, description: r.description || TYPE_LABEL[r.type] || r.type, scope: scopeList(r) })),
     removed: rulesBefore.filter((r) => !newIds.has(r.id)).map((r) => r.id),
   };
@@ -543,11 +611,13 @@ async function reset() {
   try {
     await call("POST", "/reset");
     log = []; prevPlan = null; saveLog();
+    readIds = new Set(); saveRead();      // a fresh demo: notifications come back as new
     for (const k in scen) delete scen[k];
+    news = null;
     setBusy(null);
     await refresh();
-    renderLog();
-    switchTab("overview");
+    switchTab("chat");
+    loadNotes(true);
   } catch (e) { setBusy(null); push({ role: "error", text: `Start over failed (${e.message}).` }); }
 }
 // An inline two-click confirm instead of window.confirm(), so the page never blocks.
@@ -609,77 +679,38 @@ function planDiff(before, after) {
   return { changes, suppliers };
 }
 
-// ------------------------------------------------------------------ overview
+// ------------------------------------------------------------------ orders page
 function delta(el, now, before, money) {
   if (before == null || now == null || !isFinite(now) || !isFinite(before)) { el.textContent = ""; el.className = "delta"; return; }
   if (Math.round(now) === Math.round(before)) { el.textContent = "no change"; el.className = "delta"; return; }
   const d = now - before;
-  const pct = before ? ` (${d > 0 ? "+" : "−"}${Math.abs(100 * d / before).toFixed(1)}%)` : "";
-  el.textContent = `${signed(d, money)}${money ? pct : ""} vs before`;
+  el.textContent = `${signed(d, money)} vs before`;
   el.className = "delta " + (money ? (d > 0 ? "up" : "down") : "");
 }
-
-function renderChange() {
-  const box = $("changeBox");
-  if (!prevPlan) {
-    box.innerHTML = `<div class="box"><h3>${rules.length ? "Current plan" : "This is the basic plan"}</h3>
-      <p class="lead" style="margin:0">${esc(plan.explanation || "")} ${rules.length ? "" : "Send a rule in the chat; after you approve it, this card shows what changed: the cost, the orders and the suppliers."}</p></div>`;
-    return;
-  }
-  const d = planDiff(prevPlan, plan);
-  const dc = typeof plan.cost === "number" && typeof prevPlan.cost === "number" ? plan.cost - prevPlan.cost : null;
-  const hit = d.suppliers.filter((s) => s.delta).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
-  const head = dc == null ? "The plan was updated." : Math.round(dc) === 0 ? "Same cost as before." :
-    `The plan now costs <b class="${dc > 0 ? "delta up" : "delta down"}" style="font-size:inherit">${signed(dc, true)}</b> ${dc > 0 ? "more" : "less"}.`;
-  const list = d.changes.slice(0, 6).map((c) => `<li><span>${esc(prodName(c.p))} <span class="muted">from ${esc(supName(c.s))} to ${esc(whName(c.w))}, week ${c.week}</span></span>
-      <span class="q">${c.was ? `<s>${fmt(c.was)}</s>` : '<span class="muted">new </span>'}${c.now ? fmt(c.now) : '<span class="delta up">removed</span>'}</span></li>`).join("");
-  box.innerHTML = `<div class="box change"><h3>What changed with the last approval</h3>
-    <p class="lead" style="color:var(--ink);margin-bottom:8px">${head} ${d.changes.length} order line${d.changes.length === 1 ? "" : "s"} changed${hit.length ? `, at ${hit.length} supplier${hit.length === 1 ? "" : "s"}` : ""}.</p>
-    ${hit.length ? `<div class="pills" style="margin:0 0 6px">${hit.map((s) => `<span class="pill ${s.delta > 0 ? "" : ""}">${esc(supName(s.id))}: ${s.delta > 0 ? "+" : "−"}${fmt(Math.abs(s.delta))} units</span>`).join("")}</div>` : ""}
-    ${list ? `<ul class="changes">${list}</ul>` : ""}
-    <div class="actions" style="margin-top:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      ${d.changes.length > 6 ? `<button class="link" data-showchanged="1">See all ${d.changes.length} changed lines →</button>` : d.changes.length ? `<button class="link" data-showchanged="1">See them in the order grid →</button>` : ""}
-    </div>
-    ${plan.explanation ? `<details><summary>The planner's explanation</summary><div style="white-space:pre-wrap;margin-top:6px">${esc(plan.explanation)}</div></details>` : ""}</div>`;
-}
-
-function renderSuppliers() {
-  const d = planDiff(prevPlan || plan, plan);
-  const rows = d.suppliers.filter((s) => s.now || s.was).sort((a, b) => b.now - a.now);
-  const max = Math.max(1, ...rows.map((s) => Math.max(s.now, s.was)));
-  $("supLead").textContent = prevPlan ? "How much of the 13-week plan each supplier delivers. The thin line shows the plan before the last approval."
-                                      : "How much of the 13-week plan each supplier delivers.";
-  $("supList").innerHTML = rows.map((s) => `<div class="sup"><div>${esc(supName(s.id))}<div class="sub2">${esc(names.suppliers[s.id]?.country || "")}</div></div>
-      <div class="track"><i style="width:${100 * s.now / max}%"></i>${prevPlan && s.delta ? `<i class="was" style="width:${100 * s.was / max}%"></i>` : ""}</div>
-      <div class="n">${fmt(s.now)} units${prevPlan && s.delta ? `<span class="delta">${s.delta > 0 ? "+" : "−"}${fmt(Math.abs(s.delta))}</span>` : ""}</div></div>`).join("")
-    || `<div class="none">The plan has no orders yet.</div>`;
-}
-
-function renderSide() {
+function renderKpis() {
   $("kCost").textContent = eur(plan.cost);
   delta($("kCostD"), plan.cost, prevPlan?.cost, true);
   $("kLines").textContent = fmt(plan.orders.length);
   delta($("kLinesD"), plan.orders.length, prevPlan?.orders.length, false);
-  if (!prevPlan) $("kLinesD").textContent = `${fmt(sumUnits(plan.orders))} units in total`;
-  $("kRules").textContent = rules.length;
-  const lp = log.map((x) => x.type).lastIndexOf("proposal");
-  const pending = lp >= 0 && !log[lp].state;
-  $("kPending").textContent = pending ? "1 proposal waiting for you" : rules.length ? "" : "none yet";
-  $("rulesCount").textContent = rules.length;
-  renderChange();
-  renderSuppliers();
-  renderPlan();
-  renderRules();
+  $("kUnits").textContent = fmt(sumUnits(plan.orders));
+  delta($("kUnitsD"), sumUnits(plan.orders), prevPlan ? sumUnits(prevPlan.orders) : null, false);
 }
-
-// ------------------------------------------------------------------ order grid
-function renderPlan() {
+function renderSuppliers() {
+  const d = planDiff(prevPlan || plan, plan);
+  const rows = d.suppliers.filter((s) => s.now || s.was).sort((a, b) => b.now - a.now);
+  const max = Math.max(1, ...rows.map((s) => s.now));
+  $("supList").innerHTML = rows.map((s) => `<div class="sup"><div>${esc(supName(s.id))}<div class="sub2">${esc(names.suppliers[s.id]?.country || "")}</div></div>
+      <div class="track"><i style="width:${100 * s.now / max}%"></i></div>
+      <div class="n">${fmt(s.now)} units${prevPlan && s.delta ? `<div class="sub2">${s.delta > 0 ? "+" : "−"}${fmt(Math.abs(s.delta))} vs before</div>` : ""}</div></div>`).join("")
+    || `<div class="none">The plan has no orders yet.</div>`;
+}
+function planRows() {
   const cur = rowsOf(plan.orders), old = prevPlan ? rowsOf(prevPlan.orders) : null;
   const keys = new Set([...cur.keys(), ...(old ? old.keys() : [])]);
   const q = $("filter").value.trim().toLowerCase(), wh = $("whFilter").value, only = $("onlyChanged").checked;
   let rows = [...keys].map((k) => {
     const r = cur.get(k) || { ...old.get(k), q: {} };
-    return { ...r, old: old ? (old.get(k)?.q || {}) : null, gone: !cur.has(k) };
+    return { ...r, old: old ? (old.get(k)?.q || {}) : null };
   });
   rows = rows.filter((r) => {
     if (wh && String(r.w) !== wh) return false;
@@ -688,31 +719,50 @@ function renderPlan() {
     const p = names.products[r.p] || {};
     return [p.name, p.sku, p.category, supName(r.s), whName(r.w)].join(" ").toLowerCase().includes(q);
   });
-  rows.sort((a, b) => a.p - b.p || a.w - b.w || a.s - b.s);
+  return rows.sort((a, b) => a.p - b.p || a.w - b.w || a.s - b.s);
+}
+function cellState(r, w) {
+  const v = r.q[w] || 0, was = r.old ? (r.old[w] || 0) : v;
+  return { v, was, cls: r.old && v !== was ? (!was ? "new" : !v ? "gone" : "chg") : "" };
+}
+function renderPlan() {
+  const rows = planRows();
+  $("legend").innerHTML = prevPlan ? `<span><i style="background:rgba(80,220,145,.4)"></i>new</span><span><i style="background:rgba(255,196,87,.45)"></i>changed (hover for the old value)</span>
+      <span><i style="background:rgba(255,106,106,.4)"></i>removed</span><span>compared with the plan before the last approval</span>` : "";
   if (!rows.length) {
-    $("planTable").innerHTML = `<div class="none">${plan.orders.length ? "No rows match the filter." : "The plan has no orders yet."}</div>`;
+    $("planTable").innerHTML = `<div class="card none">${plan.orders.length ? "No rows match." : "The plan has no orders yet."}</div>`;
+    return;
+  }
+  const head = (p) => `<td class="l prod" title="${esc(p.name || "")}">${esc(p.name || "")}<div class="sub2">${esc(p.category || "")}</div></td>`;
+  if (view === "simple") {
+    // Simple view: when and how much, as small week tags, plus the row total.
+    const body = rows.map((r) => {
+      const p = names.products[r.p] || { name: prodName(r.p) };
+      const tags = WEEKS.map((w) => { const c = cellState(r, w); if (!c.v && !c.was) return "";
+        return `<span class="wk ${c.cls}" ${c.cls ? `title="was ${fmt(c.was)}"` : ""}>W${w} · ${fmt(c.v || c.was)}</span>`; }).join("");
+      const tot = WEEKS.reduce((a, w) => a + (r.q[w] || 0), 0);
+      return `<tr>${head(p)}<td class="l">${esc(supName(r.s))}<div class="sub2">to ${esc(whName(r.w))}</div></td><td class="l" style="white-space:normal">${tags}</td><td><b>${fmt(tot)}</b></td></tr>`;
+    }).join("");
+    $("planTable").innerHTML = `<table><thead><tr><th class="l">Product</th><th class="l">Supplier</th><th class="l">Orders (week · units)</th><th>Total</th></tr></thead><tbody>${body}</tbody></table>
+      <div class="sub2" style="margin-top:8px">${plural(rows.length, "row")} shown · the week is when the order is placed.</div>`;
     return;
   }
   const totals = {};
   const body = rows.map((r) => {
-    const p = names.products[r.p] || {};
+    const p = names.products[r.p] || { name: prodName(r.p) };
     let rowTotal = 0;
     const cells = WEEKS.map((w) => {
-      const v = r.q[w] || 0, was = r.old ? (r.old[w] || 0) : v;
-      rowTotal += v; totals[w] = (totals[w] || 0) + v;
-      let cls = v ? "" : "zero";
-      let title = "";
-      if (r.old && v !== was) { cls = !was ? "new" : !v ? "gone" : "chg"; title = ` title="was ${fmt(was)}"`; }
-      const shown = !v && was && r.old ? fmt(was) : v ? fmt(v) : "·";
-      return `<td class="${cls}"${title}>${shown}</td>`;
+      const c = cellState(r, w);
+      rowTotal += c.v; totals[w] = (totals[w] || 0) + c.v;
+      const shown = !c.v && c.was && r.old ? fmt(c.was) : c.v ? fmt(c.v) : "·";
+      return `<td class="${c.cls || (c.v ? "" : "zero")}"${c.cls ? ` title="was ${fmt(c.was)}"` : ""}>${shown}</td>`;
     }).join("");
-    return `<tr><td class="l prod" title="${esc(p.name || "")}">${esc(prodName(r.p))}<div class="sub2">${esc(p.sku || "")} · ${esc(p.category || "")}</div></td>
-      <td class="l">${esc(supName(r.s))}<div class="sub2">to ${esc(whName(r.w))}</div></td>${cells}<td><b>${fmt(rowTotal)}</b></td></tr>`;
+    return `<tr>${head(p)}<td class="l">${esc(supName(r.s))}<div class="sub2">to ${esc(whName(r.w))}</div></td>${cells}<td><b>${fmt(rowTotal)}</b></td></tr>`;
   }).join("");
   const grand = WEEKS.reduce((a, w) => a + (totals[w] || 0), 0);
-  $("planTable").innerHTML = `<table><thead><tr><th class="l">Product</th><th class="l">Supplier · warehouse</th>
+  $("planTable").innerHTML = `<table><thead><tr><th class="l">Product</th><th class="l">Supplier</th>
     ${WEEKS.map((w) => `<th>W${w}</th>`).join("")}<th>Total</th></tr></thead><tbody>${body}
-    <tr class="total"><td class="l" colspan="2">Total (${rows.length} rows shown)</td>${WEEKS.map((w) => `<td>${fmt(totals[w] || 0)}</td>`).join("")}<td>${fmt(grand)}</td></tr>
+    <tr class="total"><td class="l" colspan="2">Total (${plural(rows.length, "row")})</td>${WEEKS.map((w) => `<td>${fmt(totals[w] || 0)}</td>`).join("")}<td>${fmt(grand)}</td></tr>
     </tbody></table>`;
 }
 
@@ -742,25 +792,31 @@ function scopeList(r) {
           `Warehouses: ${listPhrase(s.warehouses, whName, "all")}`, weeksPhrase(s.weeks)];
 }
 function renderRules() {
+  $("rulesCount").textContent = rules.length;
   if (!rules.length) {
-    $("rulesList").innerHTML = `<div class="none">No active rules yet, so the plan is the basic plan.<br>A rule appears here, in plain words, once you approve it in the chat.</div>`;
+    $("rulesList").innerHTML = `<div class="card none">No active rules yet, so the plan is the basic plan.<br>A rule appears here once you approve it in the chat.</div>`;
     return;
   }
   $("rulesList").innerHTML = rules.map((r) => {
     const sc = scopeList(r);
-    return `<div class="rule"><div class="top"><span class="rid">${esc(r.id || "")}</span>
-      <span class="rtype">${esc(TYPE_LABEL[r.type] || r.type || "rule")}</span></div>
-      <div class="desc">${esc(r.description || "")}</div>${sc ? `<div class="scope">${sc.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-      <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
+    return `<div class="rule"><div class="top"><span class="rid">${esc(r.id || "")}</span><span class="rtype">${esc(TYPE_LABEL[r.type] || r.type || "rule")}</span></div>
+      <div class="desc">${esc(r.description || "")}</div>
+      <details class="sm"><summary>Details</summary>${sc ? `<div class="scope">${sc.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+      <pre>${esc(JSON.stringify(r, null, 2))}</pre></details></div>`;
   }).join("");
 }
 
-// ------------------------------------------------------------------ wiring
+function renderAll() { renderStrip(); renderKpis(); renderPlan(); renderSuppliers(); renderRules(); }
+
+// ------------------------------------------------------------------ tabs
+const PAGES = ["chat", "orders", "rules", "news", "notes"];
 function switchTab(name) {
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
-  for (const p of ["overview", "plan", "rules", "news"]) $("pane-" + p).classList.toggle("hidden", name !== p);
-  if (name === "plan") renderPlan();
-  if (name === "news") loadNews();  // the warnings follow the approved plan
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  for (const p of PAGES) $("page-" + p).classList.toggle("hidden", name !== p);
+  if (name === "orders") renderPlan();
+  if (name === "news") loadNews();
+  if (name === "notes") renderNotes();
+  if (name !== "chat") window.scrollTo({ top: 0 });
 }
 
 // ------------------------------------------------------------------ supplier news (bonus track B)
@@ -768,76 +824,86 @@ function switchTab(name) {
 // makes one rule the open proposal in the chat; the planner approves it there like any other rule.
 let news = null;
 let newsFound = null;  // the news finder's last search (GET /bonus/b/found)
-async function loadNews() {
+async function fetchNews() {
   try { newsFound = await call("GET", "/bonus/b/found"); } catch (e) { newsFound = { error: e.message, news: [] }; }
-  try { news = await call("GET", "/bonus/b"); }
-  catch (e) { $("pane-news").innerHTML = `<div class="none">The news analysis failed (${esc(e.message)}).</div>`; return; }
-  renderNews();
+  try { news = await call("GET", "/bonus/b"); } catch (e) { news = { error: e.message }; }
 }
-const sec = (n, title, hint) => `<h3><span class="num">${n}</span>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}`;
+async function loadNews() {
+  if (!news || news.error) { renderNews(); await fetchNews(); }
+  renderNews();
+  buildNotes(); renderNoteCount();
+}
+// The first n sentences of a text: the short version of a long explanation.
+function sentences(text, n) {
+  const parts = String(text || "").match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || [];
+  return parts.slice(0, n).join("").trim();
+}
+const dropTitle = (text, title) => (title && String(text).startsWith(title) ? String(text).slice(title.length).replace(/^[:\s]+/, "") : String(text));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const sect = (title, count, hint, inner) => `<details class="sect"><summary>${title}${count != null ? ` <span class="count">${count}</span>` : ""}${hint ? `<span class="hint">${hint}</span>` : ""}</summary><div class="in">${inner}</div></details>`;
+
 function renderNews() {
-  if (!news) return;
-  const n = news, el = $("pane-news");
-  const risk = n.news.map((r) => `<div class="card ${esc(r.level)}"><div class="top"><span class="lvl ${esc(r.level)}">${esc(r.level)}</span>
-      <b>${esc(r.title)}</b><span class="sub2">${esc(r.source)} · ${esc(r.date)}</span></div>
-      <div>${esc(r.summary)}</div>${r.level !== "none" ? `<ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      ${Object.keys(r.exposure || {}).length ? `<ul>${Object.entries(r.exposure).map(([p, x]) =>
-        `<li>${esc(prodName(p))}: 13-week demand ${fmt(x.demand_13w)}, basic plan buys ${fmt(x.basic_plan_units)}, of which ${fmt(x.units_from_exposed_suppliers)} from the affected supplier</li>`).join("")}</ul>` : ""}</div>`).join("");
-  const warn = (n.plan_risk || []).map((w) => `<div class="card ${esc(w.level)}"><div class="top"><span class="lvl ${esc(w.level)}">${esc(w.level)}</span>
-      <b>${esc(w.title)}</b><span class="sub2">${esc(w.plan)}</span></div><div>${esc(w.text)}</div>
-      ${w.units_at_risk && w.level === "high" ? `<table class="mini"><tr><th>Product</th><th>Planned</th><th>At risk</th><th>Weeks</th><th>Other sellers in the data</th></tr>${w.products.map((p) =>
+  const el = $("newsBody");
+  if (!news) { el.innerHTML = `<div class="none">Loading the news analysis…</div>`; return; }
+  if (news.error) { el.innerHTML = `<div class="card none">The news analysis failed (${esc(news.error)}).</div>`; return; }
+  const n = news;
+  // Warnings for the plan: short text first; the table, test runs and whom to ask behind "Show details".
+  const warn = (n.plan_risk || []).map((w) => {
+    const short = shortText(dropTitle(w.text, w.title), 230);
+    const table = w.units_at_risk && w.level === "high" ? `<table class="mini"><tr><th>Product</th><th>Planned</th><th>At risk</th><th>Weeks</th><th>Other sellers in the data</th></tr>${w.products.map((p) =>
         `<tr><td>${esc(p.name)}</td><td>${fmt(p.plan_units)}</td><td>${fmt(p.units_at_risk)}</td><td>${esc(p.weeks_at_risk.join(", "))}</td>
-        <td>${p.alternatives.map((a) => `${esc(a.name)} (${esc(a.country)}, ${a.price.toFixed(2)} EUR, first arrival week ${a.first_arrival_week ?? "?"})`).join("; ") || "none"}</td></tr>`).join("")}</table>` : ""}
-      ${w.level === "high" && w.units_at_risk ? `<div class="actions"><button data-scenario="${esc(w.file)}" data-share="0.5" ${busy ? "disabled" : ""}>What if they deliver only half?</button>
-        <button data-scenario="${esc(w.file)}" data-share="0" ${busy ? "disabled" : ""}>…or nothing?</button>
-        <span class="sub2">a test run on the real solver (up to a minute); the plan is not changed</span></div>
-        ${(scen[w.file] || []).map((x) => `<div class="scen">${esc(x.error || x.text)}</div>`).join("")}` : ""}
-      ${w.level === "high" || w.indirect ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
-  const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
-      <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}${d.note ? " · " + esc(d.note) : ""}</span></div>
-      ${d.why ? `<div class="sub2">Why this supplier: ${esc(d.why)}</div>` : ""}
-      <details><summary>Subject: ${esc(d.subject)}</summary><pre>${esc(d.body)}</pre></details></div>`).join("");
-  const replies = n.replies.map((r) => `<div class="card ${r.nothing_useful ? "empty-reply" : ""}"><div class="top">
-      <b>${esc(r.supplier_name)}</b><span class="sub2">${esc(r.subject)} · ${esc(r.file)}</span></div>
-      <div>${r.nothing_useful ? '<span class="lvl none">nothing useful</span> ' : ""}${esc(r.verdict)}</div></div>`).join("");
-  const props = n.proposals.map((p) => `<div class="card"><div class="top"><span class="rid">${esc(p.id)}</span>
+        <td>${p.alternatives.map((a) => `${esc(a.name)} (${esc(a.country)}, ${a.price.toFixed(2)} EUR, first arrival week ${a.first_arrival_week ?? "?"})`).join("; ") || "none"}</td></tr>`).join("")}</table>` : "";
+    const whatIf = w.level === "high" && w.units_at_risk ? `<div class="actions"><button data-scenario="${esc(w.file)}" data-share="0.5" ${busy ? "disabled" : ""}>What if they deliver only half?</button>
+        <button data-scenario="${esc(w.file)}" data-share="0" ${busy ? "disabled" : ""}>…or nothing?</button><span class="sub2">a test run on the real solver; the plan is not changed</span></div>` : "";
+    const results = (scen[w.file] || []).map((x) => `<div class="scen">${esc(x.error || x.text)}</div>`).join("");
+    const ask = w.level === "high" || w.indirect ? `<div class="sub2" style="margin-top:10px">Whom to ask, and why</div><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol>` : "";
+    return `<div class="ncard ${esc(w.level)}" id="risk-${esc(w.file)}"><div class="top"><span class="lvl ${esc(w.level)}">${w.level === "high" ? "urgent" : "watch"}</span><b>${esc(w.title)}</b></div>
+      <div>${esc(short)}</div>${whatIf}${results}
+      <details class="sm inner"><summary>Show details</summary><div class="muted small" style="margin-top:6px">${esc(w.text)}</div>${table}${ask}</details></div>`;
+  }).join("");
+  const risk = n.news.map((r) => `<div class="ncard ${esc(r.level)}"><div class="top"><span class="lvl ${esc(r.level)}">${esc(r.level === "high" ? "urgent" : r.level === "none" ? "not relevant" : r.level)}</span>
+      <b>${esc(r.title)}</b><span class="sub2">${esc(r.source)} · ${esc(r.date)}</span></div><div class="muted">${esc(sentences(r.summary, 2))}</div>
+      <details class="sm inner"><summary>Why</summary><ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${Object.keys(r.exposure || {}).length ? `<ul>${Object.entries(r.exposure).map(([p, x]) =>
+        `<li>${esc(prodName(p))}: 13-week demand ${fmt(x.demand_13w)}, basic plan buys ${fmt(x.basic_plan_units)}, of which ${fmt(x.units_from_exposed_suppliers)} from the affected supplier</li>`).join("")}</ul>` : ""}</details></div>`).join("");
+  const drafts = n.inquiries.map((d) => `<div class="ncard"><div class="top"><span class="lvl draft">draft · not sent</span>
+      <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}</span></div>
+      ${d.why ? `<div class="muted small">${esc(d.why)}</div>` : ""}
+      <details class="sm inner"><summary>Read the draft</summary><pre>Subject: ${esc(d.subject)}\n\n${esc(d.body)}</pre></details></div>`).join("");
+  const replies = n.replies.map((r) => `<div class="ncard ${r.nothing_useful ? "none" : ""}"><div class="top">
+      <b>${esc(r.supplier_name)}</b>${r.nothing_useful ? '<span class="lvl none">nothing useful</span>' : ""}</div>
+      <div class="muted">${esc(r.verdict)}</div></div>`).join("");
+  const props = n.proposals.map((p) => `<div class="ncard" id="prop-${esc(p.id)}"><div class="top"><span class="rid">${esc(p.id)}</span>
       <b>${esc(p.supplier_name)}</b>${p.ops.map((o) => `<span class="rtype">${esc(TYPE_LABEL[o.rule.type] || o.rule.type)}</span>`).join("")}</div>
-      <div>${esc(p.text)}</div><blockquote>${esc(p.quote)}</blockquote>
-      ${p.impact ? `<div class="sub2" style="margin-top:6px">${esc(p.impact)}</div>` : ""}
-      ${p.ask ? `<div class="ask">Confirm with the supplier: ${esc(p.ask)}</div>` : ""}
-      <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(p.ops.map((o) => o.rule), null, 2))}</pre></details>
-      <div class="actions"><button class="primary" data-bonus="${esc(p.id)}" ${busy || !p.valid ? "disabled" : ""}>Propose in chat</button>
-      <span class="sub2">then approve it in the chat to re-plan</span></div></div>`).join("");
+      <div>${esc(p.text)}</div>
+      <details class="sm inner"><summary>Where it comes from</summary><blockquote>${esc(p.quote)}</blockquote>
+        ${p.impact ? `<div class="sub2" style="margin-top:6px">${esc(p.impact)}</div>` : ""}${p.ask ? `<div class="ask">Confirm with the supplier: ${esc(p.ask)}</div>` : ""}
+        <pre>${esc(JSON.stringify(p.ops.map((o) => o.rule), null, 2))}</pre></details>
+      <div class="actions"><button class="primary" data-bonus="${esc(p.id)}" ${busy || !p.valid ? "disabled" : ""}>Propose in chat</button></div></div>`).join("");
   const f = newsFound || { news: [] };
-  const fwarn = (f.plan_risk || []).map((w) => `<div class="card ${esc(w.level)}"><div class="top"><span class="lvl ${esc(w.level)}">${esc(w.level)}</span>
-      <b>${esc(w.title)}</b></div><div>${esc(w.text)}</div></div>`).join("");
-  const fitems = (f.news || []).filter((a) => a.level !== "none").map((a) => `<div class="card ${esc(a.level)}"><div class="top">
-      <span class="lvl ${esc(a.level)}">${esc(a.level)}</span><b>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</b>
-      <span class="sub2">${esc(a.source)} · ${esc(a.date)} · search: “${esc(a.query)}”</span></div><div>${esc(a.summary)}</div></div>`).join("");
-  const notRel = (f.news || []).filter((a) => a.level === "none").length;
-  const finder = `<div class="lead">${f.searched_at ? `Last search ${esc(f.searched_at)} (${esc(f.source)}): ${f.kept} headlines kept of ${f.fetched}${(f.dropped || []).length ? `, ${f.dropped.length} dropped as noise` : ""}, ${notRel} not relevant.`
-      : "No search yet. The search terms come from our own data:"}
-      ${f.errors && f.errors.length ? `<span class="sub2"> ${f.errors.length} searches failed.</span>` : ""}
-      ${(f.dropped || []).length ? `<details><summary>Dropped as noise (${f.dropped.length})</summary><ul>${f.dropped.map((d) => `<li>${esc(d.title)} <span class="sub2">(${esc(d.why)})</span></li>`).join("")}</ul></details>` : ""}
-      <details><summary>Search terms (${(f.queries || []).length})</summary><ul>${(f.queries || []).map((q) => `<li><b>${esc(q.q)}</b>: ${esc(q.why)}</li>`).join("")}</ul></details>
-      <div class="actions" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button data-findnews="1" ${busy ? "disabled" : ""}>Search the news now</button><span class="sub2">free news feed, about a minute; the result is saved for the demo</span></div></div>
-      <div style="margin-top:10px">${fwarn}${fitems}</div>`;
-  el.innerHTML = `<p class="intro">Supplier news, from headline to rule: what a news item means for our plan, whom to ask, what they answered,
-      and the rules their answers suggest. Nothing here changes the plan until you approve a rule in the chat.</p>
-    <div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
-    ${sec(1, "What the news means for our plan", "Only news that touches orders in the current plan.")}${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
-    ${sec(2, "News found by searching (live)", "Search terms built from our own suppliers, products and countries.")}${finder}
-    ${sec(3, "All news items, and why", "Each item with its risk level and the reason.")}${risk}
-    ${sec(4, "Questions to suppliers", "Drafts only, most useful first. Nothing is sent.")}${drafts}
-    ${sec(5, "What the suppliers answered", "")}${replies}
-    ${sec(6, "Rules from the answers", "Each one quotes the sentence it comes from.")}${props}`;
+  const fitems = (f.news || []).filter((a) => a.level !== "none").map((a) => `<div class="ncard ${esc(a.level)}"><div class="top">
+      <span class="lvl ${esc(a.level)}">${esc(a.level === "high" ? "urgent" : a.level)}</span><b>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</b>
+      <span class="sub2">${esc(a.source)} · ${esc(a.date)}</span></div><div class="muted">${esc(sentences(a.summary, 2))}</div></div>`).join("");
+  const fwarn = (f.plan_risk || []).map((w) => `<div class="ncard ${esc(w.level)}"><div class="top"><span class="lvl ${esc(w.level)}">${esc(w.level)}</span><b>${esc(w.title)}</b></div><div>${esc(sentences(w.text, 2))}</div></div>`).join("");
+  const finder = `<p class="muted small" style="margin:0 0 10px">${f.searched_at ? `Last search ${esc(f.searched_at)}: ${f.kept} headlines kept of ${f.fetched}.` : "No search yet. The search terms come from our own suppliers, products and countries."}
+      ${f.errors && f.errors.length ? ` ${plural(f.errors.length, "search")} failed.` : ""}</p>
+      ${fwarn}${fitems}
+      <details class="sm" style="margin:6px 0 10px"><summary>Search terms (${(f.queries || []).length})</summary><ul class="muted small">${(f.queries || []).map((q) => `<li><b>${esc(q.q)}</b>: ${esc(q.why)}</li>`).join("")}</ul></details>
+      <div class="actions" style="margin-bottom:10px"><button data-findnews="1" ${busy ? "disabled" : ""}>Search the news now</button><span class="sub2" style="margin-left:8px">about a minute</span></div>`;
+  el.innerHTML = `<div class="card muted" style="margin-bottom:14px">${esc(n.summary)}</div>
+    ${warn || '<div class="card none">No news item touches orders of the current plan.</div>'}
+    ${sect("Rules suggested by supplier answers", n.proposals.length, "each quotes the sentence it comes from", props)}
+    ${sect("What the suppliers answered", n.replies.length, "", replies)}
+    ${sect("Questions we would send", n.inquiries.length, "drafts only, nothing is sent", drafts)}
+    ${sect("All news items", n.news.length, "with the reason for each risk level", risk)}
+    ${sect("Live news search", (f.news || []).filter((a) => a.level !== "none").length, "real headlines, searched from our data", finder)}`;
 }
 async function findNews() {
   if (busy) return;
   setBusy("other", "Searching the news"); renderNews();
   try { const r = await call("POST", "/bonus/b/find", { source: "rss" }); newsFound = r.error && !r.news.length ? Object.assign(newsFound || {}, { errors: [r.error] }) : r; }
   catch (e) { newsFound = Object.assign(newsFound || {}, { errors: [e.message] }); }
-  setBusy(null); renderNews();
+  setBusy(null); renderNews(); buildNotes(); renderNoteCount();
 }
 const scen = {};  // news file -> scenario results shown under its warning
 async function runScenario(file, share) {
@@ -853,7 +919,8 @@ async function runScenario(file, share) {
 async function proposeBonus(id) {
   if (busy) return;
   const p = news.proposals.find((x) => x.id === id);
-  const src = { text: `Supplier reply → rule ${id}: ${p ? p.quote : ""}`, files: [] };
+  const src = { text: `Supplier answer → rule ${id}: ${p ? p.quote : ""}`, files: [] };
+  switchTab("chat");
   dropOpenProposal();
   push({ role: "user", ...src });
   setBusy("message", "Usually under a minute");
@@ -862,22 +929,137 @@ async function proposeBonus(id) {
     setBusy(null);
     push({ role: "bot", type: ans.type, text: ans.text || "", src });
   } catch (e) { setBusy(null); push({ role: "error", text: `The service did not answer (${e.message}).` }); }
-  renderNews();
-  renderSide();
+  renderAll();
 }
-function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
 
+// ------------------------------------------------------------------ notifications
+// Built from the same analysis as the Supplier news tab, so every notification is about our own
+// suppliers, products or plan. Levels: urgent (red) = news that puts planned orders at risk;
+// warn (amber) = worth watching; info (blue) = a supplier answered with rule suggestions.
+// Each has a one-sentence title, two or three short sentences, and a button to the tab with the detail.
+const LEVEL_RANK = { urgent: 0, warn: 1, info: 2 };
+// Plain, short wording: drop "(indirect, via nuts):" style prefixes and the planner's jargon, then keep whole
+// sentences up to about maxChars (at least one; a very long first sentence is cut at a word with "…").
+function shortText(text, maxChars) {
+  const t = String(text || "").replace(/^\([^)]*\):?\s*/, "")
+    .replace(/the (basic|current) plan( \(\d+ active rules?\))? buys/gi, "we plan to buy").replace(/\s+/g, " ").trim();
+  const parts = t.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || [];
+  let out = "";
+  for (const s of parts.slice(0, 3)) { if (out && (out + s).length > maxChars) break; out += s; }
+  out = out.trim();
+  if (out.length > maxChars * 1.3) out = out.slice(0, maxChars).replace(/\s+\S*$/, "") + "…";
+  return cap(out);
+}
+const endDot = (s) => String(s).replace(/[.!?]?$/, ".");
+function buildNotes() {
+  const out = [];
+  if (!news || news.error) { notes = out; return; }
+  const inRisk = new Set();
+  for (const w of news.plan_risk || []) {
+    inRisk.add(w.file);
+    const lvl = w.level === "high" ? "urgent" : "warn";
+    out.push({ id: `risk:${w.file}`, level: lvl, title: endDot(w.title), text: shortText(dropTitle(w.text, w.title), 320),
+               meta: "Risk for the current plan", go: { tab: "news", anchor: `risk-${w.file}`, label: "Open in Supplier news" } });
+  }
+  for (const r of news.news || []) {
+    if (inRisk.has(r.file) || r.level === "none") continue;
+    const body = dropTitle(String(r.summary).replace(/^[A-Za-z ()]+:\s*/, ""), r.title).replace(/^[.\s]+/, "");
+    out.push({ id: `news:${r.file}`, level: r.level === "high" ? "urgent" : "info", title: endDot(r.title),
+               text: shortText(body, 200), meta: [r.source, r.date].filter(Boolean).join(" · ") || "News",
+               go: { tab: "news", label: "Open in Supplier news" } });
+  }
+  for (const r of news.replies || []) {
+    const props = (news.proposals || []).filter((p) => p.supplier_name === r.supplier_name);
+    if (r.nothing_useful || !props.length) continue;
+    const list = props.slice(0, 2).map((p) => endDot(p.text)).join(" ");
+    out.push({ id: `reply:${r.supplier_name}`, level: "info", title: `${r.supplier_name} answered with ${plural(props.length, "rule suggestion")}.`,
+               text: `${list}${props.length > 2 ? ` And ${props.length - 2} more.` : ""}`, meta: "Supplier answer",
+               go: { tab: "news", anchor: `prop-${props[0].id}`, label: "Review the suggestions" } });
+  }
+  for (const a of (newsFound?.news || []).filter((x) => x.level === "high")) {
+    out.push({ id: `found:${a.url || a.title}`, level: "urgent", title: endDot(a.title), text: shortText(a.summary, 200),
+               meta: `Live news · ${a.source || ""}`, go: { tab: "news", label: "Open in Supplier news" } });
+  }
+  out.sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
+  notes = out;
+}
+const unread = () => notes.filter((x) => !readIds.has(x.id));
+function renderNoteCount() {
+  const c = $("notesCount");
+  c.textContent = unread().length;
+  c.classList.toggle("alert", unread().some((x) => x.level === "urgent"));
+}
+const LV_ICON = { urgent: "alert", warn: "gap", info: "mail" };
+function renderNotes() {
+  const el = $("notesList");
+  $("markAll").disabled = !unread().length;
+  if (!notes.length) { el.innerHTML = `<div class="card none">${news ? "No notifications. Nothing in the news touches our suppliers or this plan." : "Loading…"}</div>`; return; }
+  el.innerHTML = notes.map((x) => { const r = readIds.has(x.id);
+    return `<div class="note-card ${x.level} ${r ? "read" : ""}" data-note="${esc(x.id)}" id="note-${esc(x.id)}">
+      <div class="lv">${icon(LV_ICON[x.level])}</div>
+      <div style="flex:1;min-width:0"><div class="tt">${r ? "" : '<span class="new" aria-label="unread"></span>'}${esc(x.title)}</div>
+        <div class="meta">${x.level === "urgent" ? "<b>Urgent</b> · " : ""}${esc(x.meta)}${r ? " · read" : ""}</div>
+        <div class="tx">${esc(x.text)}</div>
+        <div class="actions"><button class="primary" data-go="${esc(x.id)}">${esc(x.go.label)} →</button>
+          ${r ? "" : `<button class="link" data-read="${esc(x.id)}">Mark as read</button>`}</div></div></div>`; }).join("");
+}
+function markRead(id) { if (!readIds.has(id)) { readIds.add(id); saveRead(); } renderNoteCount(); renderNotes(); }
+function openNote(id) {  // a pop-up was clicked: show that notification in the Notifications tab
+  dismissToasts();
+  switchTab("notes");
+  markRead(id);
+  const card = document.getElementById("note-" + id);
+  if (card) { card.scrollIntoView({ block: "center", behavior: "smooth" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
+}
+function goNote(id) {  // from the Notifications tab: open the tab that has the detail
+  const x = notes.find((n) => n.id === id); if (!x) return;
+  markRead(id);
+  switchTab(x.go.tab);
+  if (x.go.anchor) setTimeout(() => { const t = document.getElementById(x.go.anchor); if (!t) return;
+    const d = t.closest("details"); if (d) d.open = true;
+    t.scrollIntoView({ block: "center", behavior: "smooth" }); t.style.boxShadow = "0 0 0 2px var(--accent-text)"; setTimeout(() => (t.style.boxShadow = ""), 2200); }, 200);
+}
+// Pop-ups: the three most urgent unread notifications, top right, when the page opens. Closing one does not mark it read.
+function showToasts() {
+  const top = unread().slice(0, 3);
+  $("toasts").innerHTML = top.map((x, i) => `<button class="toast ${x.level}" data-toast="${esc(x.id)}" style="animation-delay:${i * 120}ms">
+      <span class="lv">${icon(LV_ICON[x.level])}</span><span style="flex:1;min-width:0"><span class="tt" style="display:block">${esc(x.title)}</span>
+      <span class="tx" style="display:block">${esc(shortText(x.text, 120))}</span></span><span class="x" data-closetoast="${esc(x.id)}" role="button" aria-label="Close">×</span></button>`).join("");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => dismissToasts(), 20000);  // they stay in the Notifications tab
+}
+let toastTimer = null;
+function dismissToasts(id) {
+  document.querySelectorAll(".toast").forEach((t) => { if (id && t.dataset.toast !== id) return; t.classList.add("out"); setTimeout(() => t.remove(), 250); });
+}
+async function loadNotes(popup) {
+  await fetchNews();
+  buildNotes(); renderNoteCount(); renderNotes();
+  if (!$("page-news").classList.contains("hidden")) renderNews();
+  if (popup) showToasts();
+}
+
+// ------------------------------------------------------------------ wiring
+function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("button"); if (!t || t.disabled) return;
-  if (t.dataset.approve) approve(Number(t.dataset.approve));
+  const close = e.target.closest("[data-closetoast]");
+  if (close) { e.stopPropagation(); dismissToasts(close.dataset.closetoast); return; }
+  const t = e.target.closest("button");
+  if (!t) { const card = e.target.closest(".note-card"); if (card && !e.target.closest("details, a")) markRead(card.dataset.note); return; }
+  if (t.disabled) return;
+  if (t.dataset.toast) openNote(t.dataset.toast);
+  else if (t.dataset.go) goNote(t.dataset.go);
+  else if (t.dataset.read) markRead(t.dataset.read);
+  else if (t.dataset.approve) approve(Number(t.dataset.approve));
   else if (t.dataset.bonus) proposeBonus(t.dataset.bonus);
   else if (t.dataset.findnews) findNews();
   else if (t.dataset.scenario) runScenario(t.dataset.scenario, Number(t.dataset.share));
   else if (t.dataset.unfile) { files.splice(Number(t.dataset.unfile), 1); renderChips(); }
-  else if (t.dataset.showchanged) { $("onlyChanged").checked = true; switchTab("plan"); }
+  else if (t.dataset.showchanged) { $("onlyChanged").checked = true; switchTab("orders"); }
+  else if (t.dataset.view) { view = t.dataset.view; document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === t)); renderPlan(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
   else if (t.dataset.example != null) send(EXAMPLES[t.dataset.example].text);
 });
+$("markAll").onclick = () => { notes.forEach((x) => readIds.add(x.id)); saveRead(); renderNoteCount(); renderNotes(); dismissToasts(); };
 $("sendBtn").onclick = () => send();
 $("resetBtn").onclick = reset;
 $("attachBtn").onclick = () => $("fileInput").click();
@@ -887,13 +1069,13 @@ $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shift
 $("filter").addEventListener("input", renderPlan);
 $("whFilter").addEventListener("change", renderPlan);
 $("onlyChanged").addEventListener("change", renderPlan);
-document.querySelector(".chat").addEventListener("dragover", (e) => e.preventDefault());
-document.querySelector(".chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+$("page-chat").addEventListener("dragover", (e) => e.preventDefault());
+$("page-chat").addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
 $("examples").innerHTML = '<span class="sub2" style="align-self:center">Try:</span>' +
   EXAMPLES.map((x, i) => `<button data-example="${i}" title="Send this message">${esc(x.text)}</button>`).join("");
 
 (async function start() {
-  renderLog();
+  renderLog(); renderStrip();
   try {
     const n = await call("GET", "/ui/names.json");
     names = { products: n.products || {}, suppliers: n.suppliers || {}, warehouses: n.warehouses || {} };
@@ -901,6 +1083,7 @@ $("examples").innerHTML = '<span class="sub2" style="align-self:center">Try:</sp
   } catch { /* ids are shown instead of names */ }
   while (!(await checkHealth())) await new Promise((r) => setTimeout(r, 2000));
   await refresh();
+  loadNotes(true);
   setInterval(checkHealth, 15000);
 })();
 </script>
