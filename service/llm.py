@@ -35,16 +35,17 @@ import urllib.request
 from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------- config (the one place for model names)
-# PLACEHOLDERS until the organisers announce the allowed models. Change them here or set the environment
+# Chosen by Iram (2026-12-12): GPT-6 Astra main, GPT-6 Sol backup. If the organisers allow other models, change them here or set the environment
 # variables (e.g. ENV OPENAI_MODEL=... in the Dockerfile); nothing else in the repo names a model.
 MODELS = {
     # main model for parsing rules (structured output)
-    "parse": os.environ.get("OPENAI_MODEL", "gpt-5-mini"),
-    # tried, in order, when the main model is refused as unknown or not allowed (404 / model_not_found)
-    "fallbacks": [m.strip() for m in os.environ.get("OPENAI_MODEL_FALLBACKS", "gpt-4.1-mini").split(",") if m.strip()],
+    "parse": os.environ.get("OPENAI_MODEL", "gpt-6-astra"),
+    # tried, in order, when the main model is refused as unknown or not allowed (404 / model_not_found),
+    # or after it failed twice with a rate limit, server error or timeout
+    "fallbacks": [m.strip() for m in os.environ.get("OPENAI_MODEL_FALLBACKS", "gpt-6-sol").split(",") if m.strip()],
 }
 BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")  # only tests change it
-REASONING_EFFORT = os.environ.get("OPENAI_REASONING_EFFORT", "")  # e.g. "low" for reasoning models; "" = not sent
+REASONING_EFFORT = os.environ.get("OPENAI_REASONING_EFFORT", "")  # gpt-6: low|medium|high|xhigh|max; "" = model default
 DEFAULT_DEADLINE_S = float(os.environ.get("LLM_DEADLINE_S", "90"))     # whole chat_json() call, retries included
 ATTEMPT_TIMEOUT_S = float(os.environ.get("LLM_ATTEMPT_TIMEOUT_S", "60"))  # one HTTP request
 MAX_ATTEMPTS = int(os.environ.get("LLM_MAX_ATTEMPTS", "5"))
@@ -134,6 +135,8 @@ def chat_json(messages: list[dict], schema: dict | None = None, model: str | Non
                 continue
             if retry.error.kind == "bad_output" and attempts >= 2:
                 break                             # the same prompt twice gave no JSON: stop spending time
+            if retry.error.kind in ("rate_limit", "server", "timeout") and attempts >= 2 and len(models) > 1:
+                models.pop(0)                     # main model failed twice: the backup has its own rate limit
             wait = retry.wait if retry.wait is not None else min(MAX_BACKOFF_S, 2 ** (attempts - 1))
             wait = wait * (0.8 + 0.4 * random.random())   # jitter, so parallel callers don't retry in step
             if time.monotonic() + wait > deadline - 1.0:

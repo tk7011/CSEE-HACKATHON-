@@ -99,6 +99,11 @@ check("retry after 500", result and result.attempts == 2, str(error or ""))
 result, error = run([(404, err_body("model_not_found"), {}), (200, ok_body({"ok": True}, "backup-model"), {})])
 check("unknown model -> fallback model", result and SEEN[1]["model"] == "backup-model", str(error or ""))
 
+result, error = run([(429, err_body("rate_limit_exceeded"), {"retry-after": "0.1"}),
+                     (503, err_body("server_error"), {"retry-after": "0.1"}), (200, ok_body({"ok": True}), {})])
+check("main fails twice -> backup model", result and [b["model"] for b in SEEN] == ["main-model", "main-model", "backup-model"],
+      str([b["model"] for b in SEEN]))
+
 result, error = run([(401, err_body("invalid_api_key"), {})])
 check("401 not retried", error and error.kind == "auth" and len(SEEN) == 1, str(error))
 check("key not in error text", error and KEY not in str(error))
