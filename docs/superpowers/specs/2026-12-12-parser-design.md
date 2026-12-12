@@ -1,6 +1,6 @@
 # Parser design (Taha, 2026-12-12)
 
-Status: **draft for Taha's approval.** Owner: Parser role (`parsing/**`). Contract: `CONTRACT.md` v0.6 §2–3.
+Status: **approved by Taha, 2026-12-12 04:28.** Owner: Parser role (`parsing/**`). Contract: `CONTRACT.md` v0.6 §2–3.
 
 ## 1. Intent
 
@@ -234,4 +234,5 @@ empty `active_rules` after a non-empty one) and when the active `data_change` ru
 | | Shortage warnings after a solve ("this rule causes 120 units short of Coconut Water in week 6") | service/solver | later |
 | Planner language | Proposal text from `rules.describe()`, with the reading chosen for unstated details | §5.7 | slice 1; UI later |
 | Understanding meaning, not words | Invented few-shot examples, scores on reworded + extended sets | §5.2, §8 | every slice |
+| Showing how each decision was reached | A drawn trace per answer: which step fired (ground → resolve → checks → decide) and the evidence behind it, for the chat UI and the demo | parse trace + UI (Iram) | later |
 | Bonus tracks A/B | Reuse the parser for log patterns (A) and supplier replies (B) | — | after the core works |
