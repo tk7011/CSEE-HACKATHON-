@@ -1,47 +1,44 @@
-# SOLVER.md: rules → CP-SAT constraints
+# Purchase solver
 
-Owner: Solver. Code: `solver/solve.py` (and `planner/planner.py`, which the kit allows us to change).
+Yassine owns the solver. The service calls `solver.solve(rules, db_path, time_limit_s)` with the full candidate rule set. See [the contract](../CONTRACT.md) for the interface.
 
-## Goal
-`solve(rules, db_path, time_limit_s)` returns a `SolveResult` (CONTRACT.md section 4): a plan that obeys the basic constraints and every active rule, close in cost to the
-reference (full cost points up to +1%, zero at +10%), and finishes well inside 5 minutes on 4 CPUs.
+## How a proposed plan is checked
 
-## Facts that matter
-- Definitions (days of stock, when an order counts, spend, safety and maximum stock, months by week): the section
-  "Definitions for Rules" in `KIT_README.md`. `tests/checker.py` implements them exactly: when in doubt, read it.
-- `planner.Model` exposes `quantity`, `line_ordered`, `order_placed`, `start_stock`, `end_stock`, `lost_sales` and
-  `cost_terms`, so constraints are added between `build_model` and `solve`.
-- Data-changing rules (price, lead time, capacity, possibly only for some weeks) must be applied to `Data` before
-  `build_model`. The checker's `apply_changes`, `price_in_week` and `capacity_in_week` show what it expects.
-- The kit asks for 8 workers and 60 deterministic seconds; under `--cpus=4` that runs slower. Measure in Docker.
-- Rule types and their checks: the tables in CONTRACT.md section 2. `rules.rule_to_checks(rule, data)` expands a rule
-  into exactly the checks the checker grades; `checker.py` knows more check types than the examples use.
-- Data-changing rules are `data_change` rules; apply them in memory with `rules.apply_rule_changes()`, never to the file.
-- Return `status: "infeasible"` with a `reason` instead of raising: the service turns it into a decline.
+1. Validate and normalize the rules. Apply temporary changes to a fresh in-memory copy of the planning data. The original database stays unchanged.
+2. Expand the rules with `shared.rules.rule_to_checks`. Build a fresh OR-Tools CP-SAT model in `solver/engine.py`. Integer order quantities and order indicators link supplier minimums, lead times, inventory, sales and warehouse capacity. Minimize purchasing, ordering, storage, shortage and penalty costs less the value of remaining stock.
+3. Try a related previous candidate or a database-matched cached basic plan. Recheck it against the current rules before accepting it. Even an invalid starting plan can guide search.
+4. First let CP-SAT change a subset of orders, then search the full model with the remaining time. Keep the lowest-cost verified plan found. A failed restricted search cannot establish that the full problem is infeasible.
+5. Return orders, cost and rule effects on success. The service owns approval. A timeout means no verified plan was available in time. A proven conflict can return an explanation and a separately verified lower stock minimum. The suggestion never changes a rule automatically.
 
-- Contract v0.5 (2026-12-11) changes for the solver: a `>=` total counts only weeks in which an order of its
-  selection can still arrive by week 13; new type `cost_max` (total plan cost, checker check `cost_max`); new relative
-  data change `lead_time_delta` (supplier-wide changes skip lanes whose lead time is missing). Rule types and checks:
-  CONTRACT.md section 2, plain-language meaning: `docs/RULE_MANUAL.md`.
-- `docs/contract-review/scratch_solve.py` is a throwaway solver from the contract review: it turns every check from
-  `rules.rule_to_checks` into a CP-SAT constraint on the kit model and, with 20 s of deterministic time on 4 CPUs,
-  produced plans the real checker accepted for 10 rule types (`docs/contract-review.md`, "Scratch solver results").
-  A useful reference and a fallback, not reviewed team code.
+For example, the Hamburg test required at least 111,575 units in week 4 against capacity of 86,000. The solver verified that 49 days of stock worked instead of 90. This is a feasible option, with no claim that it is the largest possible value.
 
-> [!IMPORTANT]
-> **Time budget: aim for ≤ 60 s per solve in Docker (`--cpus=4`).** The final test has about 66 turns in 120 minutes.
-> `solve()` runs in a separate worker process (`service/solve_worker.py`): respect `time_limit_s` (the service passes
-> ≤ 120 s and kills the process 30 s later) and return the best plan found as `status: "ok"`. On `infeasible` the
-> service solves a second time without the active rules (capped at 60 s) to tell a clash (question) from an impossible
-> rule (decline), so one `/message` can cost two solves. The kit planner alone takes ~55 s in Docker.
-> Startup is solved: the basic plan is cached in `service/cache/` (`/health` is 200 under 1 s).
+## Why these search choices
 
-## Plan
-1. One function per rule type, `apply_<type>(model, data, rule)`, chosen from a dict by `rule["type"]`; simplest
-   correct path: turn each item of `rules.rule_to_checks()` into a constraint.
-2. Test each type straight from `shared/rules_fixtures.json` with `rules.check_plan()`: no LLM and no server needed.
-3. Measure solve time per case inside Docker; tune `deterministic_time` and workers.
+- **Progressive repair.** In one ten-second-per-turn comparison on ex-16 turns 2–10, all three methods passed 9/9 checks. Mean gaps were 15.90% starting from scratch, 10.94% with hints alone and 5.24% with progressive repair. Reusing the prior plan protects good purchasing decisions while a new rule is handled.
+- **Forecast changes.** When demand rises, first free orders for affected products and warehouses. On x-310 and x-503 at three seconds, the cached baseline passed 0/2 checks and targeted repair passed 2/2.
+- **Spending caps.** When one new hard, ungrouped spending cap over specified weeks is violated, the first phase can resize existing orders on affected routes and open orders in the first week after the cap. It receives up to 30% of the remaining search budget. The full model then allows other changes. Set `SOLVER_BUDGET_REPAIR=0` to disable this phase. On Windows, separate ten-second runs before and after the change gave gaps of 5.81% and 0.17% on ex-06, and 12.39% and 1.14% on ex-16 turn 4. Search results vary.
+- **Alternative solver.** SCIP passed 51/53 extended development checks but had a 94.20% worst valid cost gap at ten seconds. The cached CP-SAT baseline also passed 51/53 with a 6.43% worst valid gap. We kept SCIP for experiments.
 
-## Ladder (fill in)
-| Step | Cases passing | Notes |
-|---|---|---|
+## Docker verification on 12 December 2026
+
+Run from the repository root with the default settings. Each replay solve requests ten seconds. The service has a separate time limit.
+
+```sh
+docker build -t csee-budget .
+docker run --rm --cpus=4 --memory=6g csee-budget python -m unittest discover -s solver -t .
+docker run --rm --cpus=4 --memory=6g csee-budget python -m solver.replay --seconds 10
+```
+
+All 34 unit tests passed. The replay used stored rule inputs for the 17 public examples. It checked the resulting plans against the organisers' expected constraints. It skips turns without plan changes and does not test language interpretation, questions, approvals or HTTP latency.
+
+| Level | Valid plans | Cost at most 1% above reference | Mean cost gap |
+|---|---:|---:|---:|
+| 1 | 3/3 | 3/3 | +0.14% |
+| 2 | 7/7 | 7/7 | +0.22% |
+| 3 | 4/4 | 4/4 | +0.19% |
+| 4 | 4/4 | 2/4 | +1.04% |
+| 5 | 2/2 | 1/2 | +3.07% |
+| Long | 10/10 | 9/10 | +0.45% |
+| **All** | **30/30** | **26/30** | **+0.59%** |
+
+The mean gives each plan equal weight and uses the printed gaps. Median elapsed time was about 9.94 seconds per solve. Wall time occasionally exceeded ten seconds. The four larger gaps were ex-15 (+6.04%, temporary capacity), ex-12 turn 3 (+1.74%), ex-13 turn 2 (+1.43%) and ex-16 turn 4 (+1.33%). Reference costs are comparison values, not proofs of optimality. These figures describe one offline run and cannot predict the final live score.
