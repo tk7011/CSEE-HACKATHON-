@@ -236,3 +236,22 @@ def test_a_retailers_demand_change_goes_to_its_warehouse():
     after = rules.apply_rule_changes(DATA, [r])
     assert after["demand"][(11, 2, 3)] == DATA["demand"][(11, 2, 3)]            # Munich untouched
     assert after["demand"][(11, 1, 3)] > DATA["demand"][(11, 1, 3)]             # Nordkorba is supplied from Hamburg
+
+
+def test_replace_may_name_the_products_of_the_rule_it_replaces():
+    # live ex-16 reword 2 (invented wording here): "the hair care rule" -> the model writes the full product names
+    msg = "Replace the hair care rule with 25 days in Munich only."
+    row = _row("stock_min", "Replace the hair care rule with 25 days in Munich only", action="replace", target="R1",
+               selector={"product_names": ["Shampoo 300 ml", "Conditioner 300 ml"], "warehouse_names": ["Munich"]},
+               params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal", out["text"]
+    assert sorted(adds(out)[0]["scope"]["products"]) == sorted(SHAMPOO["scope"]["products"])
+
+
+def test_an_add_still_needs_its_names_in_the_message():
+    msg = "Keep 25 days in Munich."
+    row = _row("stock_min", "Keep 25 days in Munich", selector={"product_names": ["Shampoo 300 ml"],
+               "warehouse_names": ["Munich"]}, params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row]), _table([row])))
+    assert out["type"] == "question"

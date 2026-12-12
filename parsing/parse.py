@@ -173,6 +173,17 @@ def _fill_from_gap(tbl: dict, pending: dict, data: dict) -> dict:
     return {**tbl, "rows": rows}
 
 
+def _rule_names(rule: dict, data: dict) -> str:
+    """The rule's own words and the names of everything in its scope (for name checks on a replace)."""
+    scope = rule.get("scope") or {}
+    names = [rule.get("description") or "", rule.get("label") or ""]
+    for key, table in (("products", "products"), ("suppliers", "suppliers"), ("warehouses", "warehouses")):
+        names += [data[table][i]["name"] for i in scope.get(key) or [] if i in data[table]]
+    for vals in (scope.get("selector") or {}).values():
+        names += [str(v) for v in vals] if isinstance(vals, list) else []
+    return " ".join(names)
+
+
 def _norm(text: str) -> str:
     return " ".join((text or "").lower().split())
 
@@ -370,8 +381,13 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             problems += [f"{where}: {p}" for p in scope_problems]
         else:
             made = set(row.get("_code_names") or [])
+            stated = dict(sources)
+            if action == "replace" and row.get("target") in active:
+                # "Replace the rice and curry paste rule ...": the planner points at the rule, so the names in it
+                # count as said (live ex-16 reword 2: 'Jasmine Rice 1 kg' is in R1, not in the message).
+                stated[f"active rule {row['target']}"] = _rule_names(active[row["target"]], data)
             problems += [f"{where}: {p}" for p in ungrounded_scope({**row, "selector": {
-                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, sources)]
+                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, stated)]
         if action == "replace":
             row = _inherit_scope(row, active.get(row.get("target")), data)
         rule, row_issues, names = row_to_rule(row, data, text)
