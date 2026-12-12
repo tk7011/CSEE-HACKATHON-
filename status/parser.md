@@ -1,134 +1,60 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 14:05 by Claude (for Taha)
+**Updated:** 2026-12-12 16:25 by Claude (for Taha)
 
 ## Now
-- **Slice 3 built** (local commit 94b1fd7 on `parser/slice-1`, NOT pushed yet): replies to our own questions,
-  data gaps (`gaps.py`), two readings asked only when the plans differ (`readings.py`), conflicts with active rules
-  (`conflicts.py`), impossible rules + lead-time map (`impossible.py`), try harder before asking (A1/A3/A4/A6/A7),
-  batches keep clear rules (`pending.draft_ops`), `cause.evidence`. **216 offline tests pass.** Fixture and
-  conversation validators still hold. Next: fresh review → live practice (`live_check.py --turns all`, kit +
-  rewordings) → exam (`--set extended --turns all`, read by category).
-- **Slice 1** (clear one-sentence rules, ex-01..07; add / replace / remove / undo) built by Taha on `parser/slice-1`.
-- **Slice 2** (documents, ex-08, 09, 10, 17) done: Iram's head start (PR #15) reviewed and merged into `parser/slice-1`,
-  plus the "ignore the drafts" fix and the **row judge** (`parsing/rowcheck.py`: a small parallel model call decides
-  which table rows are in force; its reason may come from the row or the planner's message). 121 offline tests pass.
-  Live (Taha, 12:00, before the row judge): 44/44 on ex-01..10 + ex-17 with 3 rewordings, median 6.1 s, max 14.4 s.
-  Next: live re-check of ex-17 with the row judge, then **slice 3** (plan first, built after Taha's OK).
-- Decisions on when to ask (1-in-3 principle, try harder first), B5, 8e: `DECISIONS.md` 13:15, `docs/parser/question-cases.md`.
+- The parser lives on branch **`parser/slice-1`** (the name is historic: slices 1, 2 and 3 are all on it). Not merged
+  into `main` yet: a trial merge is clean (only `DECISIONS.md` conflicts, append-only, keep both), all parser tests
+  pass on the merged code, and the service starts with `PARSER=real` (`/health` ok). Merge waits for Taha's OK.
+- Next fixes from the exam (below), waiting for Taha's OK.
 
-## Handoff from Claude (2026-12-12 morning): slice 2, what is done and what is left for Taha
-Done (offline, mocked model answers; `python -m pytest parsing/tests -q` → **101 passed**, was 76):
-- `parsing/files.py`: `.txt`, `.eml` (headers + every text part, quoted-printable decoded, HTML stripped), `.csv`
-  (`row N: <original line>` so quotes still match), `.pdf` (`pypdf`, page markers; stdlib fallback if pypdf is
-  missing). Unknown extensions are sniffed. Never raises.
-- `parse.py`: files go into `sources` next to the message; unreadable file → question naming it (no model call);
-  `source.file` = where the quote was really found; CSV rows marked draft/cancelled/… are left out and the
-  proposal says so; `pending.files` filled; "no rule found" names the files.
-- `ground.py` (review 8d): near-match search on long texts only starts at the quote's own words (≈3× faster on
-  25 kB, much more on normal text); after the parse deadline only exact quotes count.
-- `prompt.py`: rules for files (only decided rules in force, skip ideas/drafts/admin noise, "we" = the sender,
-  quote must hold the numbers/dates) + 2 invented document examples (an email and a CSV). A test checks that no
-  sentence of the kit's documents is in the prompt.
-- `reply.py`: proposal says which file each rule comes from; `unreadable_file` question.
-- `tools/live_check.py`: now passes the case's files; default cases ex-01..10 + ex-17.
-- `docs/parser/io.md`: updated to contract v0.6 (selector, `pending.files`, document source).
-- Tests: `parsing/tests/test_documents.py` (25 tests: the four document cases end to end, draft rows, wrong source
-  name, quote/date not in the file, unreadable files, speed).
+## Slices
 
-Left for Taha (in order):
-1. **Live runs done: 44/44 on originals + rewordings (see Last score).** Next live check: `eval/run_eval.py --set extended` once wired into the service. Watch for: the model
-   quoting too little in documents (dates in another sentence → we ask), and the ops meeting "snacks idea" or
-   policy noise being taken as rules. Fix by prompt wording, not by the kit's sentences.
-2. Review my 3 DECISIONS lines (10:30) and the status word list in `parse._NOT_IN_FORCE`.
-3. Slice 2 leftovers: a table row naming an unknown product turns the whole batch into a question (8a, needs
-   `pending.draft_ops`: slice 3); "one and a half thousand" etc. (slice 5).
-4. Slice 3 onwards as in `docs/parser/review-slice-1.md` ("Left for later slices").
-5. Not done on purpose: 8e (see DECISIONS 10:30).
-
-## Done (since last update)
-- `docs/parser/scoring.md`: where the parser wins and loses points.
-- `docs/parser/io.md`: parser inputs and outputs, updated to contract v0.6.
-- DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
+| Slice | What | State |
+|---|---|---|
+| 1 | Clear one-sentence rules; add / replace / remove / undo | **Done** |
+| 2 | Documents (.txt .eml .csv .pdf), rows in force via the row judge (`rowcheck.py`) | **Done** |
+| 3 | Data gaps (`gaps.py`), two readings asked only if plans differ (`readings.py`), conflicts (`conflicts.py`), impossible rules + lead-time map (`impossible.py`), replies to our own questions, batches keep clear rules, try harder before asking | **Done**, reviewed (`docs/parser/review-slice-3.md`) |
+| 4 | Rules over time (long cases, partial changes) | **Mostly done**: ex-07 and ex-16 pass in all wordings (40/40). Open: several targets in one message (untested), undo of several steps |
+| 5 | New concepts and rewordings | **Partly done**: every data_change kind (capacity, demand, lane, %, lead time ±), dates in data changes. Open: fixes 1–9 below, document-vs-data values (B6), number words |
 
 ## Last score
-`Offline: 101/101 parser tests pass (76 before slice 2). Live (Iram, 2026-12-12 10:22, real key, gpt-6.2-astra): 11/11 right on ex-01..10 + ex-17 first turns (same checks as expected), median 5.9 s, p95 12.7 s, max 14.0 s. Reworded (Iram, 10:28 + re-runs 10:35): 44/44 after two fixes ("odd weeks (1, 3, 5, ...)" rhythm; live_check now runs in UTF-8 mode on Windows), median ~6 s, max ~19 s.`
+- **Offline:** 245 parser tests pass (commit 59f9c45). Fixture and conversation validators hold.
+- **Practice** (kit 17 cases + 3 rewordings, live, Taha's laptop): 117/132 at 14:31 → fixes → reruns of the failed cases:
+  ex-16 40/40, ex-14 4/4, ex-15 4/4. ex-11 reword 3 turn 2 crashed at 15:01 → guarded (59f9c45), rerun pending.
+- **Exam** (52 extended cases, never used for development, 15:14): **70/86 turns (81%)**, median 6.2 s, max 30.7 s.
+  Levels 1–2: 23/24; long cases 20/20; weakest: data gaps (0/4 + 0/4 follow-ups), bans "only from X".
 
-Add / replace / remove / undo are handled (pulled forward from slice 4). Review findings and everything left for later: `docs/parser/review-slice-1.md`.
+## Exam misses → proposed fixes (waiting for Taha's OK)
+| # | Cause | Turns | Fix |
+|---|---|---|---|
+| 1 | "Buy X only from Y" not understood; partial-week bans skipped by the gap check | x-210, x-311 ×2, x-401 t1 | "only from Y" = ban on the product's other suppliers (code finds them); gap check per week |
+| 2 | A value reply without the product ("Castorella charges 1.95") | x-401 t2 | take supplier/product from the gap we asked about |
+| 3 | Kept the asked-about rule when the planner changed it (overreach of the 14:52 fix) | x-407 t2 | keep it only when the reply gives a missing value |
+| 4 | "Hamburg and Munich" ≠ "all warehouses" in checks | x-304 | a list of all warehouses/suppliers/products is stored as all |
+| 5 | Regions ("outside the EU") | x-403 ×2 | region table in code (EU, Europe, Asia) |
+| 6 | Limits as a share of shelf life; Kitchen Roll shelf life 0 | x-402 ×2 | code computes days per product; 0/missing → data_gap |
+| 7 | Retailer demand change (Vendimora) | x-503 | `retailer` field in data changes → its warehouse |
+| 8 | "Every other week" question lacks "odd/even/week 1" | x-406 | name odd/even weeks in the question |
+| 9 | Forecast CSV: asked first, reason unknown | x-310 | `--show` in live_check to see every answer |
+| — | x-404 t2–3: clash only the solver sees | — | not a parser miss: the service's trial solve handles it |
 
 ## Blocked / Requests to the other roles
-- **Anyone with the OpenAI key:** run `python parsing/tools/live_check.py` and `python parsing/tools/live_check.py --reworded`
-  with `OPENAI_API_KEY` set in the shell, and paste the output to Taha. This is also the first real-key test of
-  `service/llm.py` (gpt-6.2-astra structured output).
-- **Service (Iram): add `pypdf` to the image** (`planner/requirements.txt` or the Dockerfile) for slice 2 (PDF attachments).
-- **Service (Iram): solve before answering.** When `parse()` returns a `proposal`, the service tries a solve with all
-  active rules + the new one, before it replies to `/message`:
+- **Service (Iram):** after the merge, run the whole service in Docker (4 CPUs, 6 GB) with the real solver and
+  `PARSER=real`: `python eval/run_eval.py --url http://localhost:8000 --set extended`. Every call must stay under 5 min.
+- **Service (Iram): the kit files may stay** (Taha, DECISIONS 15:00); the AGENTS.md reminder to remove them is superseded
+  unless the challenge rules say otherwise.
+- **Shared (small):** `rules.load_names()` opens `names.json` without `encoding="utf-8"` (Windows only; the live tool works
+  around it).
 
-  ```
-  parse → "proposal" → the service tries a solve with all rules + the new one
-     → no plan possible?  → change the answer to "decline" ("it doesn't fit because…")
-     → no plan only together with an active rule → "question" naming that rule (contract §5)
-     → plan found?        → send "proposal" and keep that plan ready for /approve
-  ```
+## Contract change proposal (v0.7 candidates, optional and additive)
+1. **`source.span`** `{file, start, end}` on each rule's `source`: where the quote sits, for highlighting in the UI.
+2. **`cause.evidence`** on question / data_gap / decline: the proof behind the answer. The parser already fills it as a
+   string; the service can log it or ignore it.
 
-  It costs no extra time, because the solve has to happen anyway, just earlier: `/approve` then returns the kept plan
-  instantly. The parser can't know that a rule is impossible (ex-13: 90 days for every product doesn't fit the
-  warehouses) without the solver, so this catches the −0.5 cases. Contract §5 already describes the conflict part;
-  please confirm the service does all of it at `/message` (or tell me what to change).
-
-- **Service (Iram): rewordings that change more than words.** The final test rewords every rule, and the parser must
-  understand meaning, not phrasing. `shared/reword_fixtures.json` has 3 rewordings per turn, mostly synonyms
-  ("beverage", "cover"). For the parser eval, please add rewordings that also change the *structure*, for example:
-  - other units: "4 weeks of stock" for 28 days; "a month" for weeks 1–4; dates instead of week numbers
-    ("25 Jan to 7 Feb") and the other way round
-  - scope said differently: "everything we buy from Lotavana" instead of naming products; "both sites" for warehouses;
-    a product by SKU or a short name ("the olive oil")
-  - other sentence shapes: the exception first ("Unless stock is below 10 days, …"), negations ("never more than"),
-    two rules in one sentence, the rule split over two sentences, small talk around it
-  - real-life noise: typos in names ("Brenkof", "Germay"), lower case, abbreviations ("HH" for Hamburg)
-  Keep the expected output the same as the original turn, so scores stay comparable.
-
-- **Shared (small, for whoever owns `shared/`): `rules.load_names()` opens `names.json` without `encoding="utf-8"`.**
-  On Windows that turns the alias "münchen" into mojibake, so local runs there can miss "München". No effect in
-  Docker (Linux, UTF-8). One-word fix in `shared/rules.py` line ~892.
-
-## Contract change proposal (v0.7 candidates, both optional and additive)
-
-**1. `source.span`: where the quote sits, for highlighting.** On each rule's `source` (CONTRACT §2), add
-`"span": {"file": "thread.eml" | null, "start": 812, "end": 850}` (character offsets into the message text, or into the
-file's extracted text when `file` is set). The parser fills it from its grounding check (every quote must be found in
-the input). The chat UI can then highlight the exact sentence in the message/PDF/email. Solver and checker ignore it.
-
-**2. `cause.evidence`: the proof behind a question, data_gap or decline.** In `ParseResult.cause` (CONTRACT §3), add
-`"evidence": [{"kind": "quote" | "data" | "rule" | "reason", "text": "...", "span": {...} | null}]`, e.g.
-`{"kind": "data", "text": "Supplier.Country is empty for Mekoralis Trading"}` or
-`{"kind": "rule", "text": "R1: snacks keep at least 45 days of stock"}`. Logs, `GET /rules` and the UI can show why we
-asked or declined. The grader still reads only `text`; nothing else changes.
-
-(Accepted in v0.6, thanks: `scope.selector`.)
-
-## Earlier contract change proposal
-**Optional `scope.selector`: remember how a scope was chosen, not only the ids.** (additive, for Iram to review)
-
-- **What:** an optional key `selector` inside `scope`. It records the planner's own grouping, for display, audit and
-  re-resolving. The solver and the checker ignore it; the ids in `scope` stay the only thing that is planned with.
-  ```json
-  "scope": { "suppliers": null, "products": [7,8,9,10,11,12], "warehouses": null, "weeks": null,
-             "selector": { "category": ["Drinks"] } }
-  ```
-  Keys (all optional, combined with AND): `category` (list of category names), `supplier_country` (list of country names),
-  `product_name_contains` (list of words, e.g. `["coconut"]`), `supplier_names`, `product_names`,
-  `warehouse_names` (as the planner said them, after matching to the data).
-- **Why:**
-  1. **Data fixes:** when a later `attribute` change sets a value (e.g. Mekoralis's country), the rules whose selector
-     uses that field can be re-resolved by code (`rules.resolve_selector`) instead of by a new LLM reading.
-  2. **Readability:** `GET /rules`, explanations and the chat UI can say "all Drinks" or "suppliers in Thailand"
-     instead of id lists. The jury looks at `GET /rules`.
-  3. **Conflicts and references:** "the drinks rule" and overlaps between rules are easier to find by selector.
-- **Shape change:** `rule.schema.json` (scope gets an optional `selector` object; in the OpenAI strict schema: all keys
-  present, `null` when unused), `rules.normalize_rule` / `to_wire` pass it through, `validate_rule` checks that the
-  selector resolves to exactly the ids in `scope` (catches LLM mistakes). Nothing else changes; every v0.5 rule stays valid.
+(Accepted in v0.6: `scope.selector`.)
 
 ## Next
-1. Agree the parser design with Taha, then build in slices: level 1–2 rules → documents → gaps/conflicts → replace/remove.
-2. Bonus tracks: later, after the core works.
+1. Merge `parser/slice-1` into `main` (Taha's OK), then the team's Docker run.
+2. Fixes 1–4 (about 8 exam turns), then the exam again; fixes 5–8 if time allows.
+3. Hand-in: decision log is up to date (`DECISIONS.md`); our numbers above for the presentation.
