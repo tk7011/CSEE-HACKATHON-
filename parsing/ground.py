@@ -235,9 +235,10 @@ def _numbers_of(quote: str) -> set[float]:
     return nums
 
 
-def number_problems(row: dict, quote: str) -> list[tuple[str, str]]:
-    """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded)."""
-    nums = _numbers_of(quote or "")
+def number_problems(row: dict, quote: str, also: set | None = None) -> list[tuple[str, str]]:
+    """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded).
+    `also`: numbers a second reading found in the same quote (numagent.py: numbers written in words)."""
+    nums = _numbers_of(quote or "") | set(also or ())
     missing = [(path, _fmt(v)) for path, v in _stated_values(row) if not _present(v, nums, quote or "")]
     return missing      # weeks, dates and months: checked by the time agent's second reading, not by words
 
@@ -292,10 +293,10 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
     return problems
 
 
-def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
+def change_problems(row: dict, quote: str, name_text: str, also: set | None = None) -> list[str]:
     """data_change rows: each number in the quote, each text value in the quote (a stem: 'Vietnamese' states
     Vietnam), each supplier/product name in the input or in the question we asked (name_text)."""
-    problems, found = [], _numbers_of(quote)
+    problems, found = [], _numbers_of(quote) | set(also or ())
     low = " ".join(quote.lower().translate(_QUOTE_MARKS).split())
     for i, ch in enumerate(row.get("changes") or []):
         value = ch.get("value")

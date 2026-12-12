@@ -34,6 +34,7 @@ from .translator import apply_derived, suppliers_fit, translate
 from .groups import gap_items as group_gap_items, judge_group
 from .relation import relation
 from .docvalues import asks_to_use, differences
+from .numagent import stated_numbers
 from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
@@ -332,7 +333,7 @@ def _overlaps(a: dict, b: dict) -> bool:
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
               deadline: float | None = None, verdicts: dict | None = None, name_text: str | None = None,
               doubts: list | None = None, first: bool = False, times: dict | None = None, group_fn=None,
-              relation_fn=None):
+              relation_fn=None, number_fn=None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
@@ -404,7 +405,10 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                  issues.append({"kind": "time_disagree", "detail": differ["text"],
                                 "names": [quote, differ["mine"], differ["theirs"]]}))
                 continue
-            problems += [f"{where}: {p}" for p in change_problems(row, quote, name_text or text)]
+            found_problems = change_problems(row, quote, name_text or text)
+            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None:
+                found_problems = change_problems(row, quote, name_text or text, number_fn(quote))
+            problems += [f"{where}: {p}" for p in found_problems]
             rule, row_issues, names = change_to_rule(row, data)
             understood += names
             for iss in row_issues:
@@ -452,8 +456,11 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             sel[key] = [table[x]["name"] for x in sorted(res["in"])]
             row = {**row, "selector": sel, "_code_names": list(row.get("_code_names") or []) + [key]}
         derived = set(row.get("_derived") or [])
-        problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
-                     number_problems(row, quote) if path not in derived]
+        missing = [(path, value) for path, value in number_problems(row, quote) if path not in derived]
+        if missing and number_fn is not None:     # numbers in words: a second reading of the quote's numbers
+            also = number_fn(quote)
+            missing = [(path, value) for path, value in number_problems(row, quote, also) if path not in derived]
+        problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in missing]
         if row.get("_translated"):      # names the translator added (the other suppliers): checked in the data
             problems += [f"{where}: {p}" for p in suppliers_fit(row, data)]
             made = {"supplier_names"} | set(row.get("_code_names") or [])
@@ -712,10 +719,22 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                 relation_cache[key] = None
         return relation_cache[key]
 
+    number_cache: dict = {}
+
+    def number_fn(quote):
+        """The numbers a second reading finds in the quote (numbers in words); empty if it can't be used."""
+        if quote not in number_cache:
+            try:
+                number_cache[quote] = set(stated_numbers(quote, min(MODEL_CAP_S, left() - 10), call=call)) \
+                    if left() > REPAIR_MIN_S else set()
+            except Exception:
+                number_cache[quote] = set()
+        return number_cache[quote]
+
     def evaluate(t, first=False, on=None):
         doubts.clear()
         return _evaluate(t, sources, text, on or data, active_rules, deadline, verdicts, name_text, doubts, first,
-                         times, group_fn, relation_fn)
+                         times, group_fn, relation_fn, number_fn)
 
     ops, problems, issues, understood, notes = evaluate(tbl, first=left() > REPAIR_MIN_S + 10)
     if problems and left() > REPAIR_MIN_S:
