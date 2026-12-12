@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import importlib.util
 import json
 import math
 import os
@@ -564,6 +565,9 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()  # /health answers 503 meanwhile
     STATE.solver = SolverProcess(str(REPO))
     STATE.solver.start()  # imports CP-SAT in the background
+    if importlib.util.find_spec("ortools") is None:  # the image has it; a local run may not
+        print("WARNING: ortools is not installed, every solve will fail (-> decline). Run: "
+              "pip install -r planner/requirements.txt -r service/requirements.txt", flush=True)
     try:
         print(parser_loader.describe(), flush=True)  # imports the parser now: a broken import shows here
     except Exception:
@@ -578,7 +582,8 @@ def main() -> None:
     READY.set()
     print(f"Ready on port {PORT} after {time.monotonic() - started:.1f} s.", flush=True)
     try:
-        threading.Event().wait()
+        while True:  # short waits, not one endless wait: on Windows only these let Ctrl+C through
+            time.sleep(1)
     except KeyboardInterrupt:
         STATE.solver.stop()
 
