@@ -275,16 +275,27 @@ def run_solve(state: State, candidate: list[dict], seconds_left: float) -> dict:
     if state.basic is not None and state.basic.get("orders") != plans[0][1]:
         plans.append(("the basic plan", state.basic.get("orders") or []))
     if solution.get("status") == "ok":
-        # Trust but verify (~5 ms): an "ok" plan that breaks a rule or a basic constraint loses points, so a plan
-        # we already have that passes is better. If none passes, keep the solver's plan (still the best we have).
-        follows, _ = solver_loader.plan_follows(str(DB_PATH), solution["orders"], candidate)
-        if follows:
+        # Trust but verify (~5 ms). The brief: "returns a wrong plan as if it were correct: points deducted",
+        # while a decline on a clear rule scores zero. So a plan that our grader says breaks a rule or a basic
+        # constraint is never proposed: a plan we already have that passes, else an honest decline. Only when the
+        # check itself fails (we cannot tell) is the solver's plan kept.
+        verdict, _, broken = solver_loader.plan_check(str(DB_PATH), solution["orders"], candidate)
+        if verdict is not False:
             return solution
-        print("solve: the solver's plan does not pass the check, looking for a plan that does", flush=True)
-        better = solver_loader.fallback(str(DB_PATH), candidate, plans, dict(solution, status="error",
-                                        reason="the solver's plan broke a rule or a basic constraint"))
-        return better if better.get("status") == "ok" else solution
+        print(f"solve: the solver's plan breaks {', '.join(broken)}, looking for a plan that does not", flush=True)
+        return solver_loader.fallback(str(DB_PATH), candidate, plans, {
+            "status": "error", "reason": f"the best plan I found still breaks {_names(state, candidate, broken)}"})
     return solver_loader.fallback(str(DB_PATH), candidate, plans, solution)
+
+
+def _names(state: State, candidate: list[dict], broken: list[str]) -> str:
+    """'rule R2 (Brenkhof at most 2,000 per week)' for the decline text, from the ids check_plan names."""
+    by_id = {r.get("id"): r for r in candidate}
+    out = []
+    for item in broken:
+        rule = by_id.get(item)
+        out.append(f"rule {item} ({rule.get('description') or rule.get('type')})" if rule else item)
+    return " and ".join(out)
 
 
 def _solve_once(state: State, candidate: list[dict], seconds_left: float) -> dict:
@@ -388,7 +399,11 @@ def propose_ops(state: State, ops: list, reply_text: str, text: str, files: list
             return clash
     if solution.get("status") != "ok":
         reason = solution.get("reason") or "the solver found no plan"
-        return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
+        if solution.get("status") == "infeasible":
+            return {"type": "decline", "text": f"No plan can follow this rule: {reason}."}
+        # Not proven impossible: say only what we know (trustworthiness: no invented results).
+        return {"type": "decline", "text": f"I could not find a plan that follows this rule and every active rule: "
+                                           f"{reason}. I left the plan unchanged."}
     if solution.get("fallback"):  # say plainly that this plan was not re-optimised
         reply_text += (f" (The optimiser gave no usable plan this time, so I kept {solution['fallback']}: "
                        f"it already follows every rule, including this one, but it may not be the cheapest.)")

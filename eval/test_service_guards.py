@@ -100,6 +100,10 @@ def main():
                               ("solver:hang", "decline"), ("solver:crash", "decline"), ("solver:die", "decline"),
                               ("solver:nan", "decline"), ("solver:infeasible", "decline"), ("solver:ok", "proposal")]:
         fake.parse = fake_parser(behaviour)
+        if behaviour == "solver:ok":
+            # The fake solver's toy plans would fail the real grader (they meet no demand); from here on this test
+            # is about the guards, so grading says "passes". The grader path is tested in eval/test_solver_switch.py.
+            server.solver_loader.plan_check = lambda *a, **k: (True, 10.0, [])
         started = time.monotonic()
         answer = server.handle_message(state, "a rule", [])
         took = time.monotonic() - started
