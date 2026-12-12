@@ -1,0 +1,37 @@
+{
+ "id": "x-106",
+ "level": 1,
+ "title": "Minimum order size for one supplier",
+ "core": false,
+ "turns": [
+  {
+   "say": "Wiszelka Partners wants every order to have at least 5,000 units in total.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266135.92,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Each order to Wiszelka Partners has at least 5,000 units in total.",
+      "checks": [
+       {
+        "type": "order_size_min",
+        "suppliers": [5],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "value": 5000
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

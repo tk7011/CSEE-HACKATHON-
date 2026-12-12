@@ -1,0 +1,33 @@
+{
+ "id": "x-107",
+ "level": 1,
+ "title": "Cap on one order line",
+ "core": false,
+ "turns": [
+  {
+   "say": "Never order more than 1,000 units of Coconut Water 500 ml in a single order line.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266648.83,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Each order line of Coconut Water 500 ml has at most 1,000 units.",
+      "checks": [
+       {
+        "type": "line_max",
+        "items": [[1, 7, 1, 1, 1000, null], [1, 7, 1, 2, 1000, null], [1, 7, 1, 3, 1000, null], [1, 7, 1, 4, 1000, null], [1, 7, 1, 5, 1000, null], [1, 7, 1, 6, 1000, null], [1, 7, 1, 7, 1000, null], [1, 7, 2, 1, 1000, null], [1, 7, 2, 2, 1000, null], [1, 7, 2, 3, 1000, null], [1, 7, 2, 4, 1000, null], [1, 7, 2, 5, 1000, null], [1, 7, 2, 6, 1000, null], [1, 7, 2, 7, 1000, null], [6, 7, 1, 1, 1000, null], [6, 7, 1, 2, 1000, null], [6, 7, 1, 3, 1000, null], [6, 7, 1, 4, 1000, null], [6, 7, 1, 5, 1000, null], [6, 7, 1, 6, 1000, null], [6, 7, 1, 7, 1000, null], [6, 7, 1, 8, 1000, null], [6, 7, 1, 9, 1000, null], [6, 7, 1, 10, 1000, null], [6, 7, 2, 1, 1000, null], [6, 7, 2, 2, 1000, null], [6, 7, 2, 3, 1000, null], [6, 7, 2, 4, 1000, null], [6, 7, 2, 5, 1000, null], [6, 7, 2, 6, 1000, null], [6, 7, 2, 7, 1000, null], [6, 7, 2, 8, 1000, null], [6, 7, 2, 9, 1000, null], [6, 7, 2, 10, 1000, null]]
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

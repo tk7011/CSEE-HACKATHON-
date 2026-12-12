@@ -1,0 +1,37 @@
+{
+ "id": "x-309",
+ "level": 3,
+ "title": "A minimum order size in an email",
+ "core": false,
+ "turns": [
+  {
+   "say": "Brenkhof wrote to us about their deliveries. Please put their condition into the plan.",
+   "files": ["brenkhof_minimum_order.eml"],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266002.43,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "Each order to Brenkhof Produktion has at least 2,000 units in total.",
+      "checks": [
+       {
+        "type": "order_size_min",
+        "suppliers": [2],
+        "products": null,
+        "warehouses": null,
+        "weeks": null,
+        "value": 2000
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}

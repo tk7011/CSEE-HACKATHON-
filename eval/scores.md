@@ -7,3 +7,4 @@
 | 2026-12-11 | service hardening (this branch) | 11.1% (unchanged, stubs) | – | yes (`--cpus=4 --memory=6g`, `-v folder:/data`, `--max-minutes 120`) | `/health` 200 after 0.9 s (was ~1–4 min). 0 failed calls. With `PARSER_STUB_PROPOSALS=1`: 0.0% as before, all 33 turns ran, first solve 55 s in Docker, whole run 56 s. Smoke + guard tests pass |
 | 2026-12-11 | 7d4bfed | 11.1% | – | no | 0 failed calls, 0.0 min. baseline: stub parser + stub solver |
 | 2026-12-11 | 7d4bfed | – | 3.7% | no | 0 failed calls, 0.0 min. baseline: stub parser + stub solver |
+| 2026-12-12 | 8934807 (dirty) | – | – | no | 0 failed calls, 0.0 min. extended set: 3.2% over 86 turns. baseline: stub parser + stub solver; extended set added |

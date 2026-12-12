@@ -29,13 +29,15 @@ and failed calls / time (must be 0 / well inside 120 min).
 |---|---|---|---|---|
 | Examples | 17 (kit) | 33 | The organisers' wording | `python eval/run_eval.py --start` |
 | Reworded | 51 = 17 × 3 | 99 | Same meaning, other words: synonyms (beverages), other names (München, HH), dates instead of weeks, weeks of stock instead of days, casual and formal tone | `python eval/run_eval.py --start --set reworded` |
+| Extended | 52 new | 86 | New rules and rule types, 11 new documents, data gaps, conflicts, impossible and unsupported rules, two more 10-turn cases; reference costs from really solving (calibrated within 0.3% of the organisers' on the kit cases). See `eval/extended/README.md` | `python eval/run_eval.py --start --set extended` |
 | Contract fixtures | 17 cases, 22 conversations | – | The rule JSON for every example turn reproduces exactly the checker's checks | `python shared/tools/validate_fixtures.py`, `validate_conversations.py` |
 | Service guards | – | – | A hanging, crashing or out-of-memory parse/solve still gives a valid answer in time; odd input; byte-exact `/reset` | `python eval/test_service_guards.py`, `eval/smoke_test.py` |
 | OpenAI client | – | – | Retry on 429/5xx, fallback model, no retry on auth/quota, hard deadline, key never in errors | `python eval/test_llm_client.py` |
 | Freeze check | full | 33 | A fresh clone of the default branch builds and runs exactly like the final test | `python eval/freeze_check.py` |
 
 The reworded cases are generated from `shared/reword_fixtures.json` at run time (no copies to drift). Rule for the
-team (AGENTS.md): a change counts only if it does not lower the reworded score.
+team (AGENTS.md): a change counts only if it does not lower the reworded score. The extended set adds the other half
+of what the final test changes, the rules themselves: a change should not lower it either.
 
 ## 3. Scores over time
 

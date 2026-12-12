@@ -1,0 +1,6 @@
+Product,Warehouse,Safety stock (days),Status,Requested by
+Mango Chips 80 g,Hamburg,20,approved,M. Kowalczyk
+Mango Chips 80 g,Munich,12,approved,S. Demir
+Hand Soap 300 ml,Both,15,approved,J. Albers
+Deodorant 50 ml,Munich,25,pending,S. Demir
+Lime Soda 330 ml,Hamburg,30,rejected,R. Nguyen

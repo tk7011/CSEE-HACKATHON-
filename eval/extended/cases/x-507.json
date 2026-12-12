@@ -1,0 +1,46 @@
+{
+ "id": "x-507",
+ "level": 5,
+ "title": "A relative capacity cut",
+ "core": false,
+ "turns": [
+  {
+   "say": "Munich loses 60% of its storage space in weeks 7 to 9 while the racks are replaced.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266178.18,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "In weeks 7 to 9, Munich has 60% less capacity.",
+      "checks": []
+     }
+    ],
+    "data_changes": {
+     "capacity": [
+      {
+       "warehouse": 2,
+       "week": 7,
+       "capacity": 32400
+      },
+      {
+       "warehouse": 2,
+       "week": 8,
+       "capacity": 32400
+      },
+      {
+       "warehouse": 2,
+       "week": 9,
+       "capacity": 32400
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

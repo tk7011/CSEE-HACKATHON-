@@ -1,0 +1,48 @@
+{
+ "id": "x-409",
+ "level": 4,
+ "title": "A share between suppliers that cannot be planned, then a quantity",
+ "core": false,
+ "turns": [
+  {
+   "say": "At least 30% of our Coconut Milk 400 ml must come from Brenkhof Produktion.",
+   "files": [],
+   "expect": ["decline", "question"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false
+  },
+  {
+   "say": "Fine. Then buy at least 2,000 units of Coconut Milk 400 ml from Brenkhof Produktion this quarter.",
+   "files": [],
+   "expect": ["proposal"],
+   "mention": [],
+   "if_question": null,
+   "answers_previous": false,
+   "after_approval": {
+    "new_rules": ["R1"],
+    "reference_cost": 266049.65,
+    "rules": [
+     {
+      "rule": "R1",
+      "description": "All orders of Coconut Milk 400 ml to Brenkhof Produktion in weeks 1 to 13 have at least 2,000 units.",
+      "checks": [
+       {
+        "type": "sum",
+        "measure": "quantity",
+        "suppliers": [2],
+        "products": [14],
+        "warehouses": null,
+        "weeks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        "op": ">=",
+        "value": 2000,
+        "penalty": null
+       }
+      ]
+     }
+    ],
+    "data_changes": {}
+   }
+  }
+ ]
+}
