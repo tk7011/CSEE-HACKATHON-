@@ -1,8 +1,12 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 15:25 (CET) by Claude Code
+**Updated:** 2026-12-12 19:35 (CET) by Claude Code
 
 ## Now
+- **Spent budget fails at once (branch `claude/project-thread-u4yh82`, Taha's request):** `service/llm.py` turns a
+  429/402/403 that says quota / spend limit / billing (code, type or message) into `quota`, no retry, no backup
+  model (was ~25-32 s of retries). Plain rate-limit 429s still retry. `eval/test_llm_client.py` 21/21.
+  Still open: full-service Docker run on the 52 extended cases (Iram's PC + key); judging key needs budget.
 - **Never propose a plan that fails our own check (branch `claude/project-thread-5z0n91`):** solver plan that
   `check_plan` says breaks a rule/basic constraint -> checked older plan, else decline naming it (was: proposed anyway).
   Check error -> plan kept. Non-infeasible declines no longer claim "No plan can follow". Stub score 11.1% before/after.
