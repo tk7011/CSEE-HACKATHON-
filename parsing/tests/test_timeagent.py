@@ -140,3 +140,10 @@ def test_phrases_and_stated_weeks():
     assert phrase([7, 8, 9, 10]) == "weeks 7 to 10" and phrase([4]) == "week 4" and phrase(None) == "all weeks"
     assert stated_weeks({"mode": "only_in", "weeks": [1, 3]}) == [1, 3]
     assert stated_weeks({"mode": "all"}) is None
+
+
+def test_time_question_saves_the_main_reading_as_written():
+    msg = "No orders to Lotavana around carnival."
+    row = _row("line_max", "No orders to Lotavana around carnival", when={"mode": "during", "weeks": [6]}, **BAN)
+    out = parse(msg, [], [], DB, _call=fake([_table([row])], [weeks((0, [6, 7]))]))
+    assert out["type"] == "question" and out["pending"]["literal_ops"][0]["rule"]["scope"]["weeks"] == [6]

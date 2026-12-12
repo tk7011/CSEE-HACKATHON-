@@ -63,6 +63,8 @@ For each numbered rule below, answer the weeks its time words NAME, as a full li
   "the first 3 weeks" -> [1,2,3]; "in February" -> [5,6,7,8]; "odd weeks" -> [1,3,5,7,9,11,13];
   "every other week starting in week 2" -> [2,4,...,12]; "15 to 26 February" -> the weeks those days touch.
 - For "only in X" / "only every other week" answer the weeks named (where it IS allowed), not the others.
+- Exceptions that depend on stock or another condition ("unless stock is below 7 days, an even-week order is
+  fine") are not time: ignore them and answer the weeks the rule itself names.
 - No time words at all, or the whole plan ("always", "this quarter") -> null.
 - why: one short sentence ("from week 8 on = weeks 8 to 13").
 Read the planner's meaning, not single words. Answer every rule number exactly once."""

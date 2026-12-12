@@ -432,8 +432,11 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             problems.append(f"{where}: when: {differ['text']}.")
             continue
         if differ:
+            # "as written" = the main reading (it is the planner's own words read as fields); never a loop
+            mine_rule, _, _ = row_to_rule(row, data, text)
             issues.append({"kind": "time_disagree", "detail": differ["text"],
-                           "names": [quote, differ["mine"], differ["theirs"]]})
+                           "names": [quote, differ["mine"], differ["theirs"]],
+                           "rule": mine_rule})
             continue
         group = row.get("group") or {}
         if group.get("said"):           # a group the data has no name for: the group agent decides the members
@@ -574,6 +577,8 @@ def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list
     cause.setdefault("evidence", issues[0].get("detail"))     # T8: what the question rests on (for the logs)
     pend = _pending(text, q, pending, files, draft_ops)
     first = issues[0]
+    if first.get("kind") == "time_disagree" and first.get("rule"):
+        pend["literal_ops"] = [{"op": "add", "rule": first["rule"]}]
     if first.get("kind") == "change_or_add" and first.get("rule"):
         # "as written" = add the new rule next to the old one; the options are both readings (buttons in the UI)
         add = [{"op": "add", "rule": first["rule"]}]
