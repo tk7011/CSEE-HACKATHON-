@@ -98,3 +98,19 @@ Baseline 2026-12-12, offline pattern reader: **dev 15/15, holdout 8/15**. The ga
 written against the kit's six emails (and the dev half), and they miss half of the unseen wordings ("at the most",
 "8% more expensive", "full boxes only", a price + minimum + lead time spread over one sentence, a per-week cap with a
 start date). That is why replies should go through the real parser, with the patterns only as the offline fallback.
+
+## News finder (searches real news itself)
+
+`news_finder.py` builds search terms from the company's own data (each supplier country x the main ingredient of what
+we buy there, weighted by plan spend; "<input> prices" for the biggest inputs; transport routes), fetches headlines from
+a free keyless service (GDELT by default, Google News' public RSS with `--source rss`), drops duplicates and old items,
+and runs the same risk check as the kit's news. The result is saved to `data/found_news.json` for an offline demo.
+
+```
+python bonus_work/track_b/news_finder.py --queries   # the search terms, no network
+python bonus_work/track_b/news_finder.py --fetch     # search now, save the snapshot (run this on a normal network)
+```
+
+In the UI: "1b · News found by searching" with a "Search the news now" button (`POST /bonus/b/find`; the saved
+snapshot is served at `GET /bonus/b/found`). A search that fails everywhere never replaces the
+saved snapshot. Not used by the graded calls.

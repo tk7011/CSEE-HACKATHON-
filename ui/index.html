@@ -636,7 +636,9 @@ function switchTab(name) {
 // News -> risk warning -> inquiry drafts (never sent) -> the prepared replies -> rule proposals. "Propose"
 // makes one rule the open proposal in the chat; the planner approves it there like any other rule.
 let news = null;
+let newsFound = null;  // the news finder's last search (GET /bonus/b/found)
 async function loadNews() {
+  try { newsFound = await call("GET", "/bonus/b/found"); } catch (e) { newsFound = { error: e.message, news: [] }; }
   try { news = await call("GET", "/bonus/b"); }
   catch (e) { $("pane-news").innerHTML = `<div class="none">The news analysis failed (${esc(e.message)}).</div>`; return; }
   $("newsCount").textContent = news.proposals.length;
@@ -674,10 +676,31 @@ function renderNews() {
       <details><summary>Stored as data (JSON)</summary><pre>${esc(JSON.stringify(p.ops.map((o) => o.rule), null, 2))}</pre></details>
       <div class="actions"><button class="primary" data-bonus="${esc(p.id)}" ${busy || !p.valid ? "disabled" : ""}>Propose in chat</button>
       <span class="sub2">then approve it in the chat to re-plan</span></div></div>`).join("");
+  const f = newsFound || { news: [] };
+  const fwarn = (f.plan_risk || []).map((w) => `<div class="card ${esc(w.level)}"><div class="top"><span class="lvl ${esc(w.level)}">${esc(w.level)}</span>
+      <b>${esc(w.title)}</b></div><div>${esc(w.text)}</div></div>`).join("");
+  const fitems = (f.news || []).filter((a) => a.level !== "none").map((a) => `<div class="card ${esc(a.level)}"><div class="top">
+      <span class="lvl ${esc(a.level)}">${esc(a.level)}</span><b>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)}</b>
+      <span class="sub2">${esc(a.source)} · ${esc(a.date)} · search: “${esc(a.query)}”</span></div><div>${esc(a.summary)}</div></div>`).join("");
+  const notRel = (f.news || []).filter((a) => a.level === "none").length;
+  const finder = `<div class="lead">${f.searched_at ? `Last search ${esc(f.searched_at)} (${esc(f.source)}): ${f.kept} headlines kept of ${f.fetched}, ${notRel} not relevant.`
+      : "No search yet. The search terms come from our own data:"}
+      ${f.errors && f.errors.length ? `<span class="sub2"> ${f.errors.length} searches failed.</span>` : ""}
+      <details><summary>Search terms (${(f.queries || []).length})</summary><ul>${(f.queries || []).map((q) => `<li><b>${esc(q.q)}</b>: ${esc(q.why)}</li>`).join("")}</ul></details>
+      <div class="actions"><button data-findnews="1" ${busy ? "disabled" : ""}>Search the news now</button><span class="sub2">free news feed, about a minute; the result is saved for the demo</span></div></div>
+      ${fwarn}${fitems}`;
   el.innerHTML = `<h3>Summary</h3><div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
     <h3>1 · What the news means for our plan</h3>${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
+    <h3>1b · News found by searching (live)</h3>${finder}
     <h3>2 · All news items, and why</h3>${risk}<h3>3 · Inquiries to suppliers, most useful first</h3>${drafts}
     <h3>4 · Supplier replies</h3>${replies}<h3>5 · Rule proposals</h3>${props}`;
+}
+async function findNews() {
+  if (busy) return;
+  setBusy("Searching the news…"); renderNews();
+  try { const r = await call("POST", "/bonus/b/find", { source: "gdelt" }); newsFound = r.error && !r.news.length ? Object.assign(newsFound || {}, { errors: [r.error] }) : r; }
+  catch (e) { newsFound = Object.assign(newsFound || {}, { errors: [e.message] }); }
+  setBusy(false); renderNews();
 }
 const scen = {};  // news file -> scenario results shown under its warning
 async function runScenario(file, share) {
@@ -716,6 +739,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.approve) approve(Number(t.dataset.approve));
   else if (t.dataset.bonus) proposeBonus(t.dataset.bonus);
+  else if (t.dataset.findnews) findNews();
   else if (t.dataset.scenario) runScenario(t.dataset.scenario, Number(t.dataset.share));
   else if (t.dataset.propose) proposeFound(t.dataset.propose);
   else if (t.dataset.rejectfound) rejectFound(t.dataset.rejectfound);

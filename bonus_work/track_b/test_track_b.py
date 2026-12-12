@@ -142,6 +142,43 @@ def main():
           any(b["name"] == "Castorella Alimentos" and b["after"] > b["before"] for b in water["by_supplier"])
           and "nothing was changed" in cmp["text"])
 
+    # News finder (news_finder.py), offline with recorded answers in the GDELT and RSS formats (no network here).
+    import json as _json
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    import news_finder as nf
+    qs = nf.queries(world)
+    check("finder: search terms come from the data (coconut Thailand, olive Spain), each with a reason",
+          any(q["q"] == "coconut Thailand" for q in qs) and any(q["q"] == "olive Spain" for q in qs)
+          and all(q["why"] for q in qs))
+    check("finder: no country search for a supplier without a country (Mekoralis)",
+          not any("None" in q["q"] for q in qs))
+    now = _dt.now(_tz.utc)
+    stamp = lambda days: (now - _td(days=days)).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+    recorded = _json.dumps({"articles": [
+        {"title": "Drought slashes Thailand coconut output, exporters ration supply", "url": "https://x.example/1",
+         "domain": "x.example", "seendate": stamp(2)},
+        {"title": "Drought slashes Thailand coconut output, exporters ration supply!", "url": "https://y.example/1",
+         "domain": "y.example", "seendate": stamp(2)},
+        {"title": "Local team wins the derby", "url": "https://z.example/2", "domain": "z.example", "seendate": stamp(1)},
+        {"title": "Cashew prices hit a record as harvest fails", "url": "https://x.example/3", "domain": "x.example",
+         "seendate": stamp(40)}]}).encode()
+    res = nf.find(world, fetcher=lambda q, days: nf.parse_gdelt(recorded), limit=3)
+    titles = [a["title"] for a in res["news"]]
+    check("finder: duplicates and items older than the window are dropped", res["kept"] == 2 and
+          not any("Cashew" in t for t in titles))
+    check("finder: the coconut drought headline is high, the derby is not relevant",
+          [a["level"] for a in res["news"]] == ["high", "none"])
+    rss = (b'<rss><channel><item><title>Olive oil prices to rise in spring - Agri News</title><link>https://a.example</link>'
+           b'<pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate><source>Agri News</source>'
+           b'<description>&lt;b&gt;Spanish&lt;/b&gt; bottlers warn</description></item></channel></rss>')
+    item = nf.parse_rss(rss)[0]
+    check("finder: RSS parsed (source removed from the title, HTML removed from the snippet)",
+          item["title"] == "Olive oil prices to rise in spring" and item["text"] == "Spanish bottlers warn")
+    def broken(q, days):
+        raise TimeoutError("no answer")
+    res2 = nf.find(world, fetcher=broken, limit=2)
+    check("finder: failed searches are reported, never fatal", len(res2["errors"]) == 2 and res2["news"] == [])
+
     from replies import read_reply
     from world import Document
     body = ("Hi team,\n\nCoconut Water 500 ml is limited this quarter: we can ship no more than 900 units per week "

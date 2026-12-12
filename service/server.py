@@ -444,6 +444,30 @@ def bonus_b_view(state: State) -> dict:
     return result
 
 
+def bonus_found_view(state: State, live: bool = False, source: str = "gdelt") -> dict:
+    """GET /bonus/b/found: the last saved news search (data/found_news.json), or POST /bonus/b/find: search now.
+    Found items get the same plan-aware warnings as the kit's news. Never used by the graded calls."""
+    bonus_b_result()  # puts bonus_work/track_b on sys.path
+    import news_finder  # noqa: E402
+    import plan_risk  # noqa: E402
+    from world import load_world  # noqa: E402
+    if live:
+        result = news_finder.find(source=source if source in ("gdelt", "rss") else "gdelt")
+        if result["kept"] or not result["errors"]:
+            news_finder.save(result)  # a search that failed everywhere never replaces the saved snapshot
+        else:
+            saved = news_finder.load_snapshot()
+            if saved:
+                result = dict(saved, errors=result["errors"], note="the new search failed; showing the saved one")
+    else:
+        result = news_finder.load_snapshot() or {"news": [], "queries": news_finder.queries(load_world(DB_PATH)),
+                                                  "searched_at": None, "errors": []}
+    orders = state.plan.get("orders") or []
+    name = "the current plan" if state.rules else "the basic plan"
+    result["plan_risk"] = plan_risk.warnings(result.get("news", []), load_world(DB_PATH), orders, name) if orders else []
+    return result
+
+
 SCENARIOS: dict = {}  # (file, share, active rule ids + values) -> result; a re-solve takes up to a minute
 
 
@@ -688,6 +712,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(UI_FILE.read_bytes(), content_type="text/html; charset=utf-8")
             elif path == "/discoveries":
                 self.reply(discoveries_view(STATE))
+            elif path == "/bonus/b/found":
+                try:
+                    self.reply(bonus_found_view(STATE))
+                except Exception as error:
+                    traceback.print_exc()
+                    self.reply({"error": f"the news search failed: {error}", "news": []})
             elif path == "/bonus/b":
                 try:
                     self.reply(bonus_b_view(STATE))
@@ -717,7 +747,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.route()
         body = self.read_body()
         if path not in ("/reset", "/message", "/approve", "/discoveries/propose", "/discoveries/reject",
-                        "/bonus/b/propose", "/bonus/b/scenario"):
+                        "/bonus/b/propose", "/bonus/b/scenario", "/bonus/b/find"):
             self.reply({"error": "unknown path"}, 404)
             return
         with LOCK:
@@ -742,6 +772,12 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     traceback.print_exc()
                     answer = {"type": "decline", "text": "Something went wrong with this found rule."}
+            elif path == "/bonus/b/find":
+                try:
+                    answer = bonus_found_view(STATE, live=True, source=str(body.get("source", "gdelt")))
+                except Exception as error:
+                    traceback.print_exc()
+                    answer = {"error": f"the news search failed: {error}", "news": []}
             elif path == "/bonus/b/scenario":
                 try:
                     answer = handle_bonus_scenario(STATE, body)
