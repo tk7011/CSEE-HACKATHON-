@@ -146,3 +146,30 @@ def test_reply_that_changes_a_kept_rule_replaces_it():
                 pending=first["pending"], _call=fake(t2))
     stock = sorted(r["params"]["days"] for r in adds(out) if r["type"] == "stock_min")
     assert stock == [10, 21]
+
+
+# ---- live 14:46: a value change given as dates; the rule we asked about kept when the reply restates another
+
+def test_value_change_with_dates_gets_the_weeks_of_those_dates():
+    msg = "Between 1 March and 14 March demand for Lime Soda 330 ml in Munich is up 25% because of a festival."
+    row = _row("data_change", "Between 1 March and 14 March demand for Lime Soda 330 ml in Munich is up 25%",
+               when={"mode": "during", "from_date": "2027-03-01", "to_date": "2027-03-14"},
+               changes=[_change("demand_pct", product="Lime Soda 330 ml", warehouse="Munich", value=25, change="up")])
+    out = parse(msg, [], [], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal", out["text"]
+    item = adds(out)[0]["params"]["changes"]["demand_pct"][0]
+    assert item["weeks"] == rules.weeks_overlapping(rules.date(2027, 3, 1), rules.date(2027, 3, 14), "any_day")
+
+
+def test_reply_restating_the_kept_rule_keeps_the_rule_we_asked_about():
+    first = parse(FIRST, [], [], DB, _call=fake(_table([VIET, OTHERS])))
+    assert first["type"] == "data_gap"
+    asked = [op["rule"]["params"]["days"] for op in first["pending"]["literal_ops"]]
+    kept = [op["rule"]["params"]["days"] for op in first["pending"]["draft_ops"]]
+    restate = VIET if 21 in kept else OTHERS
+    t2 = _table([_row("data_change", "Mekoralis is Vietnamese",
+                      changes=[_change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")]),
+                 dict(restate, source="original message")], reply="value")
+    out = parse("Mekoralis is Vietnamese.", [], [], DB, pending=first["pending"], _call=fake(t2))
+    days = sorted(r["params"]["days"] for r in adds(out) if r["type"] == "stock_min")
+    assert days == [14, 21], (asked, kept, days)

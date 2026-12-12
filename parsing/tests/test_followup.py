@@ -30,8 +30,10 @@ def fake(*tables, seen=None):
 ORIGINAL = "Hold three weeks of stock for everything we source from Vietnam."
 VIETNAM_RULE = _row("stock_min", "Hold three weeks of stock for everything we source from Vietnam",
                     selector={"product_supplier_country": ["Vietnam"]}, params={"days": 21}, source="original message")
+# The rule as asked about: on the original data "from Vietnam" selects nothing yet (Mekoralis has no country).
 LITERAL = {"op": "add", "rule": {"type": "stock_min", "description": "literal", "label": "literal",
-                                 "scope": {"suppliers": None, "products": [7], "warehouses": None, "weeks": None},
+                                 "scope": {"suppliers": None, "products": [], "warehouses": None, "weeks": None,
+                                           "selector": {"product_supplier_country": ["Vietnam"]}},
                                  "params": {"days": 21}}}
 PENDING_GAP = {"original_text": ORIGINAL, "question": "Mekoralis Trading has no country in the data. Which country?",
                "options": [], "literal_ops": [LITERAL], "missing": [{"entity": "supplier", "id": 3, "field": "country"}],
@@ -88,9 +90,13 @@ def test_changed_rule():
     reply = "Make it two weeks instead."
     t = _table([_row("stock_min", "Make it two weeks instead", selector={"category": ["Drinks"]}, params={"days": 14})],
                reply="changed")
-    pending = dict(PENDING_GAP, original_text="Hold three weeks of stock for all drinks.")
+    from parsing.resolve import row_to_rule
+    drinks21, _, _ = row_to_rule(_row("stock_min", "Hold three weeks of stock for all drinks",
+                                      selector={"category": ["Drinks"]}, params={"days": 21}), DATA, "")
+    pending = dict(PENDING_GAP, original_text="Hold three weeks of stock for all drinks.",
+                   literal_ops=[{"op": "add", "rule": drinks21}])
     out = parse(reply, [], [], DB, pending=pending, _call=fake(t))
-    assert out["type"] == "proposal" and adds(out)[0]["params"]["days"] == 14
+    assert out["type"] == "proposal" and [r["params"]["days"] for r in adds(out)] == [14]   # replaces, not adds
 
 
 def test_unrelated_reply_is_parsed_as_new():

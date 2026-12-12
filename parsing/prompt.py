@@ -46,7 +46,8 @@ Rule types (field "type"):
   For a percentage or a "longer/shorter by" use the relative kinds with the number AS STATED and `change`:
   capacity_pct / demand_pct / price_pct with value = the percent written and change "up" (+value%), "down"
   (-value%) or "remaining" (only value% is left / available); lead_time_delta with value = weeks and change
-  up/down. Weeks: list every week the change holds ("weeks 7 to 10" -> [7,8,9,10]); null = all weeks.
+  up/down. Weeks: list every week the change holds ("weeks 7 to 10" -> [7,8,9,10]); for dates or months leave the
+  change's weeks null and fill the row's "when" (from_date / to_date / months) as for any rule; null = all weeks.
 - cost_max: the total plan cost at most N euros -> max_cost N.
 - unsupported: a wish that none of the types can express.
 

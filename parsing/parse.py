@@ -524,10 +524,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
             pass                        # keep the first reading's result: a question naming the problem
 
     if pending and not issues and not problems:
-        # (3) only a value was given: the data changes + the rule we asked about, re-resolved on the changed data.
-        if ops and all(op["op"] == "add" and op["rule"]["type"] == "data_change" for op in ops):
-            changed = rules.apply_rule_changes(data, [op["rule"] for op in ops])
-            ops = ops + _reresolved(pending.get("literal_ops") or [], changed)
+        # (3)/(4) The rule we asked about is kept exactly like the rules kept aside (re-resolved on the changed
+        # data, dropped only if the reply restates or replaces it), whatever else the reply says. Live 14:46: a
+        # reply giving the value AND restating the other rule lost the rule we had asked about.
+        if kind != "changed" or ops:
+            drafts = drafts + [op for op in pending.get("literal_ops") or [] if op not in drafts]
         # Fix D. Drafts were checked last turn: they stay as they are (re-resolved on changed data). A rule the
         # model re-read from the ORIGINAL message that matches a draft (same type and numbers) is a copy: dropped.
         # A rule the REPLY states that covers a draft's products replaces that draft ("make the others 25 days").
@@ -541,6 +542,7 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                                                                        and _overlaps(op["rule"], d["rule"]))
                                                for op in ops)]
         ops = drafts + ops
+        ops = sorted(ops, key=lambda op: not (op["op"] == "add" and op["rule"]["type"] == "data_change"))
     elif pending and (pending.get("questions_asked") or 0) >= 2 and (pending.get("literal_ops") or drafts):
         # The planner answers at most two questions per turn: never a third one, take the literal reading.
         return _proposal(drafts + (pending.get("literal_ops") or []), understood, active_rules, notes)

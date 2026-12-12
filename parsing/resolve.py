@@ -402,9 +402,15 @@ def change_to_rule(row: dict, data: dict) -> tuple[dict | None, list[dict], list
     def add(kind, item):
         changes.setdefault(kind, []).append(item)
 
+    # A change without its own weeks takes the row's time words (dates, months, "the first 3 weeks"), counted by
+    # the same code as every rule: "From 15 February to 14 March, Hamburg runs at 40%" -> weeks 7-10.
+    row_weeks, week_problems = weeks_of(row.get("when") or {})
+    issues += [_issue("invalid", p) for p in week_problems]
+    if row_weeks is not None and sorted(row_weeks) == ALL_WEEKS:
+        row_weeks = None
     for ch in row.get("changes") or []:
         kind = ch.get("kind")
-        weeks = sorted(set(ch["weeks"])) if ch.get("weeks") else None
+        weeks = sorted(set(ch["weeks"])) if ch.get("weeks") else (sorted(row_weeks) if row_weeks else None)
         if kind == "attribute":
             entity = "supplier" if ch.get("supplier") else "product"
             ident = _one(ch.get(entity), entity, issues, understood)
