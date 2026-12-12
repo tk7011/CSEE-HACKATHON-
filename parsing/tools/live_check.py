@@ -26,8 +26,8 @@ from parsing import parse  # noqa: E402
 from parsing.deps import llm, rules  # noqa: E402
 
 DB = str(ROOT / "data" / "db.sqlite")
-FIXTURES = json.loads((ROOT / "shared" / "rules_fixtures.json").read_text())["cases"]
-REWORDS = json.loads((ROOT / "shared" / "reword_fixtures.json").read_text())["cases"]
+FIXTURES = json.loads((ROOT / "shared" / "rules_fixtures.json").read_text(encoding="utf-8"))["cases"]
+REWORDS = json.loads((ROOT / "shared" / "reword_fixtures.json").read_text(encoding="utf-8"))["cases"]
 SLICE1 = ["ex-01", "ex-02", "ex-03", "ex-04", "ex-05", "ex-06", "ex-07"]
 SLICE2 = ["ex-08", "ex-09", "ex-10", "ex-17"]          # documents
 DOCS = ROOT / "examples" / "documents"
@@ -35,7 +35,7 @@ DOCS = ROOT / "examples" / "documents"
 
 def _files(case: str) -> list[dict]:
     """The turn's attachments as parse() gets them from the service: {"name", "content": bytes}."""
-    case_file = json.loads((ROOT / "examples" / "cases" / f"{case}.json").read_text())
+    case_file = json.loads((ROOT / "examples" / "cases" / f"{case}.json").read_text(encoding="utf-8"))
     names = case_file["turns"][0].get("files") or []
     return [{"name": n, "content": (DOCS / n).read_bytes()} for n in names]
 

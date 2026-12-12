@@ -47,7 +47,9 @@ exclude (products that do NOT count: same product keys). Map typos and synonyms 
 ("beverages" -> Drinks, "Brenkof" -> Brenkhof Produktion). Keep a name as written only if nothing listed fits.
 
 When (field "when"): mode "all" when no time is given; "during" otherwise; "only_in" for rhythms (ordering
-allowed ONLY in some weeks: every_n_weeks + start_week, or weeks). Put the planner's own numbers in the field
+allowed ONLY in some weeks: every_n_weeks + start_week, or weeks). "odd weeks" -> every_n_weeks 2, start_week 1;
+"even weeks" -> every_n_weeks 2, start_week 2; a list that goes on ("weeks 2, 5, 8, ...") -> every_n_weeks 3,
+start_week 2. Put the planner's own numbers in the field
 that matches their words, and let code count the weeks:
   "in weeks 4, 5 and 6" -> weeks [4,5,6]; "weeks 2 to 4" -> from_week 2, to_week 4; "from week 8 (on)",
   "starting in week 3" -> from_week; "before week 5" -> before_week 5; "until / up to / through week 5" ->

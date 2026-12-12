@@ -113,7 +113,8 @@ _ORDINALS = {"first": 1, "second": 2, "other": 2, "third": 3, "fourth": 4, "fift
 _SCALES = {"hundred": 100, "thousand": 1000}
 
 
-_WORD_VALUES = {"fortnight": [14, 2], "fortnights": [14, 2], "fortnightly": [2], "biweekly": [2], "dozen": [12],
+_WORD_VALUES = {"odd": [2, 1], "uneven": [2, 1], "even": [2], "alternate": [2], "alternating": [2],
+                "fortnight": [14, 2], "fortnights": [14, 2], "fortnightly": [2], "biweekly": [2], "dozen": [12],
                 "half": [0.5], "quarter": [0.25], "double": [2], "twice": [2], "pair": [2]}
 _SCALE_SUFFIX = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "millions": 1e6}
 
