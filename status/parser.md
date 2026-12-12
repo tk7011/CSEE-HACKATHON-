@@ -1,8 +1,14 @@
 # Status: Taha (parser)
 
-**Updated:** 2026-12-12 13:20 by Claude (for Taha)
+**Updated:** 2026-12-12 14:05 by Claude (for Taha)
 
 ## Now
+- **Slice 3 built** (local commit 94b1fd7 on `parser/slice-1`, NOT pushed yet): replies to our own questions,
+  data gaps (`gaps.py`), two readings asked only when the plans differ (`readings.py`), conflicts with active rules
+  (`conflicts.py`), impossible rules + lead-time map (`impossible.py`), try harder before asking (A1/A3/A4/A6/A7),
+  batches keep clear rules (`pending.draft_ops`), `cause.evidence`. **216 offline tests pass.** Fixture and
+  conversation validators still hold. Next: fresh review → live practice (`live_check.py --turns all`, kit +
+  rewordings) → exam (`--set extended --turns all`, read by category).
 - **Slice 1** (clear one-sentence rules, ex-01..07; add / replace / remove / undo) built by Taha on `parser/slice-1`.
 - **Slice 2** (documents, ex-08, 09, 10, 17) done: Iram's head start (PR #15) reviewed and merged into `parser/slice-1`,
   plus the "ignore the drafts" fix and the **row judge** (`parsing/rowcheck.py`: a small parallel model call decides
