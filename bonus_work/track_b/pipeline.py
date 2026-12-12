@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import inquiries  # noqa: E402
-import llm  # noqa: E402
+import track_b_llm as llm  # noqa: E402
 import news  # noqa: E402
 import plan_risk  # noqa: E402
 import replies  # noqa: E402

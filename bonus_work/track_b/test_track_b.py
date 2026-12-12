@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.pop("OPENAI_API_KEY", None)
 
-import llm  # noqa: E402
+import track_b_llm as llm  # noqa: E402
 import pipeline  # noqa: E402
 from world import DB_PATH, rules  # noqa: E402
 

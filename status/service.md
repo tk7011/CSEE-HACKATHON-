@@ -1,8 +1,12 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 15:25 (CET) by Claude Code
+**Updated:** 2026-12-12 19:35 (CET) by Claude Code
 
 ## Now
+- **Spent budget fails at once (branch `claude/project-thread-u4yh82`, Taha's request):** `service/llm.py` turns a
+  429/402/403 that says quota / spend limit / billing (code, type or message) into `quota`, no retry, no backup
+  model (was ~25-32 s of retries). Plain rate-limit 429s still retry. `eval/test_llm_client.py` 21/21.
+  Still open: full-service Docker run on the 52 extended cases, handed to Yassine (issue #33); judging key needs budget.
 - **Bonus track B (chosen; draft PR 25, branch `claude/bonus-track-b`, replaces PRs 10+11):** plan-aware warnings
   (`plan_risk.py`), what-if scenarios on the real solver (`scenario.py`, `POST /bonus/b/scenario`), 30-reply labelled
   test set (`corpus/`, `eval_replies.py`: offline reader dev 15/15, holdout 8/15; parser run needs the key), indirect
