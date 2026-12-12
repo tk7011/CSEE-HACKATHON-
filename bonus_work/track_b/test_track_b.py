@@ -82,6 +82,29 @@ def main():
     check("Wiszelka: first order week 3 (weeks 1-2 blocked), winter break weeks 7-8", wis == [[1, 2], [7, 8]])
 
     # A reply written differently (not from the kit): the reader must not depend on the kit's wording.
+    # Plan-aware warnings (plan_risk.py): numbers come from the plan's orders, not from the news text.
+    warn = {w["file"].split("_", 1)[1].rsplit(".", 1)[0]: w for w in r["plan_risk"]}
+    coco = warn.get("thai_coconut_harvest")
+    world = load_world_once()
+    lot = sum(o["Quantity"] for o in world.basic_orders if o["SupplierId"] == 1 and o["ProductId"] in (1, 7, 14))
+    check("coconut warning: units at risk = Lotavana's coconut orders in the basic plan",
+          coco is not None and coco["units_at_risk"] == lot > 0 and "Lotavana" in coco["text"])
+    check("coconut warning names the Mekoralis country gap", coco is not None and coco["data_gaps"] == ["Mekoralis Trading"])
+    check("coconut warning quotes the rationing sentence", coco is not None and "ration" in coco["quote"])
+    alts = {p["name"]: [a["name"] for a in p["alternatives"]] for p in coco["products"]} if coco else {}
+    check("alternatives from the data: Castorella (water), Brenkhof (milk), Mekoralis (chips)",
+          alts.get("Coconut Water 500 ml") == ["Castorella Alimentos"] and alts.get("Coconut Milk 400 ml") ==
+          ["Brenkhof Produktion"] and alts.get("Coconut Chips 100 g") == ["Mekoralis Trading"])
+    olive = warn.get("spanish_olive_oil")
+    check("olive oil warning says 'not at risk inside this plan'", olive is not None and "Not at risk" in olive["text"])
+    order = [d["supplier_name"] for d in r["inquiries"]]
+    check("inquiries ranked: Lotavana first, Siamelle (same country, no coconut) last",
+          order[0] == "Lotavana Foods" and order[-1] == "Siamelle Naturals" and all(d.get("why") for d in r["inquiries"]))
+    moved = [dict(o, SupplierId=6) if o["SupplierId"] == 1 and o["ProductId"] == 7 else o for o in world.basic_orders]
+    again = {w["file"]: w for w in pipeline.plan_risk_now(r, moved, "a changed plan")}
+    check("warnings follow the plan: moving Coconut Water to Castorella lowers the units at risk",
+          coco is not None and again[coco["file"]]["units_at_risk"] < coco["units_at_risk"])
+
     from replies import read_reply
     from world import Document
     body = ("Hi team,\n\nCoconut Water 500 ml is limited this quarter: we can ship no more than 900 units per week "

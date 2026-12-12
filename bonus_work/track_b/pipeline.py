@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import inquiries  # noqa: E402
 import llm  # noqa: E402
 import news  # noqa: E402
+import plan_risk  # noqa: E402
 import replies  # noqa: E402
 from world import DB_PATH, load_news, load_replies, load_world, rules  # noqa: E402
 
@@ -37,7 +38,18 @@ def run(use_llm: bool | None = None, db_path=None) -> dict:
             except Exception as error:  # keep the deterministic assessment
                 notes.append(f"news {doc.name}: OpenAI failed ({error}); used the offline reader")
 
+    bodies = {d.name: d.body for d in load_news()}
+    warnings = plan_risk.warnings(risks, world, world.basic_orders, "the basic plan", bodies)
     drafts = inquiries.draft_inquiries(risks, world)
+    rank = {}  # supplier -> (rank, why) of the best-ranked item that asks them
+    for risk in risks:
+        if risk["level"] == "high":
+            for r in plan_risk.whom_to_ask(risk, world):
+                if r["supplier"] not in rank or r["rank"] < rank[r["supplier"]][0]:
+                    rank[r["supplier"]] = (r["rank"], r["why"])
+    for d in drafts:
+        d["priority"], d["why"] = rank.get(d["supplier"], (9, ""))
+    drafts.sort(key=lambda d: (d["priority"], d["supplier_name"]))
     asked = {d["supplier"] for d in drafts}
 
     read = []
@@ -70,8 +82,15 @@ def run(use_llm: bool | None = None, db_path=None) -> dict:
         p["impact"] = _impact(p, world, db_path or DB_PATH) if p["valid"] else ""
 
     return {"mode": "openai" if use_llm else "offline", "notes": notes,
-            "news": risks, "inquiries": drafts, "replies": read, "proposals": proposals,
+            "news": risks, "plan_risk": warnings, "inquiries": drafts, "replies": read, "proposals": proposals,
             "summary": _summary(risks, drafts, read, proposals)}
+
+
+def plan_risk_now(result: dict, orders: list, plan_name: str, db_path=None) -> list[dict]:
+    """The warnings of `result` recomputed for another plan (the service passes the last approved plan)."""
+    world = load_world(db_path or DB_PATH)
+    bodies = {d.name: d.body for d in load_news()}
+    return plan_risk.warnings(result["news"], world, orders, plan_name, bodies)
 
 
 def _impact(p: dict, world, db_path) -> str:
@@ -111,9 +130,18 @@ def markdown(result: dict) -> str:
     out += ["## 1. News", "", "| Level | Item | Why |", "|---|---|---|"]
     for r in result["news"]:
         out.append(f"| {r['level']} | {r['title']} | {r['summary']} |")
-    out += ["", "## 2. Inquiry drafts (not sent)", ""]
+    out += ["", "### What it means for the plan", ""]
+    for w in result.get("plan_risk", []):
+        out.append(f"- **{w['level']}**: {w['text']}")
+        for p in w["products"]:
+            alts = "; ".join(f"{a['name']} ({a['country']}, {a['price']:.2f} EUR, lead {a['lead_weeks']} wk)"
+                             for a in p["alternatives"]) or "no other seller in the data"
+            out.append(f"  - {p['name']}: {p['units_at_risk']:,} of {p['plan_units']:,} planned units at risk; "
+                       f"other sellers: {alts}")
+    out += ["", "## 2. Inquiry drafts (not sent), most useful first", ""]
     for d in result["inquiries"]:
         out += [f"**To {d['supplier_name']}** ({d['purpose']}{'; ' + d['note'] if d['note'] else ''})",
+                f"Why: {d.get('why', '')}",
                 f"Subject: {d['subject']}", "", "```", d["body"], "```", ""]
     out += ["## 3. Replies", ""]
     for r in result["replies"]:

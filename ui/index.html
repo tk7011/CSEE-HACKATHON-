@@ -169,6 +169,10 @@
   .card .ask { margin-top: 6px; color: var(--question); font-size: 12.5px; }
   .card .actions { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
   .card.empty-reply { border-left-color: var(--muted); }
+  .card table.mini { border-collapse: collapse; margin-top: 8px; font-size: 12.5px; width: 100%; }
+  .card table.mini th, .card table.mini td { border-top: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
+  .card table.mini th { color: var(--muted); font-weight: 600; }
+  .card ol { margin: 6px 0 0; padding-left: 20px; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -625,7 +629,7 @@ function switchTab(name) {
   $("pane-rules").classList.toggle("hidden", name !== "rules");
   $("pane-found").classList.toggle("hidden", name !== "found");
   $("pane-news").classList.toggle("hidden", name !== "news");
-  if (name === "news" && !news) loadNews();
+  if (name === "news") loadNews();  // the warnings follow the approved plan
 }
 // ------------------------------------------------------------------ supplier news (bonus track B)
 // News -> risk warning -> inquiry drafts (never sent) -> the prepared replies -> rule proposals. "Propose"
@@ -644,8 +648,15 @@ function renderNews() {
       <div>${esc(r.summary)}</div>${r.level !== "none" ? `<ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${Object.keys(r.exposure || {}).length ? `<ul>${Object.entries(r.exposure).map(([p, x]) =>
         `<li>${esc(prodName(p))}: 13-week demand ${fmt(x.demand_13w)}, basic plan buys ${fmt(x.basic_plan_units)}, of which ${fmt(x.units_from_exposed_suppliers)} from the affected supplier</li>`).join("")}</ul>` : ""}</div>`).join("");
+  const warn = (n.plan_risk || []).map((w) => `<div class="card ${esc(w.level)}"><div class="top"><span class="lvl ${esc(w.level)}">${esc(w.level)}</span>
+      <b>${esc(w.title)}</b><span class="sub2">${esc(w.plan)}</span></div><div>${esc(w.text)}</div>
+      ${w.units_at_risk && w.level === "high" ? `<table class="mini"><tr><th>Product</th><th>Planned</th><th>At risk</th><th>Weeks</th><th>Other sellers in the data</th></tr>${w.products.map((p) =>
+        `<tr><td>${esc(p.name)}</td><td>${fmt(p.plan_units)}</td><td>${fmt(p.units_at_risk)}</td><td>${esc(p.weeks_at_risk.join(", "))}</td>
+        <td>${p.alternatives.map((a) => `${esc(a.name)} (${esc(a.country)}, ${a.price.toFixed(2)} EUR, first arrival week ${a.first_arrival_week ?? "?"})`).join("; ") || "none"}</td></tr>`).join("")}</table>` : ""}
+      ${w.level === "high" ? `<details><summary>Whom to ask, and why</summary><ol>${w.ask.map((a) => `<li><b>${esc(a.name)}</b>: ${esc(a.why)}</li>`).join("")}</ol></details>` : ""}</div>`).join("");
   const drafts = n.inquiries.map((d) => `<div class="card"><div class="top"><span class="lvl draft">draft · not sent</span>
       <b>${esc(d.supplier_name)}</b><span class="sub2">${esc(d.country)} · ${esc(d.purpose)}${d.note ? " · " + esc(d.note) : ""}</span></div>
+      ${d.why ? `<div class="sub2">Why this supplier: ${esc(d.why)}</div>` : ""}
       <details><summary>Subject: ${esc(d.subject)}</summary><pre>${esc(d.body)}</pre></details></div>`).join("");
   const replies = n.replies.map((r) => `<div class="card ${r.nothing_useful ? "empty-reply" : ""}"><div class="top">
       <b>${esc(r.supplier_name)}</b><span class="sub2">${esc(r.subject)} · ${esc(r.file)}</span></div>
@@ -659,8 +670,9 @@ function renderNews() {
       <div class="actions"><button class="primary" data-bonus="${esc(p.id)}" ${busy || !p.valid ? "disabled" : ""}>Propose in chat</button>
       <span class="sub2">then approve it in the chat to re-plan</span></div></div>`).join("");
   el.innerHTML = `<h3>Summary</h3><div class="lead">${esc(n.summary)} <span class="sub2">(${esc(n.mode)} mode)</span></div>
-    <h3>1 · News and risk</h3>${risk}<h3>2 · Inquiries to suppliers</h3>${drafts}
-    <h3>3 · Supplier replies</h3>${replies}<h3>4 · Rule proposals</h3>${props}`;
+    <h3>1 · What the news means for our plan</h3>${warn || '<div class="none">No news item touches orders of the current plan.</div>'}
+    <h3>2 · All news items, and why</h3>${risk}<h3>3 · Inquiries to suppliers, most useful first</h3>${drafts}
+    <h3>4 · Supplier replies</h3>${replies}<h3>5 · Rule proposals</h3>${props}`;
 }
 async function proposeBonus(id) {
   if (busy) return;

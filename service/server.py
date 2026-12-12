@@ -428,6 +428,22 @@ def bonus_b_result(refresh: bool = False) -> dict:
     return BONUS_B["result"]
 
 
+def bonus_b_view(state: State) -> dict:
+    """GET /bonus/b: the analysis, with the risk warnings recomputed for the plan the planner has now
+    (the last approved plan), so the numbers follow every approved rule."""
+    result = dict(bonus_b_result())
+    orders = state.plan.get("orders") or []
+    if orders:
+        import pipeline  # noqa: E402  (on sys.path after bonus_b_result)
+        n = len(state.rules)
+        name = f"the current plan ({n} active rule{'' if n == 1 else 's'})" if n else "the basic plan"
+        try:
+            result["plan_risk"] = pipeline.plan_risk_now(result, orders, name, DB_PATH)
+        except Exception:
+            traceback.print_exc()  # keep the warnings for the basic plan
+    return result
+
+
 def handle_bonus_propose(state: State, body: dict) -> dict:
     started = time.monotonic()
     state.proposal = None  # like a new message: only the latest proposal can be approved
@@ -644,7 +660,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(discoveries_view(STATE))
             elif path == "/bonus/b":
                 try:
-                    self.reply(bonus_b_result())
+                    self.reply(bonus_b_view(STATE))
                 except Exception as error:
                     traceback.print_exc()
                     self.reply({"error": f"bonus track B failed: {error}"}, 500)
