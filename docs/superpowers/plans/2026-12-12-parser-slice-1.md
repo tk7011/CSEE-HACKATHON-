@@ -31,7 +31,7 @@ pytest for tests.
 1. A quote copied with small slips (curly quotes, "500ml" vs "500 ml", a dropped comma): grounding must still accept it (Task 2 test `test_near_match_accepts_small_slips`).
 2. Numbers written as words or other units ("thirty days", "four weeks"): the number check must accept them, not reject a correct rule (Task 2 test `test_number_words_and_weeks_count`).
 3. A one-letter typo in a supplier name ("Castorela Alimentos"): resolves to the one close match and the proposal text says which name was understood; two close matches → question (Task 3 tests `test_single_typo_is_understood`, `test_two_close_names_ask`).
-4. The model returns zero rows or `intent = not_a_rule` ("thanks!"): a `decline` saying no rule was found, no crash (Task 5 test `test_no_rule_found_declines`).
+4. The model returns zero rows or `intent = not_a_rule` ("thanks!", or a real rule misread as small talk): a `question` "I didn't find a rule in your message. What should change in the plan?" with `pending.literal_ops = []`, so the planner's "Apply the rule exactly as I wrote it." gets a second reading; no crash (Task 5 test `test_no_rule_found_asks`).
 5. No key / model timeout: `fallback_answer` question within the budget (Task 5 test `test_llm_error_gives_fallback`).
 
 ---
@@ -237,7 +237,7 @@ def test_repair_sends_problems_back():
   any grounding or validation problem → one `repair` round → re-check → still failing → `question`
   (ungrounded: "I couldn't find where you said …"; name issues: "Did you mean …?" with the closest names;
   missing number: names the missing value). All rows clean → `proposal` with `ops = [{"op": "add", "rule": r}]`.
-  `intent == "not_a_rule"` or no rows → `decline` with `cause.kind = "unsupported"`.
+  `intent == "not_a_rule"` or no rows → `question` ("I didn't find a rule in your message. What should change in the plan?", `cause.kind = "ambiguous"`), never `decline`: a misread rule then gets a second reading. `decline` only for `type == "unsupported"` rows.
   `pending` on a question: `{"original_text", "question", "literal_ops": [], "draft_ops": [], "questions_asked": 1}`.
   Data cache: module-level `rules.load_data(db_path)` keyed by `(db_path, mtime)`.
 - `parse()` takes an optional keyword `_call=llm.chat_json` (tests inject a fake); the service never passes it.
@@ -260,8 +260,12 @@ def test_repair_fixes_it():
     out = parse(MSG, [], [], DB, _call=fake_sequence([BAD_QUOTE_TABLE, TABLE["ex-01"]]))
     assert out["type"] == "proposal"
 
-def test_no_rule_found_declines():
+def test_no_rule_found_asks():
     out = parse("thanks!", [], [], DB, _call=fake_returning({"intent": "not_a_rule", "rows": [], "targets": []}))
+    assert out["type"] == "question" and out["pending"]["original_text"] == "thanks!"
+
+def test_unsupported_row_declines():
+    out = parse(MSG, [], [], DB, _call=fake_returning(table_with(type="unsupported")))
     assert out["type"] == "decline"
 
 def test_llm_error_gives_fallback():
