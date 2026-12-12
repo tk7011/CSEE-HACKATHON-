@@ -33,6 +33,7 @@ from .timeagent import disagreement, judge_weeks
 from .translator import apply_derived, suppliers_fit, translate
 from .groups import gap_items as group_gap_items, judge_group
 from .relation import relation
+from .docvalues import asks_to_use, differences
 from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
@@ -171,6 +172,45 @@ def _fill_from_gap(tbl: dict, pending: dict, data: dict) -> dict:
                                       else ch for ch in row.get("changes") or []]}
         rows.append(row)
     return {**tbl, "rows": rows}
+
+
+def _document_values(text, ops, data, pending, files, left, call, notes) -> dict | None:
+    """Values an attached document states (data_change rules from a file), compared with our data (docvalues.py).
+    None when there are none. Values our data already has are dropped. Different values: proposed with the old and
+    the new value named when the planner asks to use the document, else a question naming both values."""
+    from_files = [op for op in ops if op["op"] == "add" and op["rule"]["type"] == "data_change"
+                  and (op["rule"].get("source") or {}).get("file")]
+    if not from_files:
+        return None
+    others = [op for op in ops if op not in from_files]
+    kept_ops, sentences = [], []
+    for op in from_files:
+        changes, said = differences(op["rule"], data)
+        if changes:
+            rule = {**op["rule"], "params": {**op["rule"]["params"], "changes": changes}}
+            rule["description"] = rules.describe(rule)
+            kept_ops.append({"op": "add", "rule": rule})
+            sentences += said
+    if not kept_ops:                    # the document only repeats what our data says
+        return {"ops": others, "notes": notes + ["The document's values are already in our data."]}
+    names = sorted({(op["rule"]["source"] or {}).get("file") for op in kept_ops})
+    decision = None
+    if pending and pending.get("document_values"):
+        decision = {"decision": "use"}  # the planner answered our document question with these values
+    elif left() > REPAIR_MIN_S:
+        try:
+            decision = asks_to_use(text, names, sentences, min(MODEL_CAP_S, left() - 10), call=call)
+        except Exception:
+            decision = None
+    if decision and decision["decision"] == "use":
+        return {"ops": others + kept_ops, "notes": notes + [f"From the document: {s}." for s in sentences]}
+    q = (f"The attached document ({', '.join(names)}) states values that differ from our data: "
+         + "; ".join(sentences) + ". Should I plan with the document's values?")
+    cause = {"kind": "document_vs_data", "mention": names, "evidence": "; ".join(sentences)}
+    pend = {**_pending(text, q, pending, files, others), "literal_ops": kept_ops, "document_values": True,
+            "options": [{"label": "use the document's values", "ops": kept_ops},
+                        {"label": "keep our data", "ops": []}]}
+    return {"ask": {"type": "question", "text": q, "ops": [], "cause": cause, "pending": pend}}
 
 
 def _rule_names(rule: dict, data: dict) -> str:
@@ -333,6 +373,10 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             for iss in row_issues:
                 (problems.append(f"{where}: {iss['detail']}") if iss["kind"] == "invalid" else issues.append(iss))
             if rule is not None:
+                src_file = row.get("source") if row.get("source") not in (None, "", "message", "original message") \
+                    else None
+                rule["source"] = {"kind": "document" if src_file else "planner", "text": text, "file": src_file,
+                                  "quote": quote}
                 ops.append({"op": "add", "rule": rule})
             continue
         differ = disagreement(row, (times or {}).get(_time_key(row)))
@@ -744,6 +788,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if problems:
         return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending, files=files,
                     draft_ops=keep)
+    found = _document_values(text, ops, data, pending, files, left, call, notes)
+    if found is not None:
+        if found.get("ask"):
+            return found["ask"]
+        ops, notes = found["ops"], found["notes"]
     careful = _careful(text, ops, active_rules, data, doubts, db_path, pending, files, left, call)
     if careful is not None:
         return careful
