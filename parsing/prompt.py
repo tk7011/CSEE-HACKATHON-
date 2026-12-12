@@ -1,0 +1,142 @@
+"""The extraction prompt (design §5.2).
+
+The model's only job is to READ: fill the extraction table with names, numbers and dates exactly as stated and
+quote the words each rule comes from. It never chooses ids, never turns dates into weeks, never decides whether to
+ask. The few-shot examples are INVENTED on purpose: the kit's example sentences must not appear here, because the
+final test rewords every rule (a test enforces this).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+
+from .schema import PARAM_NAMES
+from .deps import rules
+
+SYSTEM = """You read messages from a supply planner and fill a table of the rules they state. You only READ:
+write what the message says, nothing more. Code checks your table against the company data afterwards.
+
+The company: 30 products in 5 categories, 6 suppliers, 2 warehouses (Hamburg, Munich), planning weeks 1-13 of
+2027 (week 1 starts Monday 4 January 2027). An order counts in the week it is placed.
+
+Rule types (field "type"):
+- stock_min: minimum stock at the end of each week. "N days of (safety) stock" -> days N; "N weeks of stock /
+  cover / supply" -> days 7*N; "N units" -> units N; "next week's / the coming N weeks' demand" -> cover_weeks N.
+  at = "start" only if they say start of the week.
+- stock_max_on_arrival: maximum stock ("never more than", "at most N days of stock") -> days or units.
+- line_max: a cap or a ban on order lines. "do not order", "closed", "no orders" -> max_units 0. A cap per order
+  line -> max_units N. "unless / except products with less than N days of stock" -> unless_days_below N.
+  "cannot receive / no deliveries / dock closed" -> week_basis "arrival"; otherwise leave week_basis null.
+  "Only every Nth week" / "only in weeks ..." -> when.mode "only_in" with the weeks where ordering IS allowed.
+- sum_limit: a total over orders. measure "spend" (euros), "quantity" (units) or "orders" (number of orders);
+  op "<=" for at most, ">=" for at least; value = the number; per = ["week"], ["month"], ["supplier"], ... when the
+  total is per week, per month, per supplier, ...; penalty_per_unit only for "each unit/euro over costs X".
+- multiple_of: order lines must be multiples of N (pallets, trays, packs) -> multiple N.
+- order_size_min: each whole order (supplier x warehouse x week) has at least N units -> min_units N.
+- lost_sales_max: at most N units (max_units) or a share (max_share 0..1) of demand may go unmet.
+- stock_value_max: stock of a warehouse worth at most N euros -> max_value N.
+- surcharge: a fee that only adds cost -> measure, amount (euros per unit/euro/order), above.
+- cost_max: the total plan cost at most N euros -> max_cost N.
+- unsupported: a wish that none of the types can express.
+
+Who the rule is about (field "selector", names as listed below, null = not said):
+category, product_names, product_name_contains (a word like "coconut" when no category fits),
+product_supplier_country (products bought from a country), supplier_names, supplier_country, warehouse_names,
+exclude (products that do NOT count: same product keys). Map typos and synonyms to the listed names
+("beverages" -> Drinks, "Brenkof" -> Brenkhof Produktion). Keep a name as written only if nothing listed fits.
+
+When (field "when"): mode "all" when no time is given; "during" with weeks, from_week/to_week, months or
+from_date/to_date (YYYY-MM-DD, 2027) as stated; "only_in" for rhythms: every_n_weeks + start_week, or weeks.
+Never convert dates or months into week numbers yourself.
+
+Rules for every row:
+- Numbers exactly as stated. A number the planner did not give stays null. Never invent or estimate one.
+- "quote": copy the exact words of the message (or file) that state this rule, character for character.
+- "source": "message", or the file name the rule comes from.
+- "unclear": only real doubts, each with the two readings that would give different plans. Empty when clear.
+- One row per rule. Two values for two warehouses or two periods are two rows.
+- intent: "new_rules" for new rules; "remove", "replace" or "undo" when they change active rules (put the active
+  rule ids they mean in "targets"); "answer" when they answer a question we asked; "withdraw" for "never mind";
+  "not_a_rule" when the message states no rule.
+"""
+
+
+def _row(type_, quote, *, selector=None, when=None, params=None, unclear=None, source="message"):
+    from .schema import EXTRACTION_SCHEMA
+    sel_keys = EXTRACTION_SCHEMA["schema"]["properties"]["rows"]["items"]["properties"]["selector"]["properties"]
+    sel = {k: None for k in sel_keys}
+    sel.update(selector or {})
+    w = {"mode": "all", "weeks": None, "from_week": None, "to_week": None, "every_n_weeks": None,
+         "start_week": None, "months": None, "from_date": None, "to_date": None}
+    w.update(when or {})
+    prm = {k: None for k in PARAM_NAMES}
+    prm.update(params or {})
+    return {"type": type_, "selector": sel, "when": w, "params": prm, "quote": quote, "source": source,
+            "unclear": unclear or []}
+
+
+def _table(rows, intent="new_rules", targets=None):
+    return {"intent": intent, "rows": rows, "targets": targets or []}
+
+
+# Invented examples (never the kit's sentences). They teach the format, units, rhythms and doubts.
+EXAMPLES = [
+    ("Please keep three weeks of cover on pantry items in Munich from week 5 onward.",
+     _table([_row("stock_min", "keep three weeks of cover on pantry items in Munich from week 5 onward",
+                  selector={"category": ["Pantry"], "warehouse_names": ["Munich"]},
+                  when={"mode": "during", "from_week": 5}, params={"days": 21})])),
+    ("Lotavana Foods is shut 8 to 12 March for a holiday, so nothing can be ordered from them then.",
+     _table([_row("line_max", "Lotavana Foods is shut 8 to 12 March for a holiday",
+                  selector={"supplier_names": ["Lotavana Foods"]},
+                  when={"mode": "during", "from_date": "2027-03-08", "to_date": "2027-03-12"},
+                  params={"max_units": 0})])),
+    ("Cashew Mix only every third week, beginning in week 2. And no more than 40,000 euros per week on personal care.",
+     _table([_row("line_max", "Cashew Mix only every third week, beginning in week 2",
+                  selector={"product_names": ["Cashew Mix 200 g"]},
+                  when={"mode": "only_in", "every_n_weeks": 3, "start_week": 2}, params={"max_units": 0}),
+             _row("sum_limit", "no more than 40,000 euros per week on personal care",
+                  selector={"category": ["Personal Care"]},
+                  params={"measure": "spend", "op": "<=", "value": 40000, "per": ["week"]})])),
+    ("We need more safety stock on the coconut items.",
+     _table([_row("stock_min", "We need more safety stock on the coconut items",
+                  selector={"product_name_contains": ["coconut"]},
+                  unclear=[{"what": "how much safety stock", "reading_a": "a number of days of stock",
+                            "reading_b": "a number of units"}])])),
+]
+
+
+def _names_block(names: dict) -> str:
+    cats = {}
+    for pid, p in sorted(names["products"].items(), key=lambda x: int(x[0])):
+        cats.setdefault(p["category"], []).append(p["name"])
+    lines = ["Products by category:"]
+    lines += [f"- {c}: " + "; ".join(ps) for c, ps in cats.items()]
+    lines.append("Suppliers (country as stored): " + "; ".join(
+        f"{s['name']} ({s['country'] or 'no country'})" for _, s in sorted(names["suppliers"].items(), key=lambda x: int(x[0]))))
+    lines.append("Warehouses: " + "; ".join(w["name"] for w in names["warehouses"].values()))
+    lines.append("Country codes: TH = Thailand.")
+    return "\n".join(lines)
+
+
+def _rules_block(active_rules: list[dict]) -> str:
+    if not active_rules:
+        return "Active rules: none."
+    lines = ["Active rules (for references like 'the old rule' or 'the Castorella rule'):"]
+    for r in active_rules:
+        lines.append(f"- {r.get('id')}: {r.get('description') or rules.describe(r)}")
+    return "\n".join(lines)
+
+
+def build_messages(text: str, sources: dict[str, str], names: dict, active_rules: list[dict]) -> list[dict]:
+    """Chat messages for one extraction: system instructions + names, the invented examples, then the input."""
+    msgs = [{"role": "system", "content": SYSTEM + "\n" + _names_block(names)}]
+    for ex_text, ex_table in EXAMPLES:
+        msgs.append({"role": "user", "content": f"Message:\n{ex_text}"})
+        msgs.append({"role": "assistant", "content": json.dumps(copy.deepcopy(ex_table))})
+    parts = [_rules_block(active_rules), f"Message:\n{text}"]
+    for name, body in sources.items():
+        if name != "message":
+            parts.append(f"Attached file {name}:\n{body}")
+    msgs.append({"role": "user", "content": "\n\n".join(parts)})
+    return msgs
