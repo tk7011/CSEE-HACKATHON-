@@ -34,6 +34,10 @@ hand-in (evaluation, decision log, presentation, README) is complete.
 2. … Chat UI for the demo (`ui/`), using the same six calls: in progress.
 3. … Own evaluation: `eval/README.md` + score history exist; reworded cases still to write out with
    `python shared/tools/make_reword_fixtures.py --cases eval/reworded`, then run once the real parser lands.
+3b. ✓ Evaluation and delivery scaffolding (2026-12-11): `eval/run_eval.py` (score log, 51 reworded cases built at run
+   time), `EVALUATION.md`, `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`, `service/llm.py` (OpenAI models in one
+   place, retry/backoff/deadline, safe fallback answer; tested by `eval/test_llm_client.py`), demo script, slides
+   outline, code walkthrough.
 4. Bonus A (`bonus/a_planner_changes/`): mine the suggestion log for unwritten rules, with evidence. Not started.
 5. README (where each deliverable is), decision log, presentation. README and log kept current; presentation not started.
 6. Remove the organisers' kit from the repo and its history before 2026-12-12 23:59 (see `AGENTS.md`).
