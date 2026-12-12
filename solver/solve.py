@@ -1,7 +1,6 @@
 """Contract v0.6.1 solver. The service owns the previous approved plan."""
 
 import os
-from collections import defaultdict
 from time import monotonic
 
 from ortools.sat.python import cp_model
@@ -10,6 +9,7 @@ from planner import planner  # noqa: F401 - retained for demo_stock and check_ex
 from shared import rules as contract
 
 from . import repair
+from .diagnosis import capacity_conflict, explain
 from .engine import PurchaseModel
 
 
@@ -21,32 +21,6 @@ def failure(status, reason):
         "cost": None,
         "rule_effects": {},
     }
-
-
-def capacity_conflict(data, checks):
-    """Lower bound with no new deliveries, plus mandatory end-of-week floors."""
-    floors = defaultdict(int)
-    for check in checks:
-        if check["type"] == "end_stock_min":
-            for p, w, t, minimum in check["items"]:
-                floors[p, w, t] = max(floors[p, w, t], minimum)
-    for w, wh in data["warehouses"].items():
-        stock = {p: data["stock"].get((p, w), 0) for p in data["products"]}
-        for t in data["weeks"]:
-            for p, prior in stock.items():
-                key = p, w, t
-                stock[p] = max(
-                    floors[key],
-                    prior + data["open_arrivals"].get(key, 0) - data["demand"][key],
-                )
-            required = sum(stock.values())
-            room = wh["capacity_by_week"].get(t, wh["capacity"])
-            if required > room:
-                return (
-                    f"{wh['name']} week {t}: minimum inventory {required} exceeds "
-                    f"capacity {room} by {required - room} units."
-                )
-    return None
 
 
 def cached_history(db_path):
@@ -95,7 +69,7 @@ def solve(rules: list[dict], db_path: str, time_limit_s: float = 120.0) -> dict:
         )
     conflict = capacity_conflict(data, checks)
     if conflict:
-        return failure("infeasible", conflict)
+        return failure("infeasible", explain(conflict, data, active, db_path, deadline))
     if monotonic() >= deadline:
         return timeout
     model = PurchaseModel(data)
@@ -124,7 +98,13 @@ def solve(rules: list[dict], db_path: str, time_limit_s: float = 120.0) -> dict:
             if proved:
                 return failure(
                     "infeasible",
-                    "No plan satisfies the active rules and base constraints.",
+                    explain(
+                        "No plan satisfies the active rules and base constraints",
+                        data,
+                        active,
+                        db_path,
+                        deadline,
+                    ),
                 )
             return timeout
         cost, orders, _ = best
@@ -141,9 +121,14 @@ def solve(rules: list[dict], db_path: str, time_limit_s: float = 120.0) -> dict:
     if status == cp_model.INFEASIBLE:
         return failure(
             "infeasible",
-            "No plan satisfies the base requirements and "
-            + (", ".join(effects) or "the supplied data")
-            + ".",
+            explain(
+                "No plan satisfies the base requirements and "
+                + (", ".join(effects) or "the supplied data"),
+                data,
+                active,
+                db_path,
+                deadline,
+            ),
         )
     if status == cp_model.MODEL_INVALID:
         raise ValueError(model.cp_model.validate())
