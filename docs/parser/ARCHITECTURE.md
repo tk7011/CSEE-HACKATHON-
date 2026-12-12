@@ -121,8 +121,9 @@ Each takes one message; all are real behaviours with tests behind them.
 | A crash or a slow call | the rest of the case scores 0 | parse() never raises; every model call has a deadline inside the 5-minute limit |
 
 **Scores** (live, Taha's laptop; details in `status/parser.md`): practice (kit 17 cases + 3 rewordings each)
-117/132, then the failed cases fixed; exam (52 cases we never developed on) 70/86 before the agents — the run with
-the agents is in progress. Offline: 265 tests, all on invented sentences.
+117/132 before the fixes and agents → **129/132 with them** (original 33/33, rewordings 33, 30, 33; every question,
+data gap, decline and attachment turn right; median 6.4 s per message); exam (52 cases we never developed on)
+70/86 before the agents — the run with the agents is in progress. Offline: 265 tests, all on invented sentences.
 
 ## 7. For Iram's agent: the facts that matter
 
