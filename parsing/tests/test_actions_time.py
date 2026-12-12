@@ -64,7 +64,8 @@ def test_unknown_target_asks_which_rule():
     assert out["type"] == "question" and "R2" in out["text"]
 
 
-def test_add_that_talks_about_change_with_the_same_scope_replaces():
+def test_add_that_talks_about_change_with_the_same_scope_replaces(relation_says):
+    relation_says("replace")      # the relation agent reads "Change of plan" (no word patterns in code)
     # Slice 3, A7 (plan approved 13:40): same type, same supplier/products/warehouses, change words -> replace.
     msg = "Change of plan: no orders from Castorella Alimentos in weeks 3 to 5."
     row = _row("line_max", "no orders from Castorella Alimentos in weeks 3 to 5",

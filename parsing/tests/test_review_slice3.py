@@ -49,7 +49,8 @@ def test_lost_sales_question_keeps_the_other_rules():
     assert out["type"] == "question"
     p = out["pending"]
     assert [op["rule"]["type"] for op in p["draft_ops"]] == ["stock_min"]
-    again = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=p, _call=fake(_table([])))
+    again = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=p,
+                  _call=fake(_table([], reply="as_written")))
     assert sorted(r["type"] for r in adds(again)) == ["lost_sales_max", "stock_min"]
 
 
@@ -64,7 +65,8 @@ CAST_45 = active(_row("line_max", "no orders from Castorella in weeks 4 to 5",
                       when={"mode": "during", "from_week": 4, "to_week": 5}, params={"max_units": 0}), "R1")
 
 
-def test_a7_update_either_adds_instead_of_replacing():
+def test_a7_update_either_adds_instead_of_replacing(relation_says):
+    relation_says("both")         # "... weeks 9 and 10 either": the relation agent says both stay
     msg = "Quick update: no orders from Castorella Alimentos in weeks 9 and 10 either."
     row = _row("line_max", "no orders from Castorella Alimentos in weeks 9 and 10",
                selector={"supplier_names": ["Castorella Alimentos"]}, when={"mode": "during", "weeks": [9, 10]},

@@ -232,12 +232,7 @@ def _pick(name: str, candidates: list[str], message: str) -> list[str] | None:
     if size:
         same = [c for c in candidates if _size(c) == size]
         return same if len(same) == 1 else None
-    low = " ".join(message.lower().split())
-    at = low.find(name.lower())
-    before = low[max(0, at - 40):at] if at >= 0 else ""
-    if at >= 0 and _ALL_WORDS.search(before):
-        return candidates
-    return None
+    return None     # "all coconut products" etc.: the model writes all of them, or the group agent decides
 
 
 def _canonical_selector(selector: dict, message: str = "") -> tuple[dict, list[dict], list[tuple[str, str]]]:

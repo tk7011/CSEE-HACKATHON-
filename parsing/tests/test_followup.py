@@ -44,10 +44,11 @@ def adds(out):
     return [op["rule"] for op in out["ops"] if op["op"] == "add"]
 
 
-def test_as_written_returns_the_literal_ops_without_a_model_call():
-    seen = []
-    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=PENDING_GAP, _call=fake(_table([]), seen=seen))
-    assert out["type"] == "proposal" and out["ops"] == [LITERAL] and seen == []
+def test_as_written_returns_the_literal_ops():
+    # the model's reply.kind decides "as written" (no word pattern in code)
+    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=PENDING_GAP,
+                _call=fake(_table([], reply="as_written")))
+    assert out["type"] == "proposal" and out["ops"] == [LITERAL]
 
 
 def test_value_given_becomes_data_change_plus_original_rule():

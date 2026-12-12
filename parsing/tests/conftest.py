@@ -28,3 +28,15 @@ def _no_time_agent(request, monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "time_agent: the time agent's second reading is called (fake model)")
+
+
+@pytest.fixture
+def relation_says(monkeypatch):
+    """Set what the relation agent (replace / both / unclear) answers in a test: relation_says("replace")."""
+    import importlib
+    parse_module = importlib.import_module("parsing.parse")
+
+    def set_answer(decision):
+        monkeypatch.setattr(parse_module, "relation",
+                            lambda *a, **k: {"decision": decision, "because": "test"})
+    return set_answer

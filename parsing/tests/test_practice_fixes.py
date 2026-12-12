@@ -106,7 +106,8 @@ def test_as_written_after_a_question_with_only_kept_rules():
     kept = [{"op": "add", "rule": {"type": "stock_min", "description": "9 days", "params": {"days": 9}}}]
     pending = {"original_text": "x", "question": "q", "questions_asked": 1, "files": [], "literal_ops": [],
                "draft_ops": kept, "options": []}
-    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=pending, _call=fake(_table([])))
+    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=pending,
+                _call=fake(_table([], reply="as_written")))
     assert out["type"] == "proposal" and out["ops"] == kept
 
 

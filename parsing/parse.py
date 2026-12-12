@@ -32,6 +32,7 @@ from .rowcheck import is_table, judge_tables
 from .timeagent import disagreement, judge_weeks
 from .translator import apply_derived, suppliers_fit, translate
 from .groups import gap_items as group_gap_items, judge_group
+from .relation import relation
 from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
@@ -312,18 +313,18 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
               deadline: float | None = None, verdicts: dict | None = None, name_text: str | None = None,
-              doubts: list | None = None, first: bool = False, times: dict | None = None, group_fn=None):
+              doubts: list | None = None, first: bool = False, times: dict | None = None, group_fn=None,
+              relation_fn=None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
     so the repair changes that cell, not another 45 elsewhere in the table."""
     files = [n for n in sources if n not in ("message", "original message")]
     if tbl.get("intent") == "not_a_rule" or not tbl.get("rows"):
-        signal = _rule_signal(text, data)
-        if first and signal:            # A1: try once more before asking "what should change?"
-            return [], [f"your table has no rule, but the message says {signal}: read it again; if the planner "
-                        "states a rule there, fill its row; if it is a question, thanks or small talk, answer "
-                        "intent not_a_rule again"], [], [], []
+        if first:                       # A1: one second look before asking "what should change?" (no word signals)
+            return [], ["your table has no rule: read the message again; if the planner states a rule or a change "
+                        "there, fill its row; if it is a question, thanks or small talk, answer intent not_a_rule "
+                        "again"], [], [], []
         return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": files}], [], []
     active = {r.get("id"): r for r in active_rules}
     ops, problems, issues, understood, notes = [], [], [], [], []
@@ -370,12 +371,10 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                     issues.append({"kind": "unknown_status", "detail": f"row {n} of {match['source']}",
                                    "names": [verdict["because"]] if verdict["because"] else []})
                     continue
-            elif match["source"] not in (verdicts or {}):   # the judge failed for this file: old word filter
-                status = _not_in_force(match, sources, text)
-                if status:
-                    notes.append(f"I left out {line.split(':', 1)[0]} of {match['source']} because it is marked "
-                                 f"'{status}'.")
-                    continue
+            elif match["source"] not in (verdicts or {}):   # the judge failed twice for this file: ask, no word list
+                issues.append({"kind": "unknown_status", "detail": f"the rows of {match['source']}",
+                               "names": [match["source"]]})
+                continue
         if action == "remove":
             ops.append({"op": "remove", "rule_id": row["target"]})
             continue
@@ -478,23 +477,19 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         if action == "replace":
             ops += [{"op": "remove", "rule_id": row["target"]}, {"op": "add", "rule": rule}]
             continue
-        # The model says "add", but the planner talks about changing and an active rule of the same kind
-        # covers the same products: ask which, rather than add a rule next to the old one (-0.5 if wrong).
-        # A7: the planner talks about changing, and exactly one active rule of the same type has the same
-        # products, suppliers and warehouses (weeks may differ: "Castorella is closed in weeks 6-7 instead")
-        # -> replace it. Partly overlapping -> ask below.
-        sentence = _sentence_of(quote, text)
-        if _CHANGE_WORDS.search(sentence) and not _ADDITION_WORDS.search(sentence):
-            same = [rid for rid, r in active.items() if _same_scope(rule, r)
-                    and ((r.get("scope") or {}).get("weeks") == rule["scope"].get("weeks")
-                         or _REPLACE_WORDS.search(sentence))]
-            if len(same) == 1:
-                ops += [{"op": "remove", "rule_id": same[0]}, {"op": "add", "rule": rule}]
+        # Replace or add? An active rule of the same kind on overlapping products/suppliers/warehouses (any weeks):
+        # the relation agent reads the planner's message and decides (relation.py). No word patterns.
+        related = [r for r in active.values() if _same_scope(rule, r) or _overlaps(rule, r)]
+        if related and relation_fn is not None:
+            decisions = [(r, relation_fn(text, rule["description"], r)) for r in related]
+            replace = [r["id"] for r, d in decisions if d and d["decision"] == "replace"]
+            open_ = [r["id"] for r, d in decisions if not d or d["decision"] == "unclear"]
+            if open_ or len(replace) > 1:
+                issues.append({"kind": "change_or_add", "detail": rule["description"], "names": open_ or replace})
                 continue
-        clash = [rid for rid, r in active.items() if _overlaps(rule, r)]
-        if clash and _CHANGE_WORDS.search(sentence):
-            issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
-            continue
+            if replace:
+                ops += [{"op": "remove", "rule_id": replace[0]}, {"op": "add", "rule": rule}]
+                continue
         ops.append({"op": "add", "rule": rule})
     # Rows the judge says are in force but no rule came from: the extraction skipped them (repairable).
     for fname, rows in (verdicts or {}).items():
@@ -614,9 +609,6 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if pending:
         drafts = pending.get("draft_ops") or []
         # (1) "Apply the rule exactly as I wrote it." -> the literal reading, no model call, never ask again.
-        if (pending.get("literal_ops") or drafts) and _AS_WRITTEN.search(text):
-            ops = drafts + (pending.get("literal_ops") or [])
-            return {"type": "proposal", "text": reply.proposal(ops, [], active_rules, []), "ops": ops}
     texts, unreadable = read_files(files)
     if unreadable:      # never guess what a file says: ask about it by name (no model call needed)
         bad = unreadable[0]
@@ -635,8 +627,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call, pending=pending)
         try:
             verdicts = judge.result() if judge else {}
-        except Exception:               # never let the judge break the message: old filter instead
-            verdicts = {}
+        except Exception:               # the judge failed: one retry, then rows of that table are asked about
+            try:
+                verdicts = judge_tables(text, sources, min(MODEL_CAP_S, left() - 5), call) if judge else {}
+            except Exception:
+                verdicts = {}
 
     if pending:
         tbl = _fill_from_gap(tbl, pending, data)
@@ -679,10 +674,23 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                 group_cache[key] = None
         return group_cache[key]
 
+    relation_cache: dict = {}
+
+    def relation_fn(message, new_description, old):
+        """The relation agent's decision (cached per pair); None when it can't be used (then we ask)."""
+        key = (new_description, old.get("id"))
+        if key not in relation_cache:
+            try:
+                relation_cache[key] = relation(message, new_description, old, min(MODEL_CAP_S, left() - 10),
+                                               call=call) if left() > REPAIR_MIN_S else None
+            except Exception:
+                relation_cache[key] = None
+        return relation_cache[key]
+
     def evaluate(t, first=False, on=None):
         doubts.clear()
         return _evaluate(t, sources, text, on or data, active_rules, deadline, verdicts, name_text, doubts, first,
-                         times, group_fn)
+                         times, group_fn, relation_fn)
 
     ops, problems, issues, understood, notes = evaluate(tbl, first=left() > REPAIR_MIN_S + 10)
     if problems and left() > REPAIR_MIN_S:

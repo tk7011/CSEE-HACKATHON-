@@ -22,8 +22,33 @@ def table(rows, intent="new_rules"):
     return {"intent": intent, "rows": rows, "targets": []}
 
 
+def stand_in_judge(messages):
+    """The row judge's answer as a model would give it, for tests that are not about the judge: a table row whose
+    status cell says draft/cancelled is not in force unless the planner's message asks for drafts. (Test-side
+    stand-in for the model; the parser itself has no word list.)"""
+    import re
+    text = messages[-1]["content"]
+    wants_drafts = "draft" in text.split("Table", 1)[0].lower() if "Table" in text else False
+    rows = []
+    for n, line in re.findall(r"^row (\d+): (.*)$", text, re.M):
+        cells = [c.strip() for c in line.split(",")]
+        status = next((c for c in cells if c.lower() in ("draft", "cancelled")), None)
+        if wants_drafts:    # "the draft ... as well": the planner means the draft row (the rest is in place)
+            off = not (status or "").lower() == "draft"
+            rows.append({"row": int(n), "in_force": "no" if off else "yes",
+                         "because": "Apply the draft minimum from the list as well" if off else status,
+                         "because_from": "message" if off else "row"})
+            continue
+        off = status is not None
+        rows.append({"row": int(n), "in_force": "no" if off else "yes",
+                     "because": status if off else cells[0], "because_from": "row"})
+    return {"rows": rows}
+
+
 def fake_returning(t):
     def call(messages, schema=None, model=None, deadline_s=None, max_output_tokens=None):
+        if (schema or {}).get("name") == "row_status":
+            return Result(stand_in_judge(messages))
         return Result(json.loads(json.dumps(t)))
     return call
 
@@ -33,6 +58,8 @@ def fake_sequence(tables):
     calls = []
 
     def call(messages, schema=None, model=None, deadline_s=None, max_output_tokens=None):
+        if (schema or {}).get("name") == "row_status":
+            return Result(stand_in_judge(messages))
         calls.append(deadline_s)
         return Result(json.loads(json.dumps(seq.pop(0))))
     call.calls = calls
