@@ -37,9 +37,9 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-# OpenAI keys look like sk-... or sk-proj-...; 20+ characters after the prefix avoids test strings and prose.
-SECRET_PATTERNS = [re.compile(r"sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{20,}"),
-                   re.compile(r"OPENAI_API_KEY\s*=\s*['\"]?sk-")]
+# OpenAI keys look like sk-... or sk-proj-...; 20+ key characters after the prefix, so placeholders in the docs
+# ("OPENAI_API_KEY=sk-...") and test strings don't count, but any real key does, wherever it is written.
+SECRET_PATTERNS = [re.compile(r"sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{20,}")]
 HAND_IN = ["Dockerfile", "README.md", "DECISIONS.md", "EVALUATION.md", "ui/index.html"]
 KIT_FILES = ["KIT_README.md", "INTERFACE.md", "challenge.pdf", "data", "examples", "tests", "bonus",
              "service_skeleton", "planner"]
