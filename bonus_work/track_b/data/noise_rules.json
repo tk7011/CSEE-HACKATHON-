@@ -1,0 +1,24 @@
+{
+ "_about": "Which found headlines are not supply news and are dropped before the risk check. Stored as data, so a person can change it without touching code. Every dropped item is kept in the snapshot under 'dropped' with its reason, so nothing disappears silently. These are cheap keyword rules; the OpenAI judge (--llm) still reads every item that is kept.",
+ "page_types": {
+  "why": "a directory, price-chart or stock page, not a news event",
+  "patterns": ["suppliers, trade", "market overview", "price chart", "latest trends", "weekly export prices",
+               "share price", "stock price", "shares jump", "shares fall", "buy or sell", "price today",
+               "\\(\\w{3} 20\\d\\d\\)$", "\\d[.,]?\\d*\\s*[–-]\\s*\\d[.,]?\\d*\\s*(usd|eur)/(kg|t)"]
+ },
+ "off_topic": {
+  "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)",
+  "words": ["monkey", "monkeys", "recipe", "recipes", "health benefits", "diet", "celebrity", "wedding", "horoscope"]
+ },
+ "inputs": {
+  "nuts": {
+   "why": "a nut we do not buy (our products use cashews and peanuts)",
+   "keep_if": ["cashew", "cashews", "peanut", "peanuts", "groundnut"],
+   "drop_if": ["areca", "betel", "pecan", "bambara", "walnut", "almond", "hazelnut", "macadamia", "pistachio", "brazil nut", "chestnut"]
+  },
+  "sea freight from Asia": {
+   "why": "a freight route that does not reach Europe (our goods come Asia to Europe)",
+   "require": ["europe", "european", "asia-europe", "north europe", "mediterranean", "suez", "red sea", "rotterdam", "hamburg", "antwerp"]
+  }
+ }
+}

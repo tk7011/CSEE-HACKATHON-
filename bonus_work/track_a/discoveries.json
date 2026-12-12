@@ -1,0 +1,2298 @@
+{
+ "log": {
+  "file": "bonus/a_planner_changes/suggestion_log.csv",
+  "rows": 635,
+  "from": "2024-12-02",
+  "to": "2026-12-28",
+  "actions": {
+   "changed": 148,
+   "accepted": 464,
+   "rejected": 23
+  }
+ },
+ "thresholds": {
+  "min_years": 2,
+  "min_support": 5,
+  "max_against_share": 0.1
+ },
+ "findings": [
+  {
+   "kind": "rule",
+   "detector": "pack_size",
+   "title": "Mekoralis Trading: order in multiples of 500 units",
+   "rows_for": [
+    1,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    49,
+    61,
+    71,
+    72,
+    100,
+    101,
+    102,
+    103,
+    117,
+    118,
+    124,
+    125,
+    145,
+    146,
+    147,
+    168,
+    169,
+    170,
+    171,
+    172,
+    181,
+    182,
+    200,
+    216,
+    217,
+    218,
+    219,
+    220,
+    221,
+    233,
+    249,
+    250,
+    251,
+    252,
+    268,
+    284,
+    285,
+    286,
+    287,
+    302,
+    303,
+    325,
+    326,
+    327,
+    328,
+    329,
+    353,
+    362,
+    363,
+    377,
+    399,
+    400,
+    401,
+    420,
+    421,
+    422,
+    431,
+    432,
+    449,
+    471,
+    472,
+    473,
+    474,
+    475,
+    485,
+    500,
+    516,
+    517,
+    518,
+    519,
+    538,
+    539,
+    540,
+    550,
+    570,
+    586,
+    587,
+    588,
+    589,
+    590,
+    603,
+    621,
+    622
+   ],
+   "rows_against": [],
+   "support": "90 for, 0 against",
+   "agreement": 1.0,
+   "years": [
+    2024,
+    2025,
+    2026
+   ],
+   "comments": {
+    "full pallets only": 24
+   },
+   "note": "90 of 90 ordered lines of Mekoralis Trading are multiples of 500; 82 of them were changed by the planner to get there (82 rounded up), while only 9% of the software's suggestions were multiples of 500. Lines of other suppliers are not rounded.",
+   "effect": "Every Mekoralis Trading line in weeks 1-13 becomes a multiple of 500.",
+   "rule": {
+    "type": "multiple_of",
+    "label": "Mekoralis Trading in multiples of 500",
+    "description": "Every order line from Mekoralis Trading is a multiple of 500 units.",
+    "scope": {
+     "suppliers": [
+      3
+     ],
+     "products": null,
+     "warehouses": null,
+     "weeks": null
+    },
+    "params": {
+     "multiple": 500
+    },
+    "source": {
+     "kind": "suggestion_log",
+     "text": null,
+     "file": "bonus/a_planner_changes/suggestion_log.csv",
+     "quote": "full pallets only",
+     "evidence": {
+      "rows_for": 90,
+      "rows_against": 0,
+      "note": "90 of 90 ordered lines of Mekoralis Trading are multiples of 500; 82 of them were changed by the planner to get there (82 rounded up), while only 9% of the software's suggestions were multiples of 500. Lines of other suppliers are not rounded."
+     }
+    }
+   },
+   "id": "D1"
+  },
+  {
+   "kind": "rule",
+   "detector": "closure",
+   "title": "Wiszelka Partners: no orders in the week of 17 February (every year)",
+   "rows_for": [
+    69,
+    70,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376
+   ],
+   "rows_against": [],
+   "support": "9 for, 0 against",
+   "agreement": 1.0,
+   "years": [
+    2025,
+    2026
+   ],
+   "comments": {
+    "winter break at the supplier": 4,
+    "no shipments these weeks": 1
+   },
+   "note": "All 9 Wiszelka Partners suggestions in the weeks of 2025-02-17, 2026-02-16 were rejected; 0 lines in the same calendar week were ordered. The log cannot tell whether the break is longer than one week: the nearest ordered Wiszelka Partners lines are 2026-01-26 and 2026-03-09.",
+   "effect": "No Wiszelka Partners order is placed in week 7 (starting 15 February 2027).",
+   "rule": {
+    "type": "line_max",
+    "label": "Wiszelka Partners closed week 7",
+    "description": "No orders from Wiszelka Partners in week 7 (the week of 17 February, when the planners rejected all of its suggestions in earlier years).",
+    "scope": {
+     "suppliers": [
+      5
+     ],
+     "products": null,
+     "warehouses": null,
+     "weeks": [
+      7
+     ]
+    },
+    "params": {
+     "max_units": 0,
+     "unless_days_below": null,
+     "week_basis": "order"
+    },
+    "source": {
+     "kind": "suggestion_log",
+     "text": null,
+     "file": "bonus/a_planner_changes/suggestion_log.csv",
+     "quote": "winter break at the supplier",
+     "evidence": {
+      "rows_for": 9,
+      "rows_against": 0,
+      "note": "All 9 Wiszelka Partners suggestions in the weeks of 2025-02-17, 2026-02-16 were rejected; 0 lines in the same calendar week were ordered. The log cannot tell whether the break is longer than one week: the nearest ordered Wiszelka Partners lines are 2026-01-26 and 2026-03-09."
+     }
+    }
+   },
+   "id": "D2"
+  },
+  {
+   "kind": "outside_horizon",
+   "detector": "season_uplift",
+   "title": "Drinks: order about +16% in May to July",
+   "rows_for": [
+    130,
+    132,
+    133,
+    136,
+    148,
+    150,
+    159,
+    161,
+    162,
+    178,
+    183,
+    187,
+    190,
+    191,
+    192,
+    194,
+    201,
+    442,
+    443,
+    445,
+    450,
+    457,
+    462,
+    464,
+    476,
+    481,
+    482,
+    486,
+    492,
+    493
+   ],
+   "rows_against": [],
+   "support": "30 for, 0 against",
+   "agreement": 1.0,
+   "years": [
+    2025,
+    2026
+   ],
+   "comments": {
+    "hot weeks ahead": 9,
+    "summer": 2
+   },
+   "note": "30 of 30 drinks lines suggested in May to July were raised by about 16% (2025, 2026); in the other months only 0 of 89 drinks lines were. Products: Coconut Water 500 ml, Ginger Shot 60 ml, Iced Green Tea 500 ml, Oat Drink 1 l, Lime Soda 330 ml, Cold Brew Coffee 250 ml. May to July is outside weeks 1-13 (January-March 2027), so no rule is needed for this plan; it matters for the plan that covers May to July.",
+   "effect": null,
+   "rule": null,
+   "id": "D3"
+  },
+  {
+   "kind": "outside_horizon",
+   "detector": "closure",
+   "title": "Castorella Alimentos: no orders in August",
+   "rows_for": [
+    222,
+    520,
+    521,
+    541,
+    542
+   ],
+   "rows_against": [],
+   "support": "5 for, 0 against",
+   "agreement": 1.0,
+   "years": [
+    2025,
+    2026
+   ],
+   "comments": {
+    "supplier closed in August": 3,
+    "summer shutdown": 1
+   },
+   "note": "Every Castorella Alimentos suggestion in August was rejected (5 lines in 2025, 2026), in different weeks of the month; 0 August lines were ordered. August is outside weeks 1-13 (January-March 2027), so no rule is needed for this plan.",
+   "effect": null,
+   "rule": null,
+   "id": "D4"
+  }
+ ],
+ "one_offs": [
+  {
+   "comment": "(no comment)",
+   "rows": [
+    53,
+    84,
+    165,
+    199,
+    267,
+    282,
+    298,
+    337,
+    381,
+    386,
+    439,
+    477,
+    545,
+    554,
+    564
+   ],
+   "count": 15,
+   "years": [
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 7,
+    "down": 5,
+    "rejected": 3
+   },
+   "suppliers": [
+    "Lotavana Foods",
+    "Brenkhof Produktion",
+    "Siamelle Naturals",
+    "Wiszelka Partners"
+   ],
+   "products": 12,
+   "why_not_a_rule": "quantities went different ways (7 up, 5 down, 3 rejected); no common scope (12 products from 4 suppliers)"
+  },
+  {
+   "comment": "truck was full",
+   "rows": [
+    6,
+    9,
+    40,
+    66,
+    332,
+    361,
+    478,
+    505,
+    510
+   ],
+   "count": 9,
+   "years": [
+    2024,
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 6,
+    "down": 3,
+    "rejected": 0
+   },
+   "suppliers": [
+    "Lotavana Foods",
+    "Brenkhof Produktion",
+    "Siamelle Naturals",
+    "Wiszelka Partners"
+   ],
+   "products": 7,
+   "why_not_a_rule": "quantities went different ways (6 up, 3 down, 0 rejected); no common scope (7 products from 4 suppliers)"
+  },
+  {
+   "comment": "retailer promotion",
+   "rows": [
+    105,
+    227,
+    295,
+    310,
+    504,
+    513
+   ],
+   "count": 6,
+   "years": [
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 5,
+    "down": 1,
+    "rejected": 0
+   },
+   "suppliers": [
+    "Lotavana Foods",
+    "Brenkhof Produktion",
+    "Siamelle Naturals",
+    "Wiszelka Partners",
+    "Castorella Alimentos"
+   ],
+   "products": 6,
+   "why_not_a_rule": "quantities went different ways (5 up, 1 down, 0 rejected); no common scope (6 products from 5 suppliers)"
+  },
+  {
+   "comment": "asked by sales",
+   "rows": [
+    81,
+    166,
+    294,
+    300,
+    605
+   ],
+   "count": 5,
+   "years": [
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 5,
+    "down": 0,
+    "rejected": 0
+   },
+   "suppliers": [
+    "Brenkhof Produktion",
+    "Siamelle Naturals",
+    "Wiszelka Partners",
+    "Castorella Alimentos"
+   ],
+   "products": 4,
+   "why_not_a_rule": "no common scope (4 products from 4 suppliers)"
+  },
+  {
+   "comment": "enough stock",
+   "rows": [
+    4,
+    43,
+    313,
+    348,
+    572
+   ],
+   "count": 5,
+   "years": [
+    2024,
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 0,
+    "down": 0,
+    "rejected": 5
+   },
+   "suppliers": [
+    "Lotavana Foods",
+    "Brenkhof Produktion",
+    "Wiszelka Partners",
+    "Castorella Alimentos"
+   ],
+   "products": 5,
+   "why_not_a_rule": "no common scope (5 products from 4 suppliers)"
+  },
+  {
+   "comment": "stock count was wrong",
+   "rows": [
+    109,
+    323,
+    391,
+    395
+   ],
+   "count": 4,
+   "years": [
+    2025,
+    2026
+   ],
+   "moves": {
+    "up": 3,
+    "down": 1,
+    "rejected": 0
+   },
+   "suppliers": [
+    "Lotavana Foods",
+    "Brenkhof Produktion",
+    "Wiszelka Partners"
+   ],
+   "products": 4,
+   "why_not_a_rule": "only 4 rows; quantities went different ways (3 up, 1 down, 0 rejected); no common scope (4 products from 3 suppliers)"
+  },
+  {
+   "comment": "product on hold",
+   "rows": [
+    164
+   ],
+   "count": 1,
+   "years": [
+    2025
+   ],
+   "moves": {
+    "up": 0,
+    "down": 0,
+    "rejected": 1
+   },
+   "suppliers": [
+    "Wiszelka Partners"
+   ],
+   "products": 1,
+   "why_not_a_rule": "only 1 row; only in one year"
+  }
+ ],
+ "explained_changes": 126,
+ "total_changes": 171,
+ "row_details": {
+  "1": {
+   "date": "2024-12-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 2850,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "4": {
+   "date": "2024-12-09",
+   "supplier": "Lotavana Foods",
+   "product": "Jasmine Rice 1 kg",
+   "warehouse": "Hamburg",
+   "suggested": 4650,
+   "action": "rejected",
+   "final": null,
+   "comment": "enough stock"
+  },
+  "6": {
+   "date": "2024-12-09",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Munich",
+   "suggested": 3000,
+   "action": "changed",
+   "final": 3100,
+   "comment": "truck was full"
+  },
+  "9": {
+   "date": "2024-12-16",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2200,
+   "action": "changed",
+   "final": 2250,
+   "comment": "truck was full"
+  },
+  "25": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "26": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 2450,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "27": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3500,
+   "action": "accepted",
+   "final": 3500,
+   "comment": ""
+  },
+  "28": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "29": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 2700,
+   "action": "changed",
+   "final": 3000,
+   "comment": "full pallets only"
+  },
+  "30": {
+   "date": "2024-12-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2100,
+   "action": "changed",
+   "final": 2500,
+   "comment": "full pallets only"
+  },
+  "40": {
+   "date": "2024-12-30",
+   "supplier": "Siamelle Naturals",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Munich",
+   "suggested": 2800,
+   "action": "changed",
+   "final": 3000,
+   "comment": "truck was full"
+  },
+  "43": {
+   "date": "2025-01-06",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2450,
+   "action": "rejected",
+   "final": null,
+   "comment": "enough stock"
+  },
+  "49": {
+   "date": "2025-01-13",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2000,
+   "action": "accepted",
+   "final": 2000,
+   "comment": ""
+  },
+  "53": {
+   "date": "2025-01-20",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Hamburg",
+   "suggested": 4350,
+   "action": "changed",
+   "final": 4300,
+   "comment": ""
+  },
+  "61": {
+   "date": "2025-02-03",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 2550,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "66": {
+   "date": "2025-02-17",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Munich",
+   "suggested": 2300,
+   "action": "changed",
+   "final": 2450,
+   "comment": "truck was full"
+  },
+  "69": {
+   "date": "2025-02-17",
+   "supplier": "Wiszelka Partners",
+   "product": "Hand Soap 300 ml",
+   "warehouse": "Munich",
+   "suggested": 4950,
+   "action": "rejected",
+   "final": null,
+   "comment": "winter break at the supplier"
+  },
+  "70": {
+   "date": "2025-02-17",
+   "supplier": "Wiszelka Partners",
+   "product": "Deodorant 50 ml",
+   "warehouse": "Munich",
+   "suggested": 2000,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "71": {
+   "date": "2025-02-24",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3500,
+   "action": "accepted",
+   "final": 3500,
+   "comment": ""
+  },
+  "72": {
+   "date": "2025-02-24",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3100,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "81": {
+   "date": "2025-03-03",
+   "supplier": "Siamelle Naturals",
+   "product": "Seaweed Snack 40 g",
+   "warehouse": "Hamburg",
+   "suggested": 3450,
+   "action": "changed",
+   "final": 3550,
+   "comment": "asked by sales"
+  },
+  "84": {
+   "date": "2025-03-10",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2900,
+   "action": "changed",
+   "final": 2800,
+   "comment": ""
+  },
+  "100": {
+   "date": "2025-03-17",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "101": {
+   "date": "2025-03-17",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3600,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "102": {
+   "date": "2025-03-17",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 2950,
+   "action": "changed",
+   "final": 3000,
+   "comment": "full pallets only"
+  },
+  "103": {
+   "date": "2025-03-17",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2300,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "105": {
+   "date": "2025-03-17",
+   "supplier": "Castorella Alimentos",
+   "product": "Olive Oil 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3550,
+   "comment": "retailer promotion"
+  },
+  "109": {
+   "date": "2025-03-24",
+   "supplier": "Lotavana Foods",
+   "product": "Mango Chips 80 g",
+   "warehouse": "Munich",
+   "suggested": 3650,
+   "action": "changed",
+   "final": 3500,
+   "comment": "stock count was wrong"
+  },
+  "117": {
+   "date": "2025-04-07",
+   "supplier": "Mekoralis Trading",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Hamburg",
+   "suggested": 4000,
+   "action": "accepted",
+   "final": 4000,
+   "comment": ""
+  },
+  "118": {
+   "date": "2025-04-07",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2350,
+   "action": "changed",
+   "final": 2500,
+   "comment": "full pallets only"
+  },
+  "124": {
+   "date": "2025-04-28",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3450,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "125": {
+   "date": "2025-04-28",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 3450,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "130": {
+   "date": "2025-05-05",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2600,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "132": {
+   "date": "2025-05-12",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3200,
+   "comment": ""
+  },
+  "133": {
+   "date": "2025-05-12",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 3800,
+   "action": "changed",
+   "final": 4400,
+   "comment": ""
+  },
+  "136": {
+   "date": "2025-05-12",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Munich",
+   "suggested": 2500,
+   "action": "changed",
+   "final": 2900,
+   "comment": ""
+  },
+  "145": {
+   "date": "2025-05-19",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 4550,
+   "action": "changed",
+   "final": 5000,
+   "comment": "full pallets only"
+  },
+  "146": {
+   "date": "2025-05-19",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 2500,
+   "action": "accepted",
+   "final": 2500,
+   "comment": ""
+  },
+  "147": {
+   "date": "2025-05-19",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3000,
+   "comment": "full pallets only"
+  },
+  "148": {
+   "date": "2025-05-19",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2000,
+   "action": "changed",
+   "final": 2300,
+   "comment": ""
+  },
+  "150": {
+   "date": "2025-05-26",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2950,
+   "action": "changed",
+   "final": 3400,
+   "comment": "summer"
+  },
+  "159": {
+   "date": "2025-06-02",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3050,
+   "action": "changed",
+   "final": 3550,
+   "comment": "hot weeks ahead"
+  },
+  "161": {
+   "date": "2025-06-02",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2500,
+   "action": "changed",
+   "final": 2900,
+   "comment": ""
+  },
+  "162": {
+   "date": "2025-06-02",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Munich",
+   "suggested": 4700,
+   "action": "changed",
+   "final": 5450,
+   "comment": ""
+  },
+  "164": {
+   "date": "2025-06-02",
+   "supplier": "Wiszelka Partners",
+   "product": "Peanut Butter 350 g",
+   "warehouse": "Hamburg",
+   "suggested": 3450,
+   "action": "rejected",
+   "final": null,
+   "comment": "product on hold"
+  },
+  "165": {
+   "date": "2025-06-02",
+   "supplier": "Wiszelka Partners",
+   "product": "Peanut Butter 350 g",
+   "warehouse": "Munich",
+   "suggested": 2950,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "166": {
+   "date": "2025-06-02",
+   "supplier": "Wiszelka Partners",
+   "product": "Dish Soap 500 ml",
+   "warehouse": "Munich",
+   "suggested": 7200,
+   "action": "changed",
+   "final": 7300,
+   "comment": "asked by sales"
+  },
+  "168": {
+   "date": "2025-06-09",
+   "supplier": "Mekoralis Trading",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Hamburg",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "169": {
+   "date": "2025-06-09",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1800,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "170": {
+   "date": "2025-06-09",
+   "supplier": "Mekoralis Trading",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Munich",
+   "suggested": 2850,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "171": {
+   "date": "2025-06-09",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 2900,
+   "action": "changed",
+   "final": 3000,
+   "comment": "full pallets only"
+  },
+  "172": {
+   "date": "2025-06-09",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2350,
+   "action": "changed",
+   "final": 2500,
+   "comment": "full pallets only"
+  },
+  "178": {
+   "date": "2025-06-23",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Munich",
+   "suggested": 2200,
+   "action": "changed",
+   "final": 2550,
+   "comment": "hot weeks ahead"
+  },
+  "181": {
+   "date": "2025-06-30",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "182": {
+   "date": "2025-06-30",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 2800,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "183": {
+   "date": "2025-06-30",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Munich",
+   "suggested": 2250,
+   "action": "changed",
+   "final": 2600,
+   "comment": ""
+  },
+  "187": {
+   "date": "2025-07-07",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2650,
+   "action": "changed",
+   "final": 3050,
+   "comment": ""
+  },
+  "190": {
+   "date": "2025-07-14",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3000,
+   "action": "changed",
+   "final": 3450,
+   "comment": "summer"
+  },
+  "191": {
+   "date": "2025-07-14",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2650,
+   "action": "changed",
+   "final": 3050,
+   "comment": "hot weeks ahead"
+  },
+  "192": {
+   "date": "2025-07-14",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 3400,
+   "action": "changed",
+   "final": 3950,
+   "comment": "hot weeks ahead"
+  },
+  "194": {
+   "date": "2025-07-14",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Munich",
+   "suggested": 2450,
+   "action": "changed",
+   "final": 2850,
+   "comment": ""
+  },
+  "199": {
+   "date": "2025-07-14",
+   "supplier": "Wiszelka Partners",
+   "product": "Hand Soap 300 ml",
+   "warehouse": "Munich",
+   "suggested": 5450,
+   "action": "changed",
+   "final": 5650,
+   "comment": ""
+  },
+  "200": {
+   "date": "2025-07-21",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3650,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "201": {
+   "date": "2025-07-21",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2150,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "216": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3250,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "217": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Jasmine Rice 1 kg",
+   "warehouse": "Hamburg",
+   "suggested": 5400,
+   "action": "changed",
+   "final": 5500,
+   "comment": ""
+  },
+  "218": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1850,
+   "action": "changed",
+   "final": 2000,
+   "comment": "full pallets only"
+  },
+  "219": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 4000,
+   "action": "accepted",
+   "final": 4000,
+   "comment": ""
+  },
+  "220": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 2150,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "221": {
+   "date": "2025-08-11",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 1750,
+   "action": "changed",
+   "final": 2000,
+   "comment": "full pallets only"
+  },
+  "222": {
+   "date": "2025-08-11",
+   "supplier": "Castorella Alimentos",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3700,
+   "action": "rejected",
+   "final": null,
+   "comment": "supplier closed in August"
+  },
+  "227": {
+   "date": "2025-08-25",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2950,
+   "action": "changed",
+   "final": 3000,
+   "comment": "retailer promotion"
+  },
+  "233": {
+   "date": "2025-09-01",
+   "supplier": "Mekoralis Trading",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Hamburg",
+   "suggested": 4250,
+   "action": "changed",
+   "final": 4500,
+   "comment": "full pallets only"
+  },
+  "249": {
+   "date": "2025-09-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3650,
+   "action": "changed",
+   "final": 4000,
+   "comment": "full pallets only"
+  },
+  "250": {
+   "date": "2025-09-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Munich",
+   "suggested": 3450,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "251": {
+   "date": "2025-09-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 4400,
+   "action": "changed",
+   "final": 4500,
+   "comment": ""
+  },
+  "252": {
+   "date": "2025-09-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 3950,
+   "action": "changed",
+   "final": 4000,
+   "comment": "full pallets only"
+  },
+  "267": {
+   "date": "2025-10-06",
+   "supplier": "Wiszelka Partners",
+   "product": "Surface Cleaner 750 ml",
+   "warehouse": "Munich",
+   "suggested": 3700,
+   "action": "changed",
+   "final": 3900,
+   "comment": ""
+  },
+  "268": {
+   "date": "2025-10-13",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1800,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "282": {
+   "date": "2025-10-27",
+   "supplier": "Wiszelka Partners",
+   "product": "Hand Soap 300 ml",
+   "warehouse": "Hamburg",
+   "suggested": 7700,
+   "action": "changed",
+   "final": 7900,
+   "comment": ""
+  },
+  "284": {
+   "date": "2025-11-03",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "285": {
+   "date": "2025-11-03",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3750,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "286": {
+   "date": "2025-11-03",
+   "supplier": "Mekoralis Trading",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2450,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "287": {
+   "date": "2025-11-03",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2250,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "294": {
+   "date": "2025-11-17",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3150,
+   "action": "changed",
+   "final": 3250,
+   "comment": "asked by sales"
+  },
+  "295": {
+   "date": "2025-11-17",
+   "supplier": "Brenkhof Produktion",
+   "product": "Laundry Detergent 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 1750,
+   "action": "changed",
+   "final": 1800,
+   "comment": "retailer promotion"
+  },
+  "298": {
+   "date": "2025-11-17",
+   "supplier": "Wiszelka Partners",
+   "product": "Kitchen Roll 4-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1400,
+   "action": "changed",
+   "final": 1550,
+   "comment": ""
+  },
+  "300": {
+   "date": "2025-11-24",
+   "supplier": "Castorella Alimentos",
+   "product": "Olive Oil 500 ml",
+   "warehouse": "Munich",
+   "suggested": 3250,
+   "action": "changed",
+   "final": 3350,
+   "comment": "asked by sales"
+  },
+  "302": {
+   "date": "2025-12-01",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3850,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "303": {
+   "date": "2025-12-01",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3100,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "310": {
+   "date": "2025-12-08",
+   "supplier": "Siamelle Naturals",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Munich",
+   "suggested": 2650,
+   "action": "changed",
+   "final": 2750,
+   "comment": "retailer promotion"
+  },
+  "313": {
+   "date": "2025-12-15",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 5250,
+   "action": "rejected",
+   "final": null,
+   "comment": "enough stock"
+  },
+  "323": {
+   "date": "2025-12-15",
+   "supplier": "Wiszelka Partners",
+   "product": "Surface Cleaner 750 ml",
+   "warehouse": "Munich",
+   "suggested": 3750,
+   "action": "changed",
+   "final": 3850,
+   "comment": "stock count was wrong"
+  },
+  "325": {
+   "date": "2025-12-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3250,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "326": {
+   "date": "2025-12-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2300,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "327": {
+   "date": "2025-12-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 3050,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "328": {
+   "date": "2025-12-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "329": {
+   "date": "2025-12-22",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2550,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "332": {
+   "date": "2025-12-29",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Chips 100 g",
+   "warehouse": "Hamburg",
+   "suggested": 4300,
+   "action": "changed",
+   "final": 4150,
+   "comment": "truck was full"
+  },
+  "337": {
+   "date": "2025-12-29",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2750,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "348": {
+   "date": "2026-01-05",
+   "supplier": "Wiszelka Partners",
+   "product": "Deodorant 50 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2100,
+   "action": "rejected",
+   "final": null,
+   "comment": "enough stock"
+  },
+  "353": {
+   "date": "2026-01-12",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3700,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "361": {
+   "date": "2026-01-26",
+   "supplier": "Wiszelka Partners",
+   "product": "Peanut Butter 350 g",
+   "warehouse": "Hamburg",
+   "suggested": 3400,
+   "action": "changed",
+   "final": 3250,
+   "comment": "truck was full"
+  },
+  "362": {
+   "date": "2026-02-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3900,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "363": {
+   "date": "2026-02-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "370": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 4150,
+   "action": "rejected",
+   "final": null,
+   "comment": "winter break at the supplier"
+  },
+  "371": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Hand Soap 300 ml",
+   "warehouse": "Hamburg",
+   "suggested": 6050,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "372": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Surface Cleaner 750 ml",
+   "warehouse": "Hamburg",
+   "suggested": 4000,
+   "action": "rejected",
+   "final": null,
+   "comment": "winter break at the supplier"
+  },
+  "373": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Kitchen Roll 4-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1600,
+   "action": "rejected",
+   "final": null,
+   "comment": "no shipments these weeks"
+  },
+  "374": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Hand Soap 300 ml",
+   "warehouse": "Munich",
+   "suggested": 5400,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "375": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Surface Cleaner 750 ml",
+   "warehouse": "Munich",
+   "suggested": 3700,
+   "action": "rejected",
+   "final": null,
+   "comment": "winter break at the supplier"
+  },
+  "376": {
+   "date": "2026-02-16",
+   "supplier": "Wiszelka Partners",
+   "product": "Kitchen Roll 4-pack",
+   "warehouse": "Munich",
+   "suggested": 1650,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "377": {
+   "date": "2026-02-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1900,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "381": {
+   "date": "2026-03-02",
+   "supplier": "Lotavana Foods",
+   "product": "Red Curry Paste 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 2700,
+   "comment": ""
+  },
+  "386": {
+   "date": "2026-03-02",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Milk 400 ml",
+   "warehouse": "Munich",
+   "suggested": 3550,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "391": {
+   "date": "2026-03-09",
+   "supplier": "Brenkhof Produktion",
+   "product": "Toothpaste 75 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3350,
+   "comment": "stock count was wrong"
+  },
+  "395": {
+   "date": "2026-03-09",
+   "supplier": "Wiszelka Partners",
+   "product": "Dish Soap 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 6250,
+   "action": "changed",
+   "final": 6400,
+   "comment": "stock count was wrong"
+  },
+  "399": {
+   "date": "2026-03-16",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3750,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "400": {
+   "date": "2026-03-16",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2650,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "401": {
+   "date": "2026-03-16",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "420": {
+   "date": "2026-04-06",
+   "supplier": "Mekoralis Trading",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Hamburg",
+   "suggested": 3700,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "421": {
+   "date": "2026-04-06",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3700,
+   "action": "changed",
+   "final": 4000,
+   "comment": "full pallets only"
+  },
+  "422": {
+   "date": "2026-04-06",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 4800,
+   "action": "changed",
+   "final": 5000,
+   "comment": ""
+  },
+  "431": {
+   "date": "2026-04-27",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1950,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "432": {
+   "date": "2026-04-27",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 4500,
+   "action": "accepted",
+   "final": 4500,
+   "comment": ""
+  },
+  "439": {
+   "date": "2026-05-04",
+   "supplier": "Lotavana Foods",
+   "product": "Red Curry Paste 200 g",
+   "warehouse": "Munich",
+   "suggested": 3150,
+   "action": "changed",
+   "final": 3100,
+   "comment": ""
+  },
+  "442": {
+   "date": "2026-05-11",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3200,
+   "comment": "hot weeks ahead"
+  },
+  "443": {
+   "date": "2026-05-11",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Hamburg",
+   "suggested": 5250,
+   "action": "changed",
+   "final": 6050,
+   "comment": ""
+  },
+  "445": {
+   "date": "2026-05-11",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2700,
+   "action": "changed",
+   "final": 3150,
+   "comment": ""
+  },
+  "449": {
+   "date": "2026-05-18",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 3150,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "450": {
+   "date": "2026-05-18",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Hamburg",
+   "suggested": 2350,
+   "action": "changed",
+   "final": 2750,
+   "comment": "hot weeks ahead"
+  },
+  "457": {
+   "date": "2026-05-25",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Munich",
+   "suggested": 3450,
+   "action": "changed",
+   "final": 4000,
+   "comment": "hot weeks ahead"
+  },
+  "462": {
+   "date": "2026-06-01",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3900,
+   "comment": "hot weeks ahead"
+  },
+  "464": {
+   "date": "2026-06-01",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Munich",
+   "suggested": 2700,
+   "action": "changed",
+   "final": 3150,
+   "comment": ""
+  },
+  "471": {
+   "date": "2026-06-08",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3900,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "472": {
+   "date": "2026-06-08",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 3600,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "473": {
+   "date": "2026-06-08",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3650,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "474": {
+   "date": "2026-06-08",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2550,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "475": {
+   "date": "2026-06-08",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 3850,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "476": {
+   "date": "2026-06-08",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Munich",
+   "suggested": 3200,
+   "action": "changed",
+   "final": 3700,
+   "comment": ""
+  },
+  "477": {
+   "date": "2026-06-15",
+   "supplier": "Siamelle Naturals",
+   "product": "Rice Crackers 150 g",
+   "warehouse": "Hamburg",
+   "suggested": 3650,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "478": {
+   "date": "2026-06-15",
+   "supplier": "Siamelle Naturals",
+   "product": "Seaweed Snack 40 g",
+   "warehouse": "Munich",
+   "suggested": 5150,
+   "action": "changed",
+   "final": 5200,
+   "comment": "truck was full"
+  },
+  "481": {
+   "date": "2026-06-22",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Munich",
+   "suggested": 2450,
+   "action": "changed",
+   "final": 2850,
+   "comment": "hot weeks ahead"
+  },
+  "482": {
+   "date": "2026-06-22",
+   "supplier": "Brenkhof Produktion",
+   "product": "Oat Drink 1 l",
+   "warehouse": "Munich",
+   "suggested": 5450,
+   "action": "changed",
+   "final": 6300,
+   "comment": ""
+  },
+  "485": {
+   "date": "2026-06-29",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3250,
+   "action": "changed",
+   "final": 3500,
+   "comment": "full pallets only"
+  },
+  "486": {
+   "date": "2026-06-29",
+   "supplier": "Castorella Alimentos",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3600,
+   "action": "changed",
+   "final": 4150,
+   "comment": ""
+  },
+  "492": {
+   "date": "2026-07-13",
+   "supplier": "Brenkhof Produktion",
+   "product": "Ginger Shot 60 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3550,
+   "action": "changed",
+   "final": 4100,
+   "comment": ""
+  },
+  "493": {
+   "date": "2026-07-13",
+   "supplier": "Brenkhof Produktion",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2800,
+   "action": "changed",
+   "final": 3250,
+   "comment": ""
+  },
+  "500": {
+   "date": "2026-07-20",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2500,
+   "action": "accepted",
+   "final": 2500,
+   "comment": ""
+  },
+  "504": {
+   "date": "2026-07-27",
+   "supplier": "Lotavana Foods",
+   "product": "Mango Chips 80 g",
+   "warehouse": "Munich",
+   "suggested": 5750,
+   "action": "changed",
+   "final": 5850,
+   "comment": "retailer promotion"
+  },
+  "505": {
+   "date": "2026-07-27",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Milk 400 ml",
+   "warehouse": "Munich",
+   "suggested": 4650,
+   "action": "changed",
+   "final": 4550,
+   "comment": "truck was full"
+  },
+  "510": {
+   "date": "2026-08-03",
+   "supplier": "Brenkhof Produktion",
+   "product": "Cold Brew Coffee 250 ml",
+   "warehouse": "Munich",
+   "suggested": 2800,
+   "action": "changed",
+   "final": 2900,
+   "comment": "truck was full"
+  },
+  "513": {
+   "date": "2026-08-03",
+   "supplier": "Wiszelka Partners",
+   "product": "Dish Soap 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 6300,
+   "action": "changed",
+   "final": 6250,
+   "comment": "retailer promotion"
+  },
+  "516": {
+   "date": "2026-08-10",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 3800,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "517": {
+   "date": "2026-08-10",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 2550,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "518": {
+   "date": "2026-08-10",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 3350,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "519": {
+   "date": "2026-08-10",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2100,
+   "action": "changed",
+   "final": 2500,
+   "comment": ""
+  },
+  "520": {
+   "date": "2026-08-10",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3050,
+   "action": "rejected",
+   "final": null,
+   "comment": "supplier closed in August"
+  },
+  "521": {
+   "date": "2026-08-10",
+   "supplier": "Castorella Alimentos",
+   "product": "Olive Oil 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 4650,
+   "action": "rejected",
+   "final": null,
+   "comment": "supplier closed in August"
+  },
+  "538": {
+   "date": "2026-08-31",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3400,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "539": {
+   "date": "2026-08-31",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 4950,
+   "action": "changed",
+   "final": 5000,
+   "comment": ""
+  },
+  "540": {
+   "date": "2026-08-31",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 4100,
+   "action": "changed",
+   "final": 4500,
+   "comment": ""
+  },
+  "541": {
+   "date": "2026-08-31",
+   "supplier": "Castorella Alimentos",
+   "product": "Lime Soda 330 ml",
+   "warehouse": "Munich",
+   "suggested": 3050,
+   "action": "rejected",
+   "final": null,
+   "comment": "summer shutdown"
+  },
+  "542": {
+   "date": "2026-08-31",
+   "supplier": "Castorella Alimentos",
+   "product": "Tomato Passata 700 g",
+   "warehouse": "Munich",
+   "suggested": 3450,
+   "action": "rejected",
+   "final": null,
+   "comment": ""
+  },
+  "545": {
+   "date": "2026-09-07",
+   "supplier": "Siamelle Naturals",
+   "product": "Seaweed Snack 40 g",
+   "warehouse": "Hamburg",
+   "suggested": 3750,
+   "action": "changed",
+   "final": 3850,
+   "comment": ""
+  },
+  "550": {
+   "date": "2026-09-21",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 1850,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "554": {
+   "date": "2026-09-28",
+   "supplier": "Lotavana Foods",
+   "product": "Coconut Water 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 4650,
+   "action": "changed",
+   "final": 4850,
+   "comment": ""
+  },
+  "564": {
+   "date": "2026-10-05",
+   "supplier": "Wiszelka Partners",
+   "product": "Deodorant 50 ml",
+   "warehouse": "Hamburg",
+   "suggested": 1950,
+   "action": "changed",
+   "final": 2000,
+   "comment": ""
+  },
+  "570": {
+   "date": "2026-10-12",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Hamburg",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "572": {
+   "date": "2026-10-12",
+   "supplier": "Castorella Alimentos",
+   "product": "Olive Oil 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3600,
+   "action": "rejected",
+   "final": null,
+   "comment": "enough stock"
+  },
+  "586": {
+   "date": "2026-11-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Hamburg",
+   "suggested": 5050,
+   "action": "changed",
+   "final": 5500,
+   "comment": ""
+  },
+  "587": {
+   "date": "2026-11-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Hamburg",
+   "suggested": 3050,
+   "action": "changed",
+   "final": 3500,
+   "comment": ""
+  },
+  "588": {
+   "date": "2026-11-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Cashew Mix 200 g",
+   "warehouse": "Munich",
+   "suggested": 3650,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "589": {
+   "date": "2026-11-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Banana Chips 120 g",
+   "warehouse": "Munich",
+   "suggested": 3600,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "590": {
+   "date": "2026-11-02",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Munich",
+   "suggested": 2750,
+   "action": "changed",
+   "final": 3000,
+   "comment": ""
+  },
+  "603": {
+   "date": "2026-11-23",
+   "supplier": "Mekoralis Trading",
+   "product": "Waste Bags 30-pack",
+   "warehouse": "Munich",
+   "suggested": 3800,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "605": {
+   "date": "2026-11-23",
+   "supplier": "Castorella Alimentos",
+   "product": "Olive Oil 500 ml",
+   "warehouse": "Munich",
+   "suggested": 2700,
+   "action": "changed",
+   "final": 2800,
+   "comment": "asked by sales"
+  },
+  "621": {
+   "date": "2026-12-14",
+   "supplier": "Mekoralis Trading",
+   "product": "Iced Green Tea 500 ml",
+   "warehouse": "Hamburg",
+   "suggested": 3550,
+   "action": "changed",
+   "final": 4000,
+   "comment": ""
+  },
+  "622": {
+   "date": "2026-12-14",
+   "supplier": "Mekoralis Trading",
+   "product": "Cleaning Sponges 5-pack",
+   "warehouse": "Hamburg",
+   "suggested": 2600,
+   "action": "changed",
+   "final": 3000,
+   "comment": "full pallets only"
+  }
+ }
+}

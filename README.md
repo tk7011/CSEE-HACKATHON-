@@ -86,7 +86,7 @@ Checks without a server or a model: `shared/tools/validate_fixtures.py`, `shared
 | Presentation | `docs/presentation/` (outline now; slides to add) |
 | Demo script | `docs/DEMO_SCRIPT.md` |
 | Code walkthrough (every member can explain the code) | `docs/CODE_WALKTHROUGH.md` |
-| Bonus track A / B | `bonus_work/` (_to add_) |
+| Bonus track B (presented) and A | `bonus_work/track_b/README.md`, `bonus_work/track_a/FINDINGS.md` |
 
 ## Where the code is
 
