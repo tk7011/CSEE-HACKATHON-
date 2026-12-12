@@ -7,7 +7,7 @@ from conftest import DB
 from parsing.deps import rules
 from parsing.parse import parse
 from parsing.prompt import _change, _row, _table
-from parsing.resolve import continue_rhythm, row_to_rule, weeks_of
+from parsing.resolve import row_to_rule, weeks_of
 
 DATA = rules.load_data(DB)
 
@@ -38,7 +38,7 @@ def test_even_weeks_2_to_8_only():
     q = "Lotavana may only deliver in the even weeks 2 to 8"
     for when in ({"mode": "only_in", "from_week": 2, "to_week": 8, "every_n_weeks": 2, "start_week": 2},
                  {"mode": "only_in", "weeks": [2, 4, 6, 8]}):
-        weeks, _ = weeks_of(continue_rhythm(when, q))
+        weeks, _ = weeks_of(when)
         assert weeks == [1, 3, 5, 7, 9, 10, 11, 12, 13]
 
 
@@ -47,9 +47,7 @@ def test_every_third_week_after_week_3():
     assert weeks == [4, 7, 10, 13]
 
 
-def test_odd_weeks_with_a_list_that_goes_on_still_runs_to_13():
-    weeks, _ = weeks_of(continue_rhythm({"mode": "only_in", "weeks": [1, 3, 5]}, "only in odd weeks (1, 3, 5, ...)"))
-    assert weeks == [2, 4, 6, 8, 10, 12]
+# (removed: rhythm words are no longer read by code; the time agent's second reading checks weeks)
 
 
 # ---- C: a 13-week list is "all weeks"
@@ -106,7 +104,8 @@ def test_as_written_after_a_question_with_only_kept_rules():
     kept = [{"op": "add", "rule": {"type": "stock_min", "description": "9 days", "params": {"days": 9}}}]
     pending = {"original_text": "x", "question": "q", "questions_asked": 1, "files": [], "literal_ops": [],
                "draft_ops": kept, "options": []}
-    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=pending, _call=fake(_table([])))
+    out = parse("Apply the rule exactly as I wrote it.", [], [], DB, pending=pending,
+                _call=fake(_table([], reply="as_written")))
     assert out["type"] == "proposal" and out["ops"] == kept
 
 
@@ -192,3 +191,88 @@ def test_kept_rule_that_selects_nothing_is_left_out_not_a_crash():
     assert out["type"] == "proposal", out["text"]
     assert "20 days for Zebra things" in out["text"]
     assert all(r["scope"]["products"] != [] for r in adds(out))
+
+
+# ---- exam fixes 2, 3, 4, 7 (invented sentences)
+
+def test_value_reply_takes_supplier_and_product_from_the_gap_we_asked_about():
+    pending = {"original_text": "x", "question": "Lotavana's price for Mango Chips looks wrong. What is it?",
+               "questions_asked": 1, "files": [], "options": [], "literal_ops": [], "draft_ops": [],
+               "missing": [{"entity": "lane", "id": [1, 2], "field": "price"}]}
+    t2 = _table([_row("data_change", "It is 0.85 per bag", changes=[_change("price", value=0.85)])], reply="value")
+    out = parse("It is 0.85 per bag.", [], [], DB, pending=pending, _call=fake(t2))
+    assert out["type"] == "proposal", out["text"]
+    assert adds(out)[0]["params"]["changes"]["price"] == [{"supplier": 1, "product": 2, "price": 0.85}]
+
+
+def test_changed_rule_in_a_reply_does_not_bring_back_the_old_reading():
+    from parsing.resolve import row_to_rule
+    hh, _, _ = row_to_rule(_row("lost_sales_max", "no lost sales of Deodorant in Hamburg",
+                                selector={"product_names": ["Deodorant 50 ml"], "warehouse_names": ["Hamburg"]},
+                                params={"max_units": 0}), DATA, "")
+    pending = {"original_text": "No lost sales of Deodorant in Hamburg.", "question": "q", "questions_asked": 1,
+               "files": [], "options": [], "literal_ops": [{"op": "add", "rule": hh}], "draft_ops": [], "missing": []}
+    t2 = _table([_row("lost_sales_max", "then no lost sales of Deodorant in Munich",
+                      selector={"product_names": ["Deodorant 50 ml"], "warehouse_names": ["Munich"]},
+                      params={"max_units": 0})], reply="changed")
+    out = parse("OK, then no lost sales of Deodorant in Munich.", [], [], DB, pending=pending, _call=fake(t2))
+    assert [r["scope"]["warehouses"] for r in adds(out)] == [[2]]
+
+
+def test_both_warehouses_named_are_stored_as_all():
+    row = _row("sum_limit", "at most 30,000 euros per week for Hamburg and Munich",
+               selector={"warehouse_names": ["Hamburg", "Munich"]},
+               params={"measure": "spend", "op": "<=", "value": 30000, "per": ["week"]})
+    rule, issues, _ = row_to_rule(row, DATA, row["quote"])
+    assert not issues and rule["scope"]["warehouses"] is None
+
+
+def test_a_retailers_demand_change_goes_to_its_warehouse():
+    from test_data_changes import rule_of
+    r = rule_of(_change("demand_pct", product="Lime Soda 330 ml", retailer="Nordkorba", weeks=[3], value=20,
+                        change="up"))
+    item = r["params"]["changes"]["demand_pct"][0]
+    assert item["retailer"] == 1 and item.get("warehouse") is None
+    after = rules.apply_rule_changes(DATA, [r])
+    assert after["demand"][(11, 2, 3)] == DATA["demand"][(11, 2, 3)]            # Munich untouched
+    assert after["demand"][(11, 1, 3)] > DATA["demand"][(11, 1, 3)]             # Nordkorba is supplied from Hamburg
+
+
+def test_replace_may_name_the_products_of_the_rule_it_replaces():
+    # live ex-16 reword 2 (invented wording here): "the hair care rule" -> the model writes the full product names
+    msg = "Replace the hair care rule with 25 days in Munich only."
+    row = _row("stock_min", "Replace the hair care rule with 25 days in Munich only", action="replace", target="R1",
+               selector={"product_names": ["Shampoo 300 ml", "Conditioner 300 ml"], "warehouse_names": ["Munich"]},
+               params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal", out["text"]
+    assert sorted(adds(out)[0]["scope"]["products"]) == sorted(SHAMPOO["scope"]["products"])
+
+
+def test_an_add_still_needs_its_names_in_the_message():
+    msg = "Keep 25 days in Munich."
+    row = _row("stock_min", "Keep 25 days in Munich", selector={"product_names": ["Shampoo 300 ml"],
+               "warehouse_names": ["Munich"]}, params={"days": 25})
+    out = parse(msg, [], [SHAMPOO], DB, _call=fake(_table([row]), _table([row])))
+    assert out["type"] == "question"
+
+
+def test_a_kept_rule_that_still_selects_nothing_is_read_again_from_the_original_message():
+    # live ex-11 reword 3 (invented here): the rule asked about selects nothing even after the value is given
+    original = "Hold three weeks of stock for everything we source from Vietnam, two weeks for everything else."
+    broken = {"op": "add", "rule": {"type": "stock_min", "description": "broken", "label": "broken",
+              "source": {"kind": "planner", "text": original, "file": None, "quote": "two weeks for everything else"},
+              "scope": {"suppliers": None, "products": [], "warehouses": None, "weeks": None,
+                        "selector": {"product_supplier_country": ["Vietnam"],
+                                     "exclude": {"product_supplier_country": ["Vietnam"]}}},
+              "params": {"days": 14}}}
+    pending = {"original_text": original, "question": "Mekoralis Trading has no country. Which country?",
+               "questions_asked": 1, "files": [], "options": [], "literal_ops": [broken], "draft_ops": [],
+               "missing": [{"entity": "supplier", "id": 3, "field": "country"}]}
+    reply = _table([_row("data_change", "Mekoralis is Vietnamese", changes=[
+        _change("attribute", supplier="Mekoralis Trading", field="country", value="Vietnam")])], reply="value")
+    fresh = _table([VIET, OTHERS])               # the original message read again, on the corrected data
+    out = parse("Mekoralis is Vietnamese.", [], [], DB, pending=pending, _call=fake(reply, fresh))
+    assert out["type"] == "proposal", out["text"]
+    days = sorted(r["params"].get("days") or 0 for r in adds(out))
+    assert days == [0, 14, 21]                   # the data change, and both rules

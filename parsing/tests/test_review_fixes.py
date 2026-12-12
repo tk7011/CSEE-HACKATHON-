@@ -56,30 +56,16 @@ def test_withdraw_declines():
 
 
 # ---- #2 grounding of scope
-def test_week_list_needs_a_range_word():
-    row = {"params": {"max_units": 0}, "when": {"weeks": [3, 4, 5, 6, 7, 8, 9]}}
-    assert missing_numbers(row, "no orders from Lotavana in weeks 3 and 9") != []
-    assert missing_numbers(row, "no orders from Lotavana in weeks 3 to 9") == []
-    assert missing_numbers(row, "no orders from Lotavana in weeks 3-9") == []
-    row2 = {"params": {"days": 10}, "when": {"weeks": list(range(2, 11))}}
-    assert missing_numbers(row2, "keep 10 days of stock in week 2") != []
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
-def test_open_range_needs_a_from_word():
-    assert missing_numbers({"params": {"max_units": 0}, "when": {"from_week": 5}}, "no orders in week 5") != []
-    assert missing_numbers({"params": {"days": 35}, "when": {"from_week": 8}}, "from week 8 on, 35 days") == []
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
-def test_dates_and_months_must_be_in_the_quote():
-    msg = "Lotavana is closed for the holiday."
-    row = _row("line_max", "Lotavana is closed for the holiday", selector={"supplier_names": ["Lotavana Foods"]},
-               when={"mode": "during", "from_date": "2027-03-08", "to_date": "2027-03-12"}, params={"max_units": 0})
-    assert ungrounded_scope(row, {"message": msg})
-    ok = dict(row, quote="Lotavana is closed 8 to 12 March")
-    assert ungrounded_scope(ok, {"message": "Lotavana is closed 8 to 12 March."}) == []
-    m = _row("stock_min", "35 days in February", selector={"category": ["Snacks"]},
-             when={"mode": "during", "months": ["March"]}, params={"days": 35})
-    assert ungrounded_scope(m, {"message": "Snacks need 35 days in February."})
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 def test_selector_names_must_be_in_the_message():

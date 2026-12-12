@@ -64,7 +64,8 @@ def test_unknown_target_asks_which_rule():
     assert out["type"] == "question" and "R2" in out["text"]
 
 
-def test_add_that_talks_about_change_with_the_same_scope_replaces():
+def test_add_that_talks_about_change_with_the_same_scope_replaces(relation_says):
+    relation_says("replace")      # the relation agent reads "Change of plan" (no word patterns in code)
     # Slice 3, A7 (plan approved 13:40): same type, same supplier/products/warehouses, change words -> replace.
     msg = "Change of plan: no orders from Castorella Alimentos in weeks 3 to 5."
     row = _row("line_max", "no orders from Castorella Alimentos in weeks 3 to 5",
@@ -74,7 +75,8 @@ def test_add_that_talks_about_change_with_the_same_scope_replaces():
     assert out["type"] == "proposal" and out["ops"][0] == {"op": "remove", "rule_id": "R1"}
 
 
-def test_add_that_talks_about_change_and_partly_overlaps_asks():
+def test_add_that_talks_about_change_and_partly_overlaps_asks(relation_says):
+    relation_says("replace")      # the relation agent reads "Change of plan"; on a partial overlap that means: ask
     msg = "Change of plan: no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5."
     row = _row("line_max", "no orders of Olive Oil 500 ml from Castorella Alimentos in weeks 3 to 5",
                selector={"supplier_names": ["Castorella Alimentos"], "product_names": ["Olive Oil 500 ml"]},
@@ -106,12 +108,8 @@ def test_time_words_are_counted_by_code():
     assert weeks_of({"mode": "during", "from_week": 3})[0] == list(range(3, 14))
 
 
-def test_time_word_numbers_are_grounded():
-    from parsing.ground import missing_numbers
-    assert missing_numbers({"params": {}, "when": {"before_week": 5}}, "no orders before week 5") == []
-    assert missing_numbers({"params": {}, "when": {"last_n_weeks": 3}}, "in the last three weeks") == []
-    assert missing_numbers({"params": {}, "when": {"last_n_weeks": 1}}, "in the final week") == []
-    assert missing_numbers({"params": {}, "when": {"until_week": 7}}, "until week 5") == ["7"]
+# (removed 2026-12-12 17:30: time is checked by the time agent's second reading, not by words;
+#  see test_timeagent.py)
 
 
 def test_repair_message_points_at_row_and_field():

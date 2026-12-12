@@ -40,6 +40,9 @@
 | — | x-404 t2–3: clash only the solver sees | — | not a parser miss: the service's trial solve handles it |
 
 ## Blocked / Requests to the other roles
+- **Service (Iram), `service/llm.py`:** a 429 "Your API key has reached its configured spend limit" was retried for
+  ~32 s per call (live 17:22). It can never succeed: treat it like `auth` (fail at once). And for the final test:
+  the judging key needs enough budget, or every case after it runs out fails.
 - **Service (Iram):** after the merge, run the whole service in Docker (4 CPUs, 6 GB) with the real solver and
   `PARSER=real`: `python eval/run_eval.py --url http://localhost:8000 --set extended`. Every call must stay under 5 min.
 - **Service (Iram): the kit files may stay** (Taha, DECISIONS 15:00); the AGENTS.md reminder to remove them is superseded

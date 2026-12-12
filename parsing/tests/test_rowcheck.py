@@ -105,13 +105,13 @@ def test_row_in_force_without_a_rule_triggers_the_repair():
     assert out["type"] in ("question", "proposal")
 
 
-def test_judge_failure_falls_back_to_the_old_filter():
+def test_judge_failure_twice_asks_about_the_file():
     from parsing.prompt import _row
     draft = _row("stock_min", "Shampoo 300 ml,Hamburg,350,draft", selector={"product_names": ["Shampoo 300 ml"],
                  "warehouse_names": ["Hamburg"]}, params={"units": 350}, source=FNAME)
     boom = llm.LLMError("timeout", "no answer")
     out = parse(say("ex-17"), [doc(FNAME)], [], DB, _call=model(ROWS + [draft], [boom]))
-    assert out["type"] == "proposal" and len(out["ops"]) == 3
+    assert out["type"] == "question" and FNAME in out["text"]       # no status-word list any more
 
 
 def test_no_table_no_judge_call():

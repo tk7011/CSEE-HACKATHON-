@@ -179,9 +179,6 @@ def _stated_values(row: dict) -> list[tuple[str, float]]:
     return vals
 
 
-_RANGE = re.compile(r"(\d+)\s*(?:-|to|through|thru|until|till)\s*(?:week\s*)?(\d+)")
-_FROM_WORDS = re.compile(r"\b(from|after|onwards?|starting|beginning|since|later)\b|\bon\b\s*[,.]|\bon$")
-_UNTIL_WORDS = re.compile(r"\b(before|until|till|up to|prior to|through|to|by)\b")
 _NUM_WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen".split())}
 
 
@@ -197,33 +194,6 @@ def _relative_weeks(quote: str) -> set[int]:
     for m in re.finditer(r"\b(before|until|till|prior to)\s+(?:week\s*)?(\d+)", q):
         out.add(int(m.group(2)) - 1)
     return out
-
-
-def _week_missing(when: dict, quote: str, nums: set[float]) -> list[tuple[str, str]]:
-    """Week numbers of a row that the quote doesn't state. A list or range is grounded only by the weeks the quote
-    names, a range the quote spells out ("weeks 3 to 9", "3-9"), or relative words (before, last, first)."""
-    q = quote.lower()
-    stated = {int(n) for n in nums if n == int(n) and 1 <= n <= 13} | _relative_weeks(q)
-    ranges = [(int(a), int(b)) for a, b in _RANGE.findall(q)]
-    covered = lambda w: w in stated or any(a <= w <= b for a, b in ranges)
-    missing: list[tuple[str, str]] = []
-    for i, w in enumerate(when.get("weeks") or []):
-        if not covered(w):
-            missing.append((f"when.weeks[{i}]", str(w)))
-    for key in ("before_week", "until_week", "after_week", "first_n_weeks", "last_n_weeks"):
-        v = when.get(key)
-        if isinstance(v, int) and not (v in {int(n) for n in nums} or
-                                       (v == 1 and re.search(r"\b(final|last|first)\s+week\b", q))):
-            missing.append((f"when.{key}", str(v)))
-    fw, tw = when.get("from_week"), when.get("to_week")
-    for key, v in (("from_week", fw), ("to_week", tw)):
-        if isinstance(v, int) and not covered(v):
-            missing.append((f"when.{key}", str(v)))
-    if isinstance(fw, int) and tw is None and not _FROM_WORDS.search(q):
-        missing.append(("when.from_week", f"{fw} (an open range 'from week {fw} on', but the quote doesn't say from/on)"))
-    if isinstance(tw, int) and fw is None and not _UNTIL_WORDS.search(q) and tw not in _relative_weeks(q):
-        missing.append(("when.to_week", f"{tw} (the quote doesn't say until/before)"))
-    return missing
 
 
 def _present(v: float, nums: set[float], quote: str) -> bool:
@@ -242,11 +212,35 @@ def _fmt(v: float) -> str:
     return str(int(v)) if v == int(v) else str(v)
 
 
-def number_problems(row: dict, quote: str) -> list[tuple[str, str]]:
-    """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded)."""
-    nums = _numbers_in(quote or "")
+_TABLE_ROW = re.compile(r"^\s*row \d+:\s*(.*)$", re.S)
+
+
+def _numbers_of(quote: str) -> set[float]:
+    """The numbers a quote states. A table row (files.py writes CSV rows as "row N: <line>") is read cell by cell:
+    in "Lime Soda 330 ml,Munich,6,900" the comma separates cells, so 6 and 900 are two values, not 6,900 (live,
+    x-310). A cell with its own quotes ("6,900") keeps its thousands separator."""
+    m = _TABLE_ROW.match(quote or "")
+    if not m:
+        return _numbers_in(quote or "")
+    import csv as _csv
+    line = m.group(1)
+    try:
+        dialect = _csv.Sniffer().sniff(line, delimiters=",;\t|")
+        cells = next(_csv.reader([line], dialect))
+    except Exception:
+        cells = next(_csv.reader([line]))
+    nums: set[float] = set()
+    for cell in cells:
+        nums |= _numbers_in(cell)
+    return nums
+
+
+def number_problems(row: dict, quote: str, also: set | None = None) -> list[tuple[str, str]]:
+    """(field path, value) of every number in the row that its quote doesn't state ([] = all grounded).
+    `also`: numbers a second reading found in the same quote (numagent.py: numbers written in words)."""
+    nums = _numbers_of(quote or "") | set(also or ())
     missing = [(path, _fmt(v)) for path, v in _stated_values(row) if not _present(v, nums, quote or "")]
-    return missing + _week_missing(row.get("when") or {}, quote or "", nums)
+    return missing      # weeks, dates and months: checked by the time agent's second reading, not by words
 
 
 def missing_numbers(row: dict, quote: str) -> list[str]:
@@ -260,19 +254,6 @@ _MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", 
                 "november", "december"]
 _GENERIC = {"foods", "food", "trading", "partners", "produktion", "naturals", "alimentos", "ml", "g", "l", "kg",
             "the", "and", "of", "mix", "pack"}
-
-
-def _date_stated(iso: str, quote: str) -> bool:
-    """A date is stated if its day number and its month (name, 3-letter or number) are in the quote."""
-    try:
-        y, m, d = (int(x) for x in iso.split("-"))
-    except (ValueError, AttributeError):
-        return False
-    q = quote.lower()
-    day = re.search(rf"(?<!\d){d}(st|nd|rd|th)?(?!\d)", q)
-    month = _MONTH_NAMES[m - 1]
-    mon = month in q or re.search(rf"\b{month[:3]}\b", q) or re.search(rf"(?<!\d)0?{m}(?!\d)", q)
-    return bool(day and mon)
 
 
 def _name_in(name: str, text: str) -> bool:
@@ -298,13 +279,7 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
     quote = row.get("quote") or ""
     text = " ".join(" ".join((v or "").lower().translate(_QUOTE_MARKS).split()) for v in sources.values())
     problems = []
-    when = row.get("when") or {}
-    for key in ("from_date", "to_date"):
-        if when.get(key) and not _date_stated(when[key], quote):
-            problems.append(f"when.{key} = {when[key]}: this date is not in your quote")
-    for month in when.get("months") or []:
-        if str(month).lower() not in quote.lower():
-            problems.append(f"when.months = {month}: this month is not in your quote")
+    # Dates and months are checked by the time agent's second reading (timeagent.py), not here.
 
     def walk(sel, prefix):
         for key, names in (sel or {}).items():
@@ -318,10 +293,10 @@ def ungrounded_scope(row: dict, sources: dict[str, str]) -> list[str]:
     return problems
 
 
-def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
+def change_problems(row: dict, quote: str, name_text: str, also: set | None = None) -> list[str]:
     """data_change rows: each number in the quote, each text value in the quote (a stem: 'Vietnamese' states
     Vietnam), each supplier/product name in the input or in the question we asked (name_text)."""
-    problems, found = [], _numbers_in(quote)
+    problems, found = [], _numbers_of(quote) | set(also or ())
     low = " ".join(quote.lower().translate(_QUOTE_MARKS).split())
     for i, ch in enumerate(row.get("changes") or []):
         value = ch.get("value")
@@ -339,13 +314,4 @@ def change_problems(row: dict, quote: str, name_text: str) -> list[str]:
         for key in ("supplier", "product", "warehouse"):
             if ch.get(key) and not _name_in(str(ch[key]), name_text):
                 problems.append(f"changes[{i}].{key} = '{ch[key]}': this name is not in the message")
-        weeks = sorted(set(ch.get("weeks") or []))
-        if weeks:
-            # "weeks 7 to 10" -> [7..10]: the ends must be stated; the weeks between need a range word
-            ranged = bool(re.search(r"\b(to|until|till|through|thru|-|–)\b|\d\s*[-–]\s*\d", quote, re.I))
-            contiguous = weeks == list(range(weeks[0], weeks[-1] + 1))
-            stated = {weeks[0], weeks[-1]} if ranged and contiguous else set(weeks)
-            for w in sorted(stated):
-                if not _present(w, found, quote):
-                    problems.append(f"changes[{i}].weeks = {w}: this week is not in the quote")
     return problems

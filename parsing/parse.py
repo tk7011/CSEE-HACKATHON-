@@ -29,6 +29,13 @@ from .deps import llm, rules
 from .extract import extract, repair
 from .files import read_files
 from .rowcheck import is_table, judge_tables
+from .timeagent import disagreement, judge_weeks
+from .translator import apply_derived, suppliers_fit, translate
+from .groups import gap_items as group_gap_items, judge_group
+from .relation import relation
+from .docvalues import asks_to_use, differences
+from .numagent import stated_numbers
+from .prompt import build_messages
 from .ground import change_problems, find_quote, number_problems, ungrounded_scope
 from .resolve import change_to_rule, row_to_rule
 
@@ -39,9 +46,6 @@ MODEL_CAP_S = 90.0       # service/llm.py's own hard deadline per call
 REPAIR_MIN_S = 20.0      # no repair round with less time left than this
 
 _DATA_CACHE: dict = {}
-# Words that mean an ACTIVE rule changes (only checked when rules are active and no question of ours is open).
-_CHANGE_WORDS = re.compile(r"\b(instead|replace[sd]?|replacing|no longer|undo|remove|delete|cancel|scrap|drop|"
-                           r"change|changes|changed|update|revise|correct(?:ion)?|not in weeks?)\b", re.I)
 
 
 def _data(db_path: str, active_rules: list[dict]) -> dict:
@@ -52,12 +56,6 @@ def _data(db_path: str, active_rules: list[dict]) -> dict:
         _DATA_CACHE[key] = rules.load_data(db_path)
     changes = [r for r in active_rules if r.get("type") == "data_change"]
     return rules.apply_rule_changes(_DATA_CACHE[key], changes) if changes else _DATA_CACHE[key]
-
-
-# A table row whose status says it is not in force (slice 2, ex-17 style lists). Only checked for rows of a CSV/TSV
-# file, and only when the planner's own message does not use the same word ("apply the drafts too").
-_NOT_IN_FORCE = re.compile(r"\b(draft|drafts|cancell?ed|canceled|rejected|withdrawn|obsolete|inactive|on hold|"
-                           r"pending|proposed|not approved|do not use|don't use|superseded|expired|deleted)\b", re.I)
 
 
 def _row_line(match: dict, sources: dict[str, str]) -> str | None:
@@ -71,48 +69,12 @@ def _row_line(match: dict, sources: dict[str, str]) -> str | None:
     return src[start:end if end >= 0 else len(src)]
 
 
-def _not_in_force(match: dict, sources: dict[str, str], message: str) -> str | None:
-    """The status word that keeps a table row out of the plan ("draft", "cancelled"), or None."""
-    line = _row_line(match, sources)
-    hit = _NOT_IN_FORCE.search(line or "")
-    if not hit or _asks_to_include(hit.group(1), message):
-        return None
-    return hit.group(1).lower()
-
-
 _INCLUDE = r"(apply|include|including|use|add|take|also|too|as well|even|all)"
-_EXCLUDE = r"(ignore|skip|exclude|excluding|without|except|leave out|not|n't|no|only|never|drop)"
-
-
-def _asks_to_include(word: str, message: str) -> bool:
-    """True only when the planner asks for those rows ("apply the drafts too", "include pending entries").
-    Naming them to leave them out ("ignore the drafts", "only the approved entries, not the drafts") keeps the
-    filter on: a draft minimum in the plan is a wrong plan (-0.5)."""
-    stem = re.escape(word.lower().rstrip("s"))
-    for sentence in re.split(r"(?<=[.!?;])\s+", message.lower()):
-        m = re.search(rf"\b{stem}\w*", sentence)
-        if not m:
-            continue
-        before = sentence[max(0, m.start() - 60):m.start()]
-        after = sentence[m.end():m.end() + 20]
-        if re.search(rf"\b{_EXCLUDE}\b", before) or re.search(r"\b(only|approved)\b", sentence) and not \
-                re.search(r"\b(too|as well|also|including|include)\b", sentence):
-            continue
-        if re.search(rf"\b{_INCLUDE}\b", before) or re.search(r"\b(too|as well)\b", after):
-            return True
-    return False
 
 
 def _where(i: int, row: dict) -> str:
     """How a repair message points at one cell of the table: the row number, its action and type, its quote."""
     return f"row {i + 1} ({row.get('action', 'add')} {row.get('type')}, quote '{row.get('quote') or ''}')"
-
-
-# A7 needs the change to be said in the row's own sentence, without words that ADD ("either", "also"), and when
-# the weeks differ, a word that says the old weeks no longer hold ("instead", "change of plan", "moved").
-_ADDITION_WORDS = re.compile(r"\b(also|too|either|additionally|as well|in addition|another)\b", re.I)
-_REPLACE_WORDS = re.compile(r"\b(instead|replace[sd]?|replacing|rather than|change of plan|moved?|no longer|"
-                            r"now (?:is|are)|postponed|shifted)\b", re.I)
 
 
 def _sentence_of(quote: str, text: str) -> str:
@@ -155,6 +117,191 @@ def _inherit_scope(row: dict, old: dict | None, data: dict) -> dict:
     return {**row, "selector": sel}
 
 
+def _translated(text, quotes, sources, data, active_rules, deadline, verdicts, name_text, left, call,
+                pending=None) -> dict:
+    """Run the translator on the quotes that fit no rule type. Returns {"ops", "problems", "issues",
+    "understood", "notes"} for usable rows, {"gaps": [...]} when a needed data fact is 0 or missing,
+    {"cannot": reason} when the agent says the blocks can't express it, or {} when the call failed."""
+    try:
+        system = build_messages(text, {}, rules.load_names(), active_rules)[0]["content"]
+        out = translate(system, quotes, data, min(MODEL_CAP_S, left() - 10), call=call)
+    except Exception:
+        return {}
+    if out["result"] == "cannot":
+        return {"cannot": out.get("how") or "no rule type can express it"}
+    if not (out.get("how") or "").strip():
+        return {}
+    rows = [{**r, "_translated": True, "action": "add", "target": None} for r in out["rows"]]
+    rows, problems, gaps = apply_derived(rows, out.get("derived") or [], data)
+    if gaps:
+        return {"gaps": gaps}
+    if problems:
+        return {}
+    t_ops, t_problems, t_issues, t_understood, _ = _evaluate(
+        {"intent": "rules", "rows": rows, "targets": []}, sources, text, data, active_rules, deadline, verdicts,
+        name_text)
+    if t_problems or not t_ops:
+        return {}
+    how = out.get("how") or ""
+    return {"ops": t_ops, "problems": [], "issues": t_issues, "understood": t_understood,
+            "notes": [f"I expressed '{q}' with the rule types we have: {how}" for q in quotes[:1]] if how else []}
+
+
+def _fill_from_gap(tbl: dict, pending: dict, data: dict) -> dict:
+    """Fix 2 (exam x-401): "That price is a typo. Castorella charges 1.95" names no product; the product is in our
+    question. When we asked about exactly one supplier/product, a value without them takes theirs."""
+    missing = pending.get("missing") or []
+    if len(missing) != 1:
+        return tbl
+    m = missing[0]
+    sup = prod = None
+    if m.get("entity") == "lane" and isinstance(m.get("id"), list):
+        sup, prod = m["id"]
+    elif m.get("entity") == "supplier":
+        sup = m.get("id")
+    elif m.get("entity") == "product":
+        prod = m.get("id")
+    names = {"supplier": data["suppliers"].get(sup, {}).get("name") if sup else None,
+             "product": data["products"].get(prod, {}).get("name") if prod else None}
+    kinds = {"lane": ("price", "lead_time", "min_order_quantity", "price_pct", "lead_time_delta"),
+             "supplier": ("attribute",), "product": ("attribute",)}.get(m.get("entity"), ())
+    rows = []
+    for row in tbl.get("rows") or []:
+        if row.get("type") == "data_change":   # only a value that names nothing, of the kind we asked about
+            row = {**row, "changes": [{**ch, **{k: v for k, v in names.items() if v}}
+                                      if ch.get("kind") in kinds and not ch.get("supplier") and not ch.get("product")
+                                      else ch for ch in row.get("changes") or []]}
+        rows.append(row)
+    return {**tbl, "rows": rows}
+
+
+def _document_values(text, ops, data, pending, files, left, call, notes) -> dict | None:
+    """Values an attached document states (data_change rules from a file), compared with our data (docvalues.py).
+    None when there are none. Values our data already has are dropped. Different values: proposed with the old and
+    the new value named when the planner asks to use the document, else a question naming both values."""
+    from_files = [op for op in ops if op["op"] == "add" and op["rule"]["type"] == "data_change"
+                  and (op["rule"].get("source") or {}).get("file")]
+    if not from_files:
+        return None
+    others = [op for op in ops if op not in from_files]
+    kept_ops, sentences = [], []
+    for op in from_files:
+        changes, said = differences(op["rule"], data)
+        if changes:
+            rule = {**op["rule"], "params": {**op["rule"]["params"], "changes": changes}}
+            rule["description"] = rules.describe(rule)
+            kept_ops.append({"op": "add", "rule": rule})
+            sentences += said
+    if not kept_ops:                    # the document only repeats what our data says
+        return {"ops": others, "notes": notes + ["The document's values are already in our data."]}
+    names = sorted({(op["rule"]["source"] or {}).get("file") for op in kept_ops})
+    decision = None
+    if pending and pending.get("document_values"):
+        decision = {"decision": "use"}  # the planner answered our document question with these values
+    elif left() > REPAIR_MIN_S:
+        try:
+            decision = asks_to_use(text, names, sentences, min(MODEL_CAP_S, left() - 10), call=call)
+        except Exception:
+            decision = None
+    if decision and decision["decision"] == "use":
+        return {"ops": others + kept_ops, "notes": notes + [f"From the document: {s}." for s in sentences]}
+    q = (f"The attached document ({', '.join(names)}) states values that differ from our data: "
+         + "; ".join(sentences) + ". Should I plan with the document's values?")
+    cause = {"kind": "document_vs_data", "mention": names, "evidence": "; ".join(sentences)}
+    pend = {**_pending(text, q, pending, files, others), "literal_ops": kept_ops, "document_values": True,
+            "options": [{"label": "use the document's values", "ops": kept_ops},
+                        {"label": "keep our data", "ops": []}]}
+    return {"ask": {"type": "question", "text": q, "ops": [], "cause": cause, "pending": pend}}
+
+
+def _undo(text: str, back_to, history: list[dict], active_rules: list[dict], pending) -> dict:
+    """Go back in the change history like git: the state right after change `back_to` (None = undo only the last
+    change). The model picks the point from the numbered history; code reverses every later change, newest first
+    (rules.invert_ops per change), and proposes the difference to today's rules for approval."""
+    if not history:
+        return _ask(text, [{"kind": "no_rule", "detail": "nothing to undo", "names": []}], pending, active_rules)
+    n = len(history)
+    target = n - 1 if back_to is None else back_to
+    if not isinstance(target, int) or not 0 <= target < n:
+        listed = "; ".join(f"change {i + 1}" for i in range(n))
+        q = f"Which change should I go back to? There are {n} approved changes ({listed}); 0 = before all of them."
+        return {"type": "question", "text": q, "ops": [], "cause": {"kind": "ambiguous", "mention": [],
+                                                                     "evidence": q},
+                "pending": _pending(text, q, pending)}
+    state = {r.get("id"): r for r in active_rules}
+    for entry in reversed(history[target:]):            # newest first, down to the change after `target`
+        for op in rules.invert_ops(entry):
+            if op["op"] == "remove":
+                state.pop(op["rule_id"], None)
+            else:
+                state[op["rule"].get("id")] = op["rule"]
+    now = {r.get("id") for r in active_rules}
+    ops = [{"op": "remove", "rule_id": rid} for rid in sorted(now - set(state))]
+    ops += [{"op": "add", "rule": state[rid]} for rid in sorted(set(state) - now)]
+    by_id = {r.get("id"): r for r in active_rules}
+    said = [f"remove {op['rule_id']} ({by_id[op['rule_id']].get('description')})" if op["op"] == "remove"
+            else f"restore {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
+    back = "before all changes" if target == 0 else f"after change {target}"
+    steps = n - target
+    if not ops:
+        return {"type": "decline", "text": f"Going back {steps} change(s), to how the rules were {back}, would not "
+                                           "change any active rule, so there is nothing to undo.", "ops": [],
+                "cause": {"kind": "unsupported", "mention": [], "evidence": "same rules before and after"}}
+    return {"type": "proposal", "text": f"I will go back {steps} change(s), to how the rules were {back}: "
+                                        + "; ".join(said) + ". Approve to activate.", "ops": ops}
+
+
+def _invalid(rule: dict, data: dict) -> bool:
+    try:
+        return bool(rules.validate_rule(rule, data))
+    except Exception:
+        return True
+
+
+def _rule_names(rule: dict, data: dict) -> str:
+    """The rule's own words and the names of everything in its scope (for name checks on a replace)."""
+    scope = rule.get("scope") or {}
+    names = [rule.get("description") or "", rule.get("label") or ""]
+    for key, table in (("products", "products"), ("suppliers", "suppliers"), ("warehouses", "warehouses")):
+        names += [data[table][i]["name"] for i in scope.get(key) or [] if i in data[table]]
+    for vals in (scope.get("selector") or {}).values():
+        names += [str(v) for v in vals] if isinstance(vals, list) else []
+    return " ".join(names)
+
+
+def _norm(text: str) -> str:
+    return " ".join((text or "").lower().split())
+
+
+def _where_quote(row: dict, sources: dict) -> str:
+    """The name of the source (message or file) the row's quote is in."""
+    q = _norm(row.get("quote") or "")[:60]
+    for name, body in sources.items():
+        if q and q in _norm(body):
+            return name
+    return "message"
+
+
+def _time_key(row: dict) -> str:
+    return _norm(row.get("quote") or "") + "|" + str(row.get("type"))
+
+
+def _time_readings(tbl: dict, text: str, left, call, sources: dict | None = None) -> dict:
+    """The time agent's weeks for every rule row, keyed by the row's quote (rows may move in a repair).
+    Its failure is not ours: then the main reading stands alone (the old behaviour minus the word checks)."""
+    sources = sources or {"message": text}
+    rows = [(i, r, sources.get(_where_quote(r, sources), text)) for i, r in enumerate(tbl.get("rows") or [])
+            if r.get("action") != "remove" and r.get("type") != "unsupported" and r.get("quote")]
+    if not rows or left() < REPAIR_MIN_S:
+        return {}
+    try:
+        verdicts = judge_weeks(rows, min(MODEL_CAP_S, left() - 10), call=call)
+    except Exception:           # LLMError or anything else: never let the second reading break the message
+        return {}
+    by_index = {i: r for i, r, _ in rows}
+    return {_time_key(by_index[i]): v for i, v in verdicts.items() if i in by_index}
+
+
 def _same_scope(a: dict, b: dict) -> bool:
     """Same type, same products, suppliers and warehouses (weeks may differ)."""
     if a.get("type") != b.get("type"):
@@ -168,36 +315,6 @@ _STOP = {"each", "from", "with", "stock", "days", "week", "weeks", "least", "mos
          "remove", "delete", "cancel", "change", "replace", "instead", "should", "please", "warehouse", "data"}
 
 
-def _words(text: str) -> set:
-    return {w for w in re.findall(r"[a-zà-ÿ]{4,}", text.lower()) if w not in _STOP}
-
-
-def _match_active(text: str, active_rules: list[dict]) -> str | None:
-    """A6: the one active rule whose description shares the most distinctive words with the planner's words,
-    if it is the only one with that many (no tie, at least one word). Else None (we ask which)."""
-    said = _words(text)
-    names = _name_words()
-    scored = sorted(((len(common := said & _words(f"{r.get('description', '')} {r.get('label', '')}")),
-                      bool(common & names), r.get("id")) for r in active_rules), reverse=True)
-    if not scored:
-        return None
-    n, has_name, rid = scored[0]
-    clear = n >= 2 or (n == 1 and has_name)
-    if clear and (len(scored) == 1 or n > scored[1][0]):
-        return rid
-    return None
-
-
-def _name_words() -> set:
-    """Distinctive words of supplier, product and category names ('lotavana', 'castorella', 'shampoo')."""
-    names = rules.load_names()
-    out = set()
-    for table in ("suppliers", "products"):
-        for v in names.get(table, {}).values():
-            out |= _words(v["name"])
-    return out - {"hamburg", "munich"} - _STOP
-
-
 def _closest(name: str, kind: str | None, data: dict) -> list[str]:
     import difflib
     pool = {"product": [v["name"] for v in data["products"].values()],
@@ -206,20 +323,6 @@ def _closest(name: str, kind: str | None, data: dict) -> list[str]:
             "category": sorted({v["category"] for v in data["products"].values()})}.get(kind or "", [])
     low = {n.lower(): n for n in pool}
     return [low[m] for m in difflib.get_close_matches(name.lower(), list(low), n=3, cutoff=0.3)]
-
-
-def _rule_signal(text: str, data: dict) -> str | None:
-    """A1: something in the message that looks like a rule: a number, or a name from the data."""
-    m = re.search(r"\d+", text)
-    if m:
-        return f"the number {m.group(0)}"
-    low = text.lower()
-    for table in ("products", "suppliers", "warehouses"):
-        for v in data[table].values():
-            first = v["name"].split()[0].lower()
-            if len(first) > 3 and re.search(rf"\b{re.escape(first)}\b", low):
-                return f"the name {v['name']}"
-    return None
 
 
 def _overlaps(a: dict, b: dict) -> bool:
@@ -236,18 +339,18 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
               deadline: float | None = None, verdicts: dict | None = None, name_text: str | None = None,
-              doubts: list | None = None, first: bool = False):
+              doubts: list | None = None, first: bool = False, times: dict | None = None, group_fn=None,
+              relation_fn=None, number_fn=None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
     so the repair changes that cell, not another 45 elsewhere in the table."""
     files = [n for n in sources if n not in ("message", "original message")]
     if tbl.get("intent") == "not_a_rule" or not tbl.get("rows"):
-        signal = _rule_signal(text, data)
-        if first and signal:            # A1: try once more before asking "what should change?"
-            return [], [f"your table has no rule, but the message says {signal}: read it again; if the planner "
-                        "states a rule there, fill its row; if it is a question, thanks or small talk, answer "
-                        "intent not_a_rule again"], [], [], []
+        if first:                       # A1: one second look before asking "what should change?" (no word signals)
+            return [], ["your table has no rule: read the message again; if the planner states a rule or a change "
+                        "there, fill its row; if it is a question, thanks or small talk, answer intent not_a_rule "
+                        "again"], [], [], []
         return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": files}], [], []
     active = {r.get("id"): r for r in active_rules}
     ops, problems, issues, understood, notes = [], [], [], [], []
@@ -267,10 +370,7 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         action = row.get("action") or "add"
         if action in ("replace", "remove"):
             target = row.get("target")
-            if target not in active:     # A6: the planner's words point at exactly one active rule -> that one
-                target = _match_active(quote or text, active_rules)
-                row = {**row, "target": target} if target else row
-            if target not in active:
+            if target not in active:     # the main reading names the rule; without it we ask (no word guessing)
                 issues.append({"kind": "which_rule", "detail": f"which active rule '{quote}' means",
                                "names": [r for r in active]})
                 continue
@@ -294,30 +394,98 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
                     issues.append({"kind": "unknown_status", "detail": f"row {n} of {match['source']}",
                                    "names": [verdict["because"]] if verdict["because"] else []})
                     continue
-            elif match["source"] not in (verdicts or {}):   # the judge failed for this file: old word filter
-                status = _not_in_force(match, sources, text)
-                if status:
-                    notes.append(f"I left out {line.split(':', 1)[0]} of {match['source']} because it is marked "
-                                 f"'{status}'.")
-                    continue
+            elif match["source"] not in (verdicts or {}):   # the judge failed twice for this file: ask, no word list
+                issues.append({"kind": "unknown_status", "detail": f"the rows of {match['source']}",
+                               "names": [match["source"]]})
+                continue
         if action == "remove":
             ops.append({"op": "remove", "rule_id": row["target"]})
             continue
         if row.get("type") == "unsupported":
-            issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": []})
+            issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": [],
+                           "quote": quote})
             continue
         if row.get("type") == "data_change":
-            problems += [f"{where}: {p}" for p in change_problems(row, quote, name_text or text)]
+            differ = disagreement(row, (times or {}).get(_time_key(row)))
+            if differ:
+                (problems.append(f"{where}: when: {differ['text']}.") if first else
+                 issues.append({"kind": "time_disagree", "detail": differ["text"],
+                                "names": [quote, differ["mine"], differ["theirs"]]}))
+                continue
+            found_problems = change_problems(row, quote, name_text or text)
+            if any("this number is not in the quote" in p for p in found_problems) and number_fn is not None:
+                found_problems = change_problems(row, quote, name_text or text, number_fn(quote))
+            problems += [f"{where}: {p}" for p in found_problems]
             rule, row_issues, names = change_to_rule(row, data)
             understood += names
             for iss in row_issues:
                 (problems.append(f"{where}: {iss['detail']}") if iss["kind"] == "invalid" else issues.append(iss))
             if rule is not None:
+                src_file = row.get("source") if row.get("source") not in (None, "", "message", "original message") \
+                    else None
+                rule["source"] = {"kind": "document" if src_file else "planner", "text": text, "file": src_file,
+                                  "quote": quote}
                 ops.append({"op": "add", "rule": rule})
             continue
-        problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in
-                     number_problems(row, quote)]
-        problems += [f"{where}: {p}" for p in ungrounded_scope(row, sources)]
+        differ = disagreement(row, (times or {}).get(_time_key(row)))
+        if differ and first:
+            problems.append(f"{where}: when: {differ['text']}.")
+            continue
+        if differ:
+            # "as written" = the main reading (it is the planner's own words read as fields); never a loop
+            mine_rule, _, _ = row_to_rule(row, data, text)
+            issues.append({"kind": "time_disagree", "detail": differ["text"],
+                           "names": [quote, differ["mine"], differ["theirs"]],
+                           "rule": mine_rule})
+            continue
+        group = row.get("group") or {}
+        if group.get("said"):           # a group the data has no name for: the group agent decides the members
+            of = "suppliers" if group.get("of") == "suppliers" else "products"
+            res = group_fn(group["said"], of, data) if group_fn else None
+            if res is None:
+                issues.append({"kind": "group_unclear", "detail": f"which {of} '{group['said']}' means",
+                               "names": [group["said"]]})
+                continue
+            gaps, unclear = group_gap_items(of, res["cant_tell"], data, group["said"])
+            if gaps:
+                issues.append({"kind": "group_gap", "detail": f"'{group['said']}'", "names": [group["said"]],
+                               "items": gaps, "row": tbl["rows"][i]})
+                continue
+            if unclear:
+                issues.append({"kind": "group_unclear", "detail": "; ".join(f"{u['name']} ({u['because']})"
+                                                                            for u in unclear),
+                               "names": [group["said"]] + [u["name"] for u in unclear]})
+                continue
+            if not res["in"]:
+                issues.append({"kind": "empty_scope", "detail": f"no {of[:-1]} in the data that is '{group['said']}'",
+                               "names": [group["said"]]})
+                continue
+            key = "supplier_names" if of == "suppliers" else "product_names"
+            table = data["suppliers"] if of == "suppliers" else data["products"]
+            sel = dict(row.get("selector") or {})
+            sel[key] = [table[x]["name"] for x in sorted(res["in"])]
+            row = {**row, "selector": sel, "_code_names": list(row.get("_code_names") or []) + [key]}
+        derived = set(row.get("_derived") or [])
+        missing = [(path, value) for path, value in number_problems(row, quote) if path not in derived]
+        if missing and number_fn is not None:     # numbers in words: a second reading of the quote's numbers
+            also = number_fn(quote)
+            missing = [(path, value) for path, value in number_problems(row, quote, also) if path not in derived]
+        problems += [f"{where}: {path} = {value}: this number is not in the quote" for path, value in missing]
+        if row.get("_translated"):      # names the translator added (the other suppliers): checked in the data
+            problems += [f"{where}: {p}" for p in suppliers_fit(row, data)]
+            made = {"supplier_names"} | set(row.get("_code_names") or [])
+            scope_problems = [p for p in ungrounded_scope({**row, "selector": {
+                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, sources)]
+            problems += [f"{where}: {p}" for p in scope_problems]
+        else:
+            made = set(row.get("_code_names") or [])
+            stated = dict(sources)
+            if action == "replace" and row.get("target") in active:
+                # "Replace the rice and curry paste rule ...": the planner points at the rule, so the names in it
+                # count as said (live ex-16 reword 2: 'Jasmine Rice 1 kg' is in R1, not in the message).
+                stated[f"active rule {row['target']}"] = _rule_names(active[row["target"]], data)
+            problems += [f"{where}: {p}" for p in ungrounded_scope({**row, "selector": {
+                k: v for k, v in (row.get("selector") or {}).items() if k not in made}}, stated)]
         if action == "replace":
             row = _inherit_scope(row, active.get(row.get("target")), data)
         rule, row_issues, names = row_to_rule(row, data, text)
@@ -352,23 +520,32 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         if action == "replace":
             ops += [{"op": "remove", "rule_id": row["target"]}, {"op": "add", "rule": rule}]
             continue
-        # The model says "add", but the planner talks about changing and an active rule of the same kind
-        # covers the same products: ask which, rather than add a rule next to the old one (-0.5 if wrong).
-        # A7: the planner talks about changing, and exactly one active rule of the same type has the same
-        # products, suppliers and warehouses (weeks may differ: "Castorella is closed in weeks 6-7 instead")
-        # -> replace it. Partly overlapping -> ask below.
-        sentence = _sentence_of(quote, text)
-        if _CHANGE_WORDS.search(sentence) and not _ADDITION_WORDS.search(sentence):
-            same = [rid for rid, r in active.items() if _same_scope(rule, r)
-                    and ((r.get("scope") or {}).get("weeks") == rule["scope"].get("weeks")
-                         or _REPLACE_WORDS.search(sentence))]
-            if len(same) == 1:
-                ops += [{"op": "remove", "rule_id": same[0]}, {"op": "add", "rule": rule}]
+        # Replace or add? An active rule of the same kind on overlapping products/suppliers/warehouses (any weeks):
+        # the relation agent reads the planner's message and decides (relation.py). No word patterns.
+        # Replace or keep both? The relation agent reads the planner's message (relation.py). Same products,
+        # suppliers and warehouses: replace -> replace, unclear -> ask. A partial overlap: replace -> ask (replacing
+        # would drop the old rule elsewhere); unclear or both -> add next to it, as written, the stricter binds where
+        # they meet (D7; live 18:40 ex-05 "One more thing: from week 8 on, 35 days in both warehouses").
+        related = [r for r in active.values() if _same_scope(rule, r) or _overlaps(rule, r)]
+        if related and relation_fn is not None:
+            asked = []
+            for r in related:
+                same = _same_scope(rule, r)
+                d = relation_fn(text, rule["description"], r, same)
+                decision = (d or {}).get("decision", "unclear")
+                if decision == "replace" and same:
+                    asked.append(("replace", r["id"]))
+                elif decision == "replace" or (decision == "unclear" and same):
+                    asked.append(("ask", r["id"]))
+            to_ask = [rid for what, rid in asked if what == "ask"]
+            to_replace = [rid for what, rid in asked if what == "replace"]
+            if to_ask or len(to_replace) > 1:
+                issues.append({"kind": "change_or_add", "detail": rule["description"],
+                               "names": to_ask or to_replace, "rule": rule})
                 continue
-        clash = [rid for rid, r in active.items() if _overlaps(rule, r)]
-        if clash and _CHANGE_WORDS.search(sentence):
-            issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
-            continue
+            if to_replace:
+                ops += [{"op": "remove", "rule_id": to_replace[0]}, {"op": "add", "rule": rule}]
+                continue
         ops.append({"op": "add", "rule": rule})
     # Rows the judge says are in force but no rule came from: the extraction skipped them (repairable).
     for fname, rows in (verdicts or {}).items():
@@ -389,6 +566,7 @@ def _pending(text: str, question_text: str, pending: dict | None, files: list[di
     return {"original_text": original, "question": question_text, "options": [],
             "literal_ops": (pending or {}).get("literal_ops") or [], "missing": [],
             "draft_ops": draft_ops or [], "questions_asked": asked,
+            **{k: (pending or {})[k] for k in ("rows", "translate") if (pending or {}).get(k)},
             "files": [str((f or {}).get("name")) for f in files or [] if (f or {}).get("name")]
             or (pending or {}).get("files") or []}
 
@@ -397,12 +575,18 @@ def _ask(text: str, issues: list[dict], pending: dict | None, active_rules: list
          files: list[dict] | None = None, draft_ops: list[dict] | None = None) -> dict:
     q, cause = reply.question(issues, active_rules or [])
     cause.setdefault("evidence", issues[0].get("detail"))     # T8: what the question rests on (for the logs)
-    return {"type": "question", "text": q, "ops": [], "cause": cause,
-            "pending": _pending(text, q, pending, files, draft_ops)}
-
-
-_AS_WRITTEN = re.compile(r"^\W*(please\W+)?(just\W+)?(apply|use|take|keep|go with)\b[^.?!]{0,40}\bas (i |it was |we )?"
-                         r"(wrote|written|stated)\b[^.?!]{0,10}[.!]?\W*$", re.I)
+    pend = _pending(text, q, pending, files, draft_ops)
+    first = issues[0]
+    if first.get("kind") == "time_disagree" and first.get("rule"):
+        pend["literal_ops"] = [{"op": "add", "rule": first["rule"]}]
+    if first.get("kind") == "change_or_add" and first.get("rule"):
+        # "as written" = add the new rule next to the old one; the options are both readings (buttons in the UI)
+        add = [{"op": "add", "rule": first["rule"]}]
+        pend["literal_ops"] = add
+        pend["options"] = [{"label": f"replace {', '.join(first['names'])}",
+                            "ops": [{"op": "remove", "rule_id": rid} for rid in first["names"]] + add},
+                           {"label": "keep both", "ops": add}]
+    return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": pend}
 
 
 def _proposal(ops: list[dict], understood, active_rules, notes, data: dict | None = None) -> dict:
@@ -488,9 +672,6 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if pending:
         drafts = pending.get("draft_ops") or []
         # (1) "Apply the rule exactly as I wrote it." -> the literal reading, no model call, never ask again.
-        if (pending.get("literal_ops") or drafts) and _AS_WRITTEN.search(text):
-            ops = drafts + (pending.get("literal_ops") or [])
-            return {"type": "proposal", "text": reply.proposal(ops, [], active_rules, []), "ops": ops}
     texts, unreadable = read_files(files)
     if unreadable:      # never guess what a file says: ask about it by name (no model call needed)
         bad = unreadable[0]
@@ -506,23 +687,24 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     with ThreadPoolExecutor(max_workers=2) as pool:
         judge = pool.submit(judge_tables, text, sources, min(MODEL_CAP_S, left() - 5), call) \
             if any(is_table(n, t) for n, t in sources.items() if n != "message") else None
-        tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call, pending=pending)
+        tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call, pending=pending,
+                      history=history)
         try:
             verdicts = judge.result() if judge else {}
-        except Exception:               # never let the judge break the message: old filter instead
-            verdicts = {}
+        except Exception:               # the judge failed: one retry, then rows of that table are asked about
+            try:
+                verdicts = judge_tables(text, sources, min(MODEL_CAP_S, left() - 5), call) if judge else {}
+            except Exception:
+                verdicts = {}
 
+    if pending:
+        tbl = _fill_from_gap(tbl, pending, data)
     intent = tbl.get("intent")
     if intent == "withdraw":
         return {"type": "decline", "text": "Understood, nothing changes: no rule was added.", "ops": [],
                 "cause": {"kind": "withdrawn", "mention": []}}
     if intent == "undo":
-        if history:
-            ops = rules.invert_ops(history[-1])
-            return {"type": "proposal", "text": "I will undo the last approved change: " + "; ".join(
-                f"remove {op['rule_id']}" if op["op"] == "remove" else f"restore {op['rule'].get('id')} "
-                f"({op['rule'].get('description')})" for op in ops) + ". Approve to activate.", "ops": ops}
-        return _ask(text, [{"kind": "no_rule", "detail": "nothing to undo", "names": []}], pending, active_rules)
+        return _undo(text, tbl.get("back_to"), history, active_rules, pending)
     drafts, kind = [], "none"
     if pending:                         # a reply to our own question (CONTRACT §3 follow-up order)
         drafts = pending.get("draft_ops") or []
@@ -537,10 +719,50 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
             return _parse(text, files, active_rules, db_path, None, history, call, started)
 
     doubts: list = []
+    times = _time_readings(tbl, text, left, call, sources)
+    group_cache: dict = {}
 
-    def evaluate(t, first=False):
+    def group_fn(said, of, current):
+        """The group agent's members, once per group and data version; None if it can't be used."""
+        key = (said.lower(), of, tuple(sorted((i, str(v.get("country")), str(v.get("category")))
+                                              for t in ("suppliers", "products") for i, v in current[t].items())))
+        if key not in group_cache:
+            try:
+                group_cache[key] = judge_group(said, of, current, min(MODEL_CAP_S, left() - 10), call=call) \
+                    if left() > REPAIR_MIN_S else None
+            except Exception:
+                group_cache[key] = None
+        return group_cache[key]
+
+    relation_cache: dict = {}
+
+    def relation_fn(message, new_description, old, same_scope=True):
+        """The relation agent's decision (cached per pair); None when it can't be used (then unclear)."""
+        key = (new_description, old.get("id"))
+        if key not in relation_cache:
+            try:
+                relation_cache[key] = relation(message, new_description, old, min(MODEL_CAP_S, left() - 10),
+                                               call=call, same_scope=same_scope) if left() > REPAIR_MIN_S else None
+            except Exception:
+                relation_cache[key] = None
+        return relation_cache[key]
+
+    number_cache: dict = {}
+
+    def number_fn(quote):
+        """The numbers a second reading finds in the quote (numbers in words); empty if it can't be used."""
+        if quote not in number_cache:
+            try:
+                number_cache[quote] = set(stated_numbers(quote, min(MODEL_CAP_S, left() - 10), call=call)) \
+                    if left() > REPAIR_MIN_S else set()
+            except Exception:
+                number_cache[quote] = set()
+        return number_cache[quote]
+
+    def evaluate(t, first=False, on=None):
         doubts.clear()
-        return _evaluate(t, sources, text, data, active_rules, deadline, verdicts, name_text, doubts, first)
+        return _evaluate(t, sources, text, on or data, active_rules, deadline, verdicts, name_text, doubts, first,
+                         times, group_fn, relation_fn, number_fn)
 
     ops, problems, issues, understood, notes = evaluate(tbl, first=left() > REPAIR_MIN_S + 10)
     if problems and left() > REPAIR_MIN_S:
@@ -555,7 +777,10 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         # (3)/(4) The rule we asked about is kept exactly like the rules kept aside (re-resolved on the changed
         # data, dropped only if the reply restates or replaces it), whatever else the reply says. Live 14:46: a
         # reply giving the value AND restating the other rule lost the rule we had asked about.
-        if kind != "changed" or ops:
+        # Fix 3 (exam x-407): the rule we asked about stays only when the reply gives a missing value; when the
+        # planner changes the rule ("Then make sure ... in Munich"), their new rule replaces the old reading.
+        gave_value = any(op["op"] == "add" and op["rule"]["type"] == "data_change" for op in ops)
+        if gave_value:
             drafts = drafts + [op for op in pending.get("literal_ops") or [] if op not in drafts]
         # Fix D. Drafts were checked last turn: they stay as they are (re-resolved on changed data). A rule the
         # model re-read from the ORIGINAL message that matches a draft (same type and numbers) is a copy: dropped.
@@ -570,11 +795,66 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                                                                        and _overlaps(op["rule"], d["rule"]))
                                                for op in ops)]
         ops = drafts + ops
+        if pending.get("rows"):         # rules held back by a data gap (a group member): read them again now
+            held_ops, held_problems, held_issues, _, _ = evaluate({"intent": "rules", "rows": pending["rows"],
+                                                                   "targets": []}, on=changed_data)
+            if not held_problems and not held_issues:
+                ops = ops + [op for op in held_ops if not any(_same_rule(op, o) for o in ops)]
+            else:
+                notes = notes + ["I couldn't finish the rule held back by the missing value yet: "
+                                 + "; ".join(r.get("quote", "") for r in pending["rows"])]
+        if pending.get("translate"):    # a rule we could only express once a data fact is known: express it now
+            found = _translated(pending.get("original_text") or text, pending["translate"], sources, changed_data,
+                                active_rules, deadline, verdicts, name_text, left, call)
+            ops = ops + (found.get("ops") or [])
+            if not found.get("ops"):
+                notes = notes + ["I couldn't express this rule yet: " + "; ".join(pending["translate"])]
         ops = sorted(ops, key=lambda op: not (op["op"] == "add" and op["rule"]["type"] == "data_change"))
+        # A kept rule that still can't be finished on the corrected data (its old reading only made sense with the
+        # gap): read the ORIGINAL message again, with the reply's data changes as if approved (live 18:50, ex-11
+        # reword 3: "all other products" selected nothing). Rules the reply restated are not added twice.
+        changes = [op for op in ops if op["op"] == "add" and op["rule"]["type"] == "data_change"]
+        broken = [op for op in ops if op["op"] == "add" and op["rule"]["type"] != "data_change"
+                  and _invalid(op["rule"], changed_data)]
+        if changes and broken and pending.get("original_text") and left() > REPAIR_MIN_S + 10:
+            temp = [{**op["rule"], "id": f"D{i + 1}"} for i, op in enumerate(changes)]
+            again = _parse(pending["original_text"], files, active_rules + temp, db_path, None, history, call,
+                           started)
+            if again.get("type") == "proposal":
+                fresh = [op for op in again["ops"] if op["op"] == "add" and op["rule"]["type"] != "data_change"]
+                kept = [op for op in ops if op not in broken]
+                fresh = [op for op in fresh if not any(_same_kind_numbers(op, k) for k in kept)]
+                ops = kept + fresh
     elif pending and (pending.get("questions_asked") or 0) >= 2 and (pending.get("literal_ops") or drafts):
         # The planner answers at most two questions per turn: never a third one, take the literal reading.
         return _proposal(drafts + (pending.get("literal_ops") or []), understood, active_rules, notes)
 
+    translated_here = False
+    # Translator (step 2): a rule that fits no type directly gets one try with the existing building blocks.
+    unsupported = [i for i in issues if i["kind"] == "unsupported" and i.get("quote")]
+    if unsupported and not problems and left() > REPAIR_MIN_S:
+        data_now = rules.apply_rule_changes(data, [op["rule"] for op in ops if op["op"] == "add"
+                                                   and op["rule"]["type"] == "data_change"])
+        found = _translated(text, [i["quote"] for i in unsupported], sources, data_now, active_rules, deadline,
+                            verdicts, name_text, left, call)
+        translated_here = True
+        if found.get("gaps"):
+            g_text, cause, missing = gap_answer(found["gaps"])
+            keep = drafts + ops
+            return {"type": "data_gap", "text": g_text, "ops": [], "cause": cause,
+                    "pending": {**_pending(text, g_text, pending, files, keep), "missing": missing,
+                                "translate": [i["quote"] for i in unsupported]}}
+        if found.get("ops") is not None:
+            ops = ops + found["ops"]
+            if pending:                 # a reply turn: the rules kept aside go with it (the reply branch was skipped)
+                ops = [d for d in drafts if not any(_same_rule(d, o) for o in ops)] + ops
+            issues = [i for i in issues if i not in unsupported] + found["issues"]
+            problems = problems + found["problems"]
+            understood = understood + found["understood"]
+            notes = notes + found["notes"]
+        elif found.get("cannot"):
+            for i in unsupported:
+                i["detail"] = f"{i['detail']} ({found['cannot']})"
     if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not ops:
         d, cause = reply.decline(issues)
         return {"type": "decline", "text": d, "ops": [], "cause": cause}
@@ -586,6 +866,12 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         issues = []
     # A batch: ask only about the unclear part, keep the clear rules for the proposal that answers the question.
     keep = drafts + ops
+    group_gaps = [i for i in issues if i["kind"] == "group_gap"]
+    if group_gaps:      # a group member can't be decided because a data value is missing: data_gap, never guess
+        g_text, cause, missing = gap_answer([it for g in group_gaps for it in g["items"]])
+        return {"type": "data_gap", "text": g_text, "ops": [], "cause": cause,
+                "pending": {**_pending(text, g_text, pending, files, keep), "missing": missing,
+                            "rows": [g["row"] for g in group_gaps]}}
     new = [i for i in issues if i["kind"] == "new_supplier"]
     if new:     # A3 -> T1: a supplier the data doesn't have: ask for what we'd need to plan with it
         g_text, cause, missing = gap_answer([new_supplier_gap(new[0]["names"][0])])
@@ -597,6 +883,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if problems:
         return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending, files=files,
                     draft_ops=keep)
+    found = _document_values(text, ops, data, pending, files, left, call, notes)
+    if found is not None:
+        if found.get("ask"):
+            return found["ask"]
+        ops, notes = found["ops"], found["notes"]
     careful = _careful(text, ops, active_rules, data, doubts, db_path, pending, files, left, call)
     if careful is not None:
         return careful

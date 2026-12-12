@@ -155,3 +155,19 @@ def test_no_false_alarms_on_fixture_proposals(case, turn):
     for op in turns[turn]["ops"]:
         if op.get("op") == "add":
             assert G.gaps_for(op["rule"], data, known) == [], (case, turn, op["rule"]["description"])
+
+
+def _ban(weeks):
+    return {"type": "line_max", "scope": {"suppliers": [2], "products": [21], "warehouses": None, "weeks": weeks,
+            "selector": {"supplier_names": ["Brenkhof Produktion"], "product_names": ["Body Lotion 250 ml"]}},
+            "params": {"max_units": 0}}
+
+
+def test_a_ban_to_the_end_of_the_plan_needs_the_other_lane():
+    # live x-311 (invented here): from week 3 on, no Body Lotion from Brenkhof -> only Wiszelka, no lead time
+    items = G.gaps_for(_ban(list(range(3, 14))), DATA, G.known_gaps(DATA))
+    assert items and items[0]["name"] == "Wiszelka Partners → Body Lotion 250 ml"
+
+
+def test_a_temporary_ban_does_not_need_the_other_lane():
+    assert G.gaps_for(_ban([3, 4, 5]), DATA, G.known_gaps(DATA)) == []

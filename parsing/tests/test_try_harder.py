@@ -38,13 +38,13 @@ def test_a1_no_rule_but_a_number_looks_again():
     seen = []
     out = parse(msg, [], [], DB, _call=fake(_table([], intent="not_a_rule"), _table([row]), seen=seen))
     assert out["type"] == "proposal" and adds(out)[0]["params"]["days"] == 20
-    assert "the number 20" in seen[1][-1]["content"]
+    assert "read the message again" in seen[1][-1]["content"]
 
 
-def test_a1_small_talk_does_not_look_again():
+def test_a1_small_talk_stays_no_rule_after_the_second_look():
     seen = []
     out = parse("Thanks, that's all for today!", [], [], DB, _call=fake(_table([], intent="not_a_rule"), seen=seen))
-    assert out["type"] == "question" and len(seen) == 1
+    assert out["type"] == "question" and len(seen) == 2       # one second look, no word signals
 
 
 def test_a3_typo_gets_the_closest_names_and_a_second_look():
@@ -97,11 +97,14 @@ LOTAVANA = _active(_row("line_max", "no orders from Lotavana in week 4", selecto
 SNACKS = _active(_row("stock_min", "20 days for snacks", selector={"category": ["Snacks"]}, params={"days": 20}), "R2")
 
 
-def test_a6_code_finds_the_rule_meant():
-    row = _row("line_max", "Drop the Lotavana block", action="remove", target=None)
-    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB,
-                _call=fake(_table([row], targets=[])))
+def test_a6_the_reading_names_the_rule_meant():
+    # the model names the target from the active rules it sees; code no longer guesses by shared words
+    row = _row("line_max", "Drop the Lotavana block", action="remove", target="R1")
+    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB, _call=fake(_table([row], targets=["R1"])))
     assert out["type"] == "proposal" and out["ops"] == [{"op": "remove", "rule_id": "R1"}]
+    row = _row("line_max", "Drop the Lotavana block", action="remove", target=None)
+    out = parse("Drop the Lotavana block.", [], [LOTAVANA, SNACKS], DB, _call=fake(_table([row])))
+    assert out["type"] == "question"
 
 
 def test_a6_two_equally_likely_rules_still_ask():
@@ -111,7 +114,8 @@ def test_a6_two_equally_likely_rules_still_ask():
     assert out["type"] == "question"
 
 
-def test_a7_change_of_plan_same_scope_replaces():
+def test_a7_change_of_plan_same_scope_replaces(relation_says):
+    relation_says("replace")
     closed = _active(_row("line_max", "Castorella closed in weeks 2 to 4",
                           selector={"supplier_names": ["Castorella Alimentos"]},
                           when={"mode": "during", "from_week": 2, "to_week": 4}, params={"max_units": 0}), "R1")
@@ -121,3 +125,53 @@ def test_a7_change_of_plan_same_scope_replaces():
     out = parse(msg, [], [closed], DB, _call=fake(_table([row])))
     assert out["type"] == "proposal"
     assert out["ops"][0] == {"op": "remove", "rule_id": "R1"} and adds(out)[0]["scope"]["weeks"] == [6, 7]
+
+
+def test_relation_unclear_asks_naming_the_active_rule(relation_says):
+    relation_says("unclear")
+    closed = _active(_row("line_max", "Castorella closed in weeks 2 to 4",
+                          selector={"supplier_names": ["Castorella Alimentos"]},
+                          when={"mode": "during", "from_week": 2, "to_week": 4}, params={"max_units": 0}), "R1")
+    row = _row("line_max", "Castorella is closed in weeks 6 and 7", selector={"supplier_names": ["Castorella Alimentos"]},
+               when={"mode": "during", "weeks": [6, 7]}, params={"max_units": 0})
+    out = parse("Castorella is closed in weeks 6 and 7.", [], [closed], DB, _call=fake(_table([row])))
+    assert out["type"] == "question" and "R1" in out["text"]
+
+
+def test_relation_agent_output_is_checked():
+    import pytest
+    from parsing.deps import llm
+    from parsing.relation import relation
+    with pytest.raises(llm.LLMError):
+        relation("m", "new", {"id": "R1", "description": "old"}, 10, call=lambda *a, **k: Result({"decision": "maybe"}))
+    got = relation("m", "new", {"id": "R1", "description": "old"}, 10,
+                   call=lambda *a, **k: Result({"decision": "both", "because": "either"}))
+    assert got["decision"] == "both"
+
+
+def test_a_partial_overlap_is_added_next_to_the_old_rule(relation_says):
+    # live ex-05 (invented wording): a new rule for other weeks and both warehouses next to a Hamburg rule
+    relation_says("unclear")             # partial overlap + unclear -> add as written (the stricter binds)
+    hh = _active(_row("stock_min", "drinks 20 days in Hamburg", selector={"category": ["Drinks"],
+                      "warehouse_names": ["Hamburg"]}, params={"days": 20}), "R1")
+    row = _row("stock_min", "from week 6 drinks need 30 days in both warehouses", selector={"category": ["Drinks"]},
+               when={"mode": "during", "from_week": 6}, params={"days": 30})
+    out = parse("Also, from week 6 drinks need 30 days in both warehouses.", [], [hh], DB, _call=fake(_table([row])))
+    assert out["type"] == "proposal" and [op["op"] for op in out["ops"]] == ["add"]
+    assert "R1" in out["text"] and "stricter" in out["text"]
+
+
+def test_replace_or_both_question_saves_both_answers(relation_says):
+    relation_says("unclear")
+    closed = _active(_row("line_max", "Castorella closed in weeks 2 to 4",
+                          selector={"supplier_names": ["Castorella Alimentos"]},
+                          when={"mode": "during", "from_week": 2, "to_week": 4}, params={"max_units": 0}), "R1")
+    row = _row("line_max", "Castorella is closed in weeks 6 and 7", selector={"supplier_names": ["Castorella Alimentos"]},
+               when={"mode": "during", "weeks": [6, 7]}, params={"max_units": 0})
+    out = parse("Castorella is closed in weeks 6 and 7.", [], [closed], DB, _call=fake(_table([row])))
+    p = out["pending"]
+    assert out["type"] == "question" and p["literal_ops"][0]["op"] == "add"
+    assert [o["label"] for o in p["options"]] == ["replace R1", "keep both"]
+    again = parse("Apply the rule exactly as I wrote it.", [], [closed], DB, pending=p,
+                  _call=fake(_table([], reply="as_written")))
+    assert again["type"] == "proposal" and [op["op"] for op in again["ops"]] == ["add"]
