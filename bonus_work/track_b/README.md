@@ -64,7 +64,7 @@ week it touches; "accept no orders" / "closed" = order weeks, `docs/RULE_MANUAL.
 | `news.py` | Risk = exposure (our products / raw material / retailers) × origin (a supplier's country) × impact (less supply, prices) × timing (inside weeks 1–13?). Adds the basic plan's exposure in units. |
 | `inquiries.py` | Drafts per supplier: exposed / current seller / possible new source. |
 | `replies.py` | Sentence-by-sentence reader with a product context ("this product"); patterns for caps, prices, percentages, pack sizes, closures, new-product offers, first order week, confirmations, "we do not make", out-of-plan statements. |
-| `llm.py` | Optional OpenAI path (urllib, no new dependency), validated and with fallback. |
+| `track_b_llm.py` | Optional OpenAI path (named so it never clashes with service/llm.py) (urllib, no new dependency), validated and with fallback. |
 | `pipeline.py` | Runs it all; adds `impact` per proposal by grading the basic plan with the kit's checker (`rules.check_plan`). |
 
 Service: `GET /bonus/b` (the whole result) and `POST /bonus/b/propose {"id": "B5"}` (makes it the open proposal; the

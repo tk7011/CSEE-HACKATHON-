@@ -223,7 +223,7 @@ def drop_noise(items: list[dict], emap: dict | None = None, rules: dict | None =
 
 def assess(items: list[dict], world: World, use_llm: bool = False) -> list[dict]:
     """news.assess on each found item (title + snippet), best first; the OpenAI judge only adds when a key is set."""
-    import llm
+    import track_b_llm as llm
     order = {"high": 0, "watch": 1, "none": 2}
     out = []
     for i, it in enumerate(items):

@@ -2,7 +2,7 @@
 
     python bonus_work/track_b/eval_replies.py                     # offline reader (replies.py), no key
     python bonus_work/track_b/eval_replies.py --reader parser     # the real parser (parsing.parse), needs OPENAI_API_KEY
-    python bonus_work/track_b/eval_replies.py --reader llm        # track B's own OpenAI path (llm.py), needs the key
+    python bonus_work/track_b/eval_replies.py --reader llm        # track B's own OpenAI path (track_b_llm.py), needs the key
     python bonus_work/track_b/eval_replies.py --show r07,r22      # print what was read for some replies
 
 A reply is right when the reader finds exactly the expected rules (no more, no fewer), asks when a question is
@@ -64,7 +64,7 @@ def read_offline(item: dict, world) -> dict:
 
 
 def read_llm(item: dict, world) -> dict:
-    import llm
+    import track_b_llm as llm
     sid = world.supplier_of_reply(item["sender"])
     res = llm.read_reply(_doc(item), world, sid)
     props = [f for f in res["findings"] if f["ops"]]
