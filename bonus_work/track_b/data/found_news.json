@@ -1,0 +1,2392 @@
+{
+ "searched_at": "2026-12-12T15:51:58+00:00",
+ "source": "rss",
+ "days": 14,
+ "queries": [
+  {
+   "q": "surfactant prices",
+   "why": "surfactants is in products worth 54,346 EUR of the plan",
+   "weight": 27172.77
+  },
+  {
+   "q": "olive Spain",
+   "why": "we buy products made of olives from Spain",
+   "weight": 20543.6
+  },
+  {
+   "q": "palm oil prices",
+   "why": "vegetable oil is in products worth 36,094 EUR of the plan",
+   "weight": 18047.17
+  },
+  {
+   "q": "palm oil Germany",
+   "why": "we buy products made of vegetable oil from Germany",
+   "weight": 16944.2
+  },
+  {
+   "q": "nut prices",
+   "why": "nuts is in products worth 33,122 EUR of the plan",
+   "weight": 16561.25
+  },
+  {
+   "q": "container rates Europe",
+   "why": "goods from Thailand come by sea freight from Asia",
+   "weight": 16092.75
+  },
+  {
+   "q": "rice Thailand",
+   "why": "we buy products made of rice from Thailand",
+   "weight": 13604.4
+  },
+  {
+   "q": "nut Poland",
+   "why": "we buy products made of nuts from Poland",
+   "weight": 12804.1
+  },
+  {
+   "q": "fragrance prices",
+   "why": "fragrance is in products worth 25,135 EUR of the plan",
+   "weight": 12567.58
+  },
+  {
+   "q": "coconut Thailand",
+   "why": "we buy products made of coconut from Thailand",
+   "weight": 12101.5
+  },
+  {
+   "q": "oat Germany",
+   "why": "we buy products made of oats from Germany",
+   "weight": 11381.25
+  },
+  {
+   "q": "coffee Germany",
+   "why": "we buy products made of coffee from Germany",
+   "weight": 8437.5
+  }
+ ],
+ "fetched": 87,
+ "kept": 68,
+ "errors": [
+  "oat Germany: HTTP Error 429: Too Many Requests"
+ ],
+ "news": [
+  {
+   "file": "found-14",
+   "title": "Heat and drought threaten to cut Tunisia’s olive oil output by 40%",
+   "source": "The Mighty 790 KFGO",
+   "date": "2026-12-10",
+   "level": "watch",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "less supply: drought",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Watch: Heat and drought threaten to cut Tunisia’s olive oil output by 40%. It concerns Olive Oil 500 ml, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [],
+   "exposure": {
+    "17": {
+     "demand_13w": 9448,
+     "basic_plan_units": 4466,
+     "units_from_exposed_suppliers": 0,
+     "sellers": [
+      "Castorella Alimentos"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxONXd3NTM0Sm55QS1kbWV1MlgzQnlVTF9WQ3JSQ1pyaXpKZmFSbnNyTmJQemtoZ2ZSdjhGZmFHelExQzFpcDVZSEkwckhhd0Z2MGVXYlc1QlNyUGtOeFdxdVcwVU1VcGstaW4zc1BYSE8zUHpXWnV3N0s1RVNXWlFnOWdNZjQ3YTc4Y3BUQTN5UFo1VmJHbktoOQ?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-15",
+   "title": "Olive oil consumption in Spain falls despite lower prices, University of Jaén says",
+   "source": "eComercio Agrario",
+   "date": "2026-12-04",
+   "level": "watch",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [
+    "Spain"
+   ],
+   "exposed_lanes": [
+    [
+     6,
+     17
+    ]
+   ],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "hits the country of our supplier(s) Castorella Alimentos (Spain)",
+    "price pressure",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Watch: Olive oil consumption in Spain falls despite lower prices, University of Jaén says. It concerns Olive Oil 500 ml, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [],
+   "exposure": {
+    "17": {
+     "demand_13w": 9448,
+     "basic_plan_units": 4466,
+     "units_from_exposed_suppliers": 4466,
+     "sellers": [
+      "Castorella Alimentos"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxNT0JFTDV5UEl3UnJLNWk2Z0FmY2wxT0VQVFdhZ00wOGJZRzhROUxRQk5SUTcza2hfQ1NiaG40Q0ZEdkRhQ19MUC1DQVZsQlRVLTlKblRmVHBXYXhtaFdyQmNWdE55VmZicTgzWTBuMTJiV2lJZ3pJT09DeUgyWV9iZ1JCcnBGMXBLTmlRODNSRmZDUE1yQjBPbnVleG9sbkEwb19FXy0yMHZ4a0piemhBQ1MtSEQ?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-17",
+   "title": "Palm Oil Price Heads for Worst Monthly Drop Since April 2025",
+   "source": "Bloomberg",
+   "date": "2026-11-29",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Palm Oil Price Heads for Worst Monthly Drop Since April 2025 -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Palm Oil Price Heads for Worst Monthly Drop Since April 2025.\""
+   ],
+   "summary": "Watch (indirect): Palm Oil Price Heads for Worst Monthly Drop Since April 2025. It names none of our products, but it touches an input of them (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Palm Oil Price Heads for Worst Monthly Drop Since April 2025.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOTkdmQnRGV0xpYUp4a1hBd0VGaHYyT3hNY1hMSk8xM3BYaUp0aURuVzBmVDhFVURKNHlwVWZ2Z0Y4eURDRFpkTnpmSnRfMUt1NnRJQ0U0VFZmbFQ5bUdoYXZHMXplYTZKVVNfVUZDUzE4bnN4RElwSzZ5UFA2ZzlRME9DanhOaUg2eDRpcTY5YnVkMWFaOXNZeFRCZkRoTTNBVFNTQ1ZxTzgxcmdyTW5BZQ?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-18",
+   "title": "Southeast Asian Oversupply Pushes US Palm Oil Prices Lower as Importers Turn Cautious",
+   "source": "ChemAnalyst",
+   "date": "2026-12-10",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Southeast Asian Oversupply Pushes US Palm Oil Prices Lower as Importers Turn Cautious -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Southeast Asian Oversupply Pushes US Palm Oil Prices Lower as Importers Turn Cautious.\""
+   ],
+   "summary": "Watch (indirect): Southeast Asian Oversupply Pushes US Palm Oil Prices Lower as Importers Turn Cautious. It names none of our products, but it touches an input of them (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Southeast Asian Oversupply Pushes US Palm Oil Prices Lower as Importers Turn Cautious.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOdm1KSjRpNTM1ckk3UXZ6Sk9WUmF5Y0t2MVNMdkNxZS1HT3g0Y1FuSkdQZ0oxZXlJeVllZG41MkZRWUxHdFVnajVqS0EzMzV2UUpSZFVCZkhzVkxrbnVxN3luZnc5SlNSTGwtR3BqZ1ZXS2VkbWZKdGRLbVByVHl2VmltNmhkaTU4UGpNS0JBMzJWZWtxSkR1MVRCd1VBdTJ4dW53NGU4cWNoYkY5WkRteg?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-19",
+   "title": "COMMODITIES 2027: Palm oil market heads into 2027 balancing overflowing tanks with tight supply",
+   "source": "S&P Global",
+   "date": "2026-12-09",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "less supply: tight",
+    "timing: no date given: treated as now",
+    "indirect: COMMODITIES 2027: Palm oil market heads into 2027 balancing overflowing tanks with tight supply -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"COMMODITIES 2027: Palm oil market heads into 2027 balancing overflowing tanks with tight supply.\""
+   ],
+   "summary": "Watch (indirect): COMMODITIES 2027: Palm oil market heads into 2027 balancing overflowing tanks with tight supply. It names none of our products, but it touches an input of them (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "COMMODITIES 2027: Palm oil market heads into 2027 balancing overflowing tanks with tight supply.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMihAJBVV95cUxQYlRRRXZSSzFmQUthTkdpbjVsQTVMbTVrNk5rbXZxaDNtdzl2MmNxMTJ0VjVwOHZtNkNCc19HSmZmSzhOVVFqa1NCcXhXTHQ2eU5iQVJTcHpzWENyOHB1M1Raak9kaWNlQU9jX2o4T0x3bUZhLTlqYk9TVlpGeERRb3NBZThuLXA5eU1HQ2k1cG1TZHlrRkRtcGllbTJrdFRiZm1RQi1GSWphcXR6M2IwMXVtOUVqOUhwaFJCR1NGcVVrcWxVcjhRdkpuTTdTUDVYM1FQSnB4WE03TndZaFYzYVNOVEE3UUNwNjE5bXdNZFZwSkpvellkVS12bG5PQTRfUTNWWA?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-21",
+   "title": "Malaysian palm oil prices continue to decline amid record stocks",
+   "source": "УкрАгроКонсалт",
+   "date": "2026-12-11",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Malaysian palm oil prices continue to decline amid record stocks -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Malaysian palm oil prices continue to decline amid record stocks.\""
+   ],
+   "summary": "Watch (indirect): Malaysian palm oil prices continue to decline amid record stocks. It names none of our products, but it touches an input of them (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Malaysian palm oil prices continue to decline amid record stocks.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxPTnR5SS1JVERYZUFIMU5IX0p6WjhCSS03TTZGQzFPemdxdnU5eVIzN0t1bEtFM1ZubGM2eVFhR25nVTJod2JiRWw1czA0Yl93R25DOTJBVGYzR3J2dVNzcGx5b2pTYVpKQ1ljVzBTZTBHTURlZFRDeGFwQVBYd2NKbTE0ZTdla2I2N25RMnFGRnhLTVl1NThWdWVMNXo2RW5KRFE?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-22",
+   "title": "Palm Oil Prices Fall in Malaysia, 10 Dec 2026",
+   "source": "CMB News",
+   "date": "2026-12-10",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Palm Oil Prices Fall in Malaysia, 10 Dec 2026 -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Palm Oil Prices Fall in Malaysia, 10 Dec 2026.\""
+   ],
+   "summary": "Watch (indirect): Palm Oil Prices Fall in Malaysia, 10 Dec 2026. It names none of our products, but it touches an input of them (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Palm Oil Prices Fall in Malaysia, 10 Dec 2026.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOcDktSWVGU2NLSDA5aEVJS1h2eThzT1dwM2p5OGpQdk0xck9YUGRZTm1DRU1peHRsanhCWGRPY1FPa3NNUmw3NWhfUU84b05Mc1gyUGZrTWVVd0JDbmxQVG44WDV5NVFma01qWkNEQm9JUWVKc2lYNjUya1R6d2Nqbk5HbC1KOVhHa0tpNXgxNlIwbElUNVVmWlVDM05MX1hlTlFpSkZUbw?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-33",
+   "title": "Tanzanian Cashew Auctions Open With High Raw Nut Prices",
+   "source": "Produce Report",
+   "date": "2026-12-01",
+   "level": "watch",
+   "products": [
+    4
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cashew Mix 200 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Tanzanian Cashew Auctions Open With High Raw Nut Prices -> nuts (ingredient) -> Peanut Butter 350 g. Evidence: \"Tanzanian Cashew Auctions Open With High Raw Nut Prices.\""
+   ],
+   "summary": "Watch: Tanzanian Cashew Auctions Open With High Raw Nut Prices. It concerns Cashew Mix 200 g, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      16
+     ],
+     "sentence": "Tanzanian Cashew Auctions Open With High Raw Nut Prices.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {
+    "4": {
+     "demand_13w": 10914,
+     "basic_plan_units": 5976,
+     "units_from_exposed_suppliers": 0,
+     "sellers": [
+      "Mekoralis Trading"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxNalk1dlJFS0R0WjFTaHBacTdTUTVSRUZNVTljUlpFNjZkd1I3ZzF5Z01sdFoxS1dqeXY0cmliOV9BcDFhM3lPdmp4eGdzT182bTBrVF9iWF9wMDFyVGlnd2g0VVl5QUJsb2hyd05FQmM2dmdDbW1JbU50XzRpVVRhNFRONjFEMUxHOURTVllaal9ydw?oc=5",
+   "query": "nut prices",
+   "found": true
+  },
+  {
+   "file": "found-35",
+   "title": "Cashew Prices Rise in Vietnam, 12 Dec 2026: EUR 7.30/kg FOB",
+   "source": "CMB News",
+   "date": "2026-12-12",
+   "level": "watch",
+   "products": [
+    4
+   ],
+   "retailers": [],
+   "countries": [
+    "Vietnam"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cashew Mix 200 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Cashew Prices Rise in Vietnam, 12 Dec 2026: EUR 7.30/kg FOB -> nuts (ingredient) -> Peanut Butter 350 g. Evidence: \"Cashew Prices Rise in Vietnam, 12 Dec 2026: EUR 7.30/kg FOB.\""
+   ],
+   "summary": "Watch: Cashew Prices Rise in Vietnam, 12 Dec 2026: EUR 7.30/kg FOB. It concerns Cashew Mix 200 g, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      16
+     ],
+     "sentence": "Cashew Prices Rise in Vietnam, 12 Dec 2026: EUR 7.30/kg FOB.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {
+    "4": {
+     "demand_13w": 10914,
+     "basic_plan_units": 5976,
+     "units_from_exposed_suppliers": 0,
+     "sellers": [
+      "Mekoralis Trading"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxNN1NUN1ZzYzF6RWwxVzNvUy1FdEFhY2w1OU9fQVdseFd6S09EYU1uMTBBR2RmWVNSeUp5WkpJYUZFWnAzeUxqa01kM1lZNUhVZXJIcGJFZm1pRElIZTlNdVhmdU1TNFZrQ2RTaXl5R3BVS3VQSE1sU1NrN05BMHYzVEFFQXFJaWdmQTRSM3Bn?oc=5",
+   "query": "nut prices",
+   "found": true
+  },
+  {
+   "file": "found-39",
+   "title": "Cashew Prices Steady in India and Vietnam, 11 Dec 2026: EUR 7.25/kg FOB",
+   "source": "CMB News",
+   "date": "2026-12-11",
+   "level": "watch",
+   "products": [
+    4
+   ],
+   "retailers": [],
+   "countries": [
+    "Vietnam"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cashew Mix 200 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Cashew Prices Steady in India and Vietnam, 11 Dec 2026: EUR 7.25/kg FOB -> nuts (ingredient) -> Peanut Butter 350 g. Evidence: \"Cashew Prices Steady in India and Vietnam, 11 Dec 2026: EUR 7.25/kg FOB.\""
+   ],
+   "summary": "Watch: Cashew Prices Steady in India and Vietnam, 11 Dec 2026: EUR 7.25/kg FOB. It concerns Cashew Mix 200 g, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      16
+     ],
+     "sentence": "Cashew Prices Steady in India and Vietnam, 11 Dec 2026: EUR 7.25/kg FOB.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {
+    "4": {
+     "demand_13w": 10914,
+     "basic_plan_units": 5976,
+     "units_from_exposed_suppliers": 0,
+     "sellers": [
+      "Mekoralis Trading"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxNNmJBbWFQZ2RsWWxBVlk4YlFzQVVNNlBYSGxMRXJVTGxESFAyOFZ3SGc3S0VuNWY1bVZlbkhZTm12MndXTUZCSkw4aVFoeUpkZjhxUmZHbDY3cGFjbFRsN0laaXNaZDg3ejNUMXVxQmRjWHByM2xvSGg0MmZQNmNwSkFlWm1rb1JzQVRSM0lpb1Y2QjMwVGc?oc=5",
+   "query": "nut prices",
+   "found": true
+  },
+  {
+   "file": "found-42",
+   "title": "Gap narrows between US and European spot container rates",
+   "source": "Lloyd's List",
+   "date": "2026-12-11",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Gap narrows between US and European spot container rates -> sea freight from Asia (transport route) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g and 7 more. Evidence: \"Gap narrows between US and European spot container rates.\""
+   ],
+   "summary": "Watch (indirect): Gap narrows between US and European spot container rates. It names none of our products, but it touches an input of them (sea freight from Asia -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "sea freight from Asia",
+     "products": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      13,
+      14,
+      15,
+      19,
+      20
+     ],
+     "sentence": "Gap narrows between US and European spot container rates.",
+     "via": "transport route"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPbDNZOVlqckI1MXBBUEhkeFlwU0RHY1hval9CbkM3aS1KYUsyLWl5ZklsbldMWEhVMjBkMThrNUdoZkVDd0NlamlSWGotRXZWcDg5QzVTU3dxbjI1enhoc3VldHNGUFl4QXdQWVplMENQd0N5QnpZc1pYdEY0NnB6Z3haemFLeUVlZ05ucGlPRGJ0MkpoZFNPQw?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-45",
+   "title": "Container freight rates rebound as Asia-Europe spot rates surge",
+   "source": "Container News",
+   "date": "2026-12-07",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Container freight rates rebound as Asia-Europe spot rates surge -> sea freight from Asia (transport route) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g and 7 more. Evidence: \"Container freight rates rebound as Asia-Europe spot rates surge.\""
+   ],
+   "summary": "Watch (indirect): Container freight rates rebound as Asia-Europe spot rates surge. It names none of our products, but it touches an input of them (sea freight from Asia -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "sea freight from Asia",
+     "products": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      13,
+      14,
+      15,
+      19,
+      20
+     ],
+     "sentence": "Container freight rates rebound as Asia-Europe spot rates surge.",
+     "via": "transport route"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxQVElTVFhpdGtHNHJmMVdWejlUaTJ1RzZyZUU4OC0yOV9YVUZydnlGbC1kbUd4S3pRTjY2dVFSU2R1bmFrVm1YaDcyWWtIODZFVmpaY2x1SEpRWHNhMnpaZTBodG5DaHg4dEk2YWJKaldZcGF0WG91QkhGUW9DWnhMVDk1NV9RM25UdUowYnctYW40UjdpTWc?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-46",
+   "title": "Container Freight Rates Flat as U.S. Route Falls and Europe Rises",
+   "source": "조선일보",
+   "date": "2026-12-09",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Container Freight Rates Flat as U.S. Route Falls and Europe Rises -> sea freight from Asia (transport route) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g and 7 more. Evidence: \"Container Freight Rates Flat as U.S.\""
+   ],
+   "summary": "Watch (indirect): Container Freight Rates Flat as U.S. Route Falls and Europe Rises. It names none of our products, but it touches an input of them (sea freight from Asia -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "sea freight from Asia",
+     "products": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      13,
+      14,
+      15,
+      19,
+      20
+     ],
+     "sentence": "Container Freight Rates Flat as U.S.",
+     "via": "transport route"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxON19nRTB6cjE4cFoxRnFvYTZWTnVDVHlzTkN1VG9Gd2hfQU5zQVNsVF9UOGFVa01CNy1FTVBYa3JvZ1AxVng0Sl8tVFRPQjhKaGp3ZkVEa1dDTllualh0eDI1Y1ZqdHdlU1dDdHNnTkxxaU1ibEsxOTdKR0Z6Mk5jOUEtd1hmMVpS?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-47",
+   "title": "Global container freight rates surge 7% as Asia-Europe shipping costs climb",
+   "source": "Interior Daily",
+   "date": "2026-12-04",
+   "level": "watch",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Global container freight rates surge 7% as Asia-Europe shipping costs climb -> sea freight from Asia (transport route) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g and 7 more. Evidence: \"Global container freight rates surge 7% as Asia-Europe shipping costs climb.\""
+   ],
+   "summary": "Watch (indirect): Global container freight rates surge 7% as Asia-Europe shipping costs climb. It names none of our products, but it touches an input of them (sea freight from Asia -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Banana Chips 120 g ...). Prices may move; no number to plan with yet, so no rule. Ask the suppliers.",
+   "indirect": [
+    {
+     "input": "sea freight from Asia",
+     "products": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      13,
+      14,
+      15,
+      19,
+      20
+     ],
+     "sentence": "Global container freight rates surge 7% as Asia-Europe shipping costs climb.",
+     "via": "transport route"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxNdm1mVUQzX0lwUFlHY0dSdW8wRVZiUk0zNHhDbldoM3dNS1EtUGtYZ2NXRmpsWjl6dXplOGJPTjZIVnBIMnE0bTBuV1ROWGFsZmFsbElvU2NLa3lpY084VE1JQ3cyaFE1Yy15UkpCaFppRU9OZ1V1azJqX0txWm5oM0t4dEFYUUpoVVFLcjV3emQxajFIWjJvWlQtaV9ibHozcmRvTzkwNER6TFZsWE1kYlFIZ0wxZE50Nl9pTFNB?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-56",
+   "title": "Rice Price Asia, 5 Dec 2026: High on Tight Supply",
+   "source": "CMB News",
+   "date": "2026-12-05",
+   "level": "watch",
+   "products": [
+    3
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Rice Crackers 150 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "less supply: tight",
+    "price pressure",
+    "timing: no date given: treated as now",
+    "indirect: Rice Price Asia, 5 Dec 2026: High on Tight Supply -> rice (ingredient) -> Jasmine Rice 1 kg. Evidence: \"Rice Price Asia, 5 Dec 2026: High on Tight Supply.\""
+   ],
+   "summary": "Watch: Rice Price Asia, 5 Dec 2026: High on Tight Supply. It concerns Rice Crackers 150 g, but no date given: treated as now. No rule for this plan; keep an eye on it.",
+   "indirect": [
+    {
+     "input": "rice",
+     "products": [
+      13
+     ],
+     "sentence": "Rice Price Asia, 5 Dec 2026: High on Tight Supply.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {
+    "3": {
+     "demand_13w": 8344,
+     "basic_plan_units": 200,
+     "units_from_exposed_suppliers": 0,
+     "sellers": [
+      "Mekoralis Trading",
+      "Siamelle Naturals"
+     ]
+    }
+   },
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxPcFlxSTVETHQ4WTljNE96WGpzTlZiMGtpa1Vjb216TlRodHJEd2YxQjl6N2VZRDM4SEJtLUt3QjBYXzc5QjV4RUhNYXlvQ2E2blJ0a2tpUjQwcEZ6UVdoQkhfNUVRRnhuSVFYRjJJTFZ0ZUJMal9tbGN5eWpfWEp0UlY5NzFSTVM3MTJGRjNEaldGTkRMOGJqMEVONVdIVXBqWFlubTYzWVZmbEVx?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-01",
+   "title": "Surfactants In Oil Production: Early Results From Permian & Montney",
+   "source": "Enverus",
+   "date": "2026-12-11",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Surfactants In Oil Production: Early Results From Permian & Montney -> surfactants (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml and 2 more. Evidence: \"Surfactants In Oil Production: Early Results From Permian & Montney.\""
+   ],
+   "summary": "Not relevant for this plan: Surfactants In Oil Production: Early Results From Permian & Montney. It touches an input of our products (surfactants -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "surfactants",
+     "products": [
+      19,
+      20,
+      22,
+      25,
+      26,
+      27
+     ],
+     "sentence": "Surfactants In Oil Production: Early Results From Permian & Montney.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxOX3FnRENsTHg5a1ZpYWxzbEI5b2dhajBGMWg1ZW1MMTdRS3NYcncwMk55UnJKYzdMczZlNng3eUtyRHU2VVFFWU5fZzF6VFhXbmVUcGtaMXQ5VDc1N2hJUHdpQTVnOENCN0QzNWFSdVA4akZhUDdZRlUyV0lnVEZqczQyRGFoLVZod0ZEclNkZHZkeUFia2NsYWExU1BKRVhrSWFrbEMzTE1CZw?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-02",
+   "title": "Specialty Surfactants For Cleaning Market in Brazil: Size, Trends and Forecast to 2035",
+   "source": "IndexBox",
+   "date": "2026-12-06",
+   "level": "none",
+   "products": [
+    28
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cleaning Sponges 5-pack",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: the effect starts in 2035, years after this plan (weeks 1-13 of 2027)",
+    "indirect: Specialty Surfactants For Cleaning Market in Brazil: Size, Trends and Forecast to 2035 -> surfactants (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml and 2 more. Evidence: \"Specialty Surfactants For Cleaning Market in Brazil: Size, Trends and Forecast to 2035.\""
+   ],
+   "summary": "Not relevant: Specialty Surfactants For Cleaning Market in Brazil: Size, Trends and Forecast to 2035. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "surfactants",
+     "products": [
+      19,
+      20,
+      22,
+      25,
+      26,
+      27
+     ],
+     "sentence": "Specialty Surfactants For Cleaning Market in Brazil: Size, Trends and Forecast to 2035.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNdHNra2dPQUd6Rk1ib21Tb05pNDRfUkIxeC0yNzRqRW1YWGY5bUhBc0QwV0JOUk04cnBQM2IxN3lmUF83OG9ZRUh2M0ZRQjZPQy1LcTlJN1U2c3hmb3N4NEl3SW9TVk84cmJHek1MdHBHREFFYkkwT2MwMnZIbVlRenBoYzhLQXlaWUdUU0JXcDZlaGNQeEhLYjBSblJ3Q0xBNTBNVDdLVkVkS3NHUmREdjd6NlZYVFdTYVZuaVFjaw?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-03",
+   "title": "Galaxy Surfactants announces first-ever 1:5 stock split; Motilal Oswal sees 17% upside - check target...",
+   "source": "Moneycontrol.com",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Galaxy Surfactants announces first-ever 1:5 stock split; Motilal Oswal sees 17% upside - check target... -> surfactants (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml and 2 more. Evidence: \"Galaxy Surfactants announces first-ever 1:5 stock split; Motilal Oswal sees 17% upside - check target....\""
+   ],
+   "summary": "Not relevant for this plan: Galaxy Surfactants announces first-ever 1:5 stock split; Motilal Oswal sees 17% upside - check target.... It touches an input of our products (surfactants -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "surfactants",
+     "products": [
+      19,
+      20,
+      22,
+      25,
+      26,
+      27
+     ],
+     "sentence": "Galaxy Surfactants announces first-ever 1:5 stock split; Motilal Oswal sees 17% upside - check target....",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi_AFBVV95cUxQUW9LT2dpYVA2WklWc3dSUjB5cEVDemdRU2ZBNzNWUjJPUFRPLXN0U24wOFgwWjNTd1lnNW9wNVNQOUpYWFFJT3VOVmV6SUN5NGN5OE44WTRnSTJhcGpPS25Oa1RiRDRUZnlJQzgwM3NBdXlWQV9SeEkzUjJVWFRHQ2g5ZUZxRjczTVZpd2tPcklMc2tpUk84WHBzYnUxUEV2QWtyVHp4UnFPRFlSR09NWGc1c2U0UUNmWFRRa2F6M0dLdUFYbnJOOHcwLUJzUHc4VHNKbV95cmRrT19qWUdwR2RRWXVkd01KM25ZM2lBSEVITXlYR2VKN1R1LVfSAYICQVVfeXFMTW5jUU1lRkM5VWN1OXJXZlE2YXJyX1RRTzV2SGdyNTU4TFBTU05BcXN3aFlIcmtHaENqdDEzVHRyWW9xTzl6aFBrTjlfTzR1OUl4Rlo0b0ltSnRKNzg1QUhmQnB2R2ZIZ3J3eGx3LVQtQ0prbzVWV2pvY3VOUWcxam9yUUZCakppUEltNDlmNHcwcWFPVTVIdkJNb1RpSjlwRVVHOFNMZXZGYm1WbEJFb3RmLUFEam5Rcm1GUFFxWndmT09kd2VHb0NNMXJxS2xZX29NMm9qNC1oS05HWTdyUHhLT1FfajNTbTQwOUUzbjRZMWZuUWxwSlpVN0tCSWpRWFZR?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-04",
+   "title": "Fatty Acid Monoethanolamide Surfactants Market Forecast to 2035, Driven by Electronics Cleaning Demand",
+   "source": "IndexBox",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [
+    28
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cleaning Sponges 5-pack",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: the effect starts in 2035, years after this plan (weeks 1-13 of 2027)",
+    "indirect: Fatty Acid Monoethanolamide Surfactants Market Forecast to 2035, Driven by Electronics Cleaning Demand -> surfactants (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml and 2 more. Evidence: \"Fatty Acid Monoethanolamide Surfactants Market Forecast to 2035, Driven by Electronics Cleaning Demand.\""
+   ],
+   "summary": "Not relevant: Fatty Acid Monoethanolamide Surfactants Market Forecast to 2035, Driven by Electronics Cleaning Demand. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "surfactants",
+     "products": [
+      19,
+      20,
+      22,
+      25,
+      26,
+      27
+     ],
+     "sentence": "Fatty Acid Monoethanolamide Surfactants Market Forecast to 2035, Driven by Electronics Cleaning Demand.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPamtyUGZ6Q28tNE5qLVZFbm1UbUJjUWxBaGNzVUF3eGgyRVVlbU01S2lsX3VUYnhTakxldW9oRUxCeGFaT1BXdHdvR3dZeXdqTTN3LTZPYlhvY19Ma2FPYnJIZmdPVFJkZHlsUk5wWVE1UnctLUI4ZmVUV2dMUFUyVWdaWm9kc1N3Sll5aXJBeVlPZFFsMG02UGNST0F2bmJWR0F3eUFmVWJrOEpieGROeF9ZZUMxdXM3RkRjdHhRb3VXNEdRdHN1ZzZibw?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-05",
+   "title": "Hair Care Products Market Drivers, Trends, and Size by 2035",
+   "source": "Market Research Future",
+   "date": "2026-12-01",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: the effect starts in 2035, years after this plan (weeks 1-13 of 2027)"
+   ],
+   "summary": "Not relevant: Hair Care Products Market Drivers, Trends, and Size by 2035. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxQbFNkQVZvQW1HUWxXazQtVy1fOUlNWl9CMWJreGxZV1JOWjV6aEpkbTJBeE5SZWd3SnFBT3Bfelhrb09xQUJzQjlCUmwxX0IyV0VLVmUzS3hmS3ptUGNEMDc5TzU5U005Y0xrSFdueGFQVUxDVDdtallvV3VXeEZiSw?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-06",
+   "title": "Specialty Surfactants For Cleaning Market in Canada: Size, Trends and Forecast to 2035",
+   "source": "IndexBox",
+   "date": "2026-12-06",
+   "level": "none",
+   "products": [
+    28
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Cleaning Sponges 5-pack",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: the effect starts in 2035, years after this plan (weeks 1-13 of 2027)",
+    "indirect: Specialty Surfactants For Cleaning Market in Canada: Size, Trends and Forecast to 2035 -> surfactants (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Hand Soap 300 ml, Dish Soap 500 ml and 2 more. Evidence: \"Specialty Surfactants For Cleaning Market in Canada: Size, Trends and Forecast to 2035.\""
+   ],
+   "summary": "Not relevant: Specialty Surfactants For Cleaning Market in Canada: Size, Trends and Forecast to 2035. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "surfactants",
+     "products": [
+      19,
+      20,
+      22,
+      25,
+      26,
+      27
+     ],
+     "sentence": "Specialty Surfactants For Cleaning Market in Canada: Size, Trends and Forecast to 2035.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNNUFHSDNocWEzeC0zN3B5YklHVlVTVjFCeGtZem1qdldpRVZ1b0VubHhBUVVQODF2UnBwZFRURUdpMTZEREdzbFY3T1Q2dklSdlFvTk9td1UxTlBGZU4zbFA3RkZiTUNsLXRFMHZOYTZQQlBxRUdXS29XREJfS3NPc3V5bDV2bXpFS05XU25tdUtOZ3lOazRyMVV0dHdUYWRZeUJtaHZsUVFLaXdQeXRLVmVhOHJfQkpRaTRLQ19xVQ?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-07",
+   "title": "Alkyl Polyglucosides Market in South Korea: Size, Trends and Forecast to 2035",
+   "source": "IndexBox",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: the effect starts in 2035, years after this plan (weeks 1-13 of 2027)"
+   ],
+   "summary": "Not relevant: Alkyl Polyglucosides Market in South Korea: Size, Trends and Forecast to 2035. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxOendVSUVjcjg5VjNTYkZtbVhRdHlQVC1jVnVHSVRlTlhVOHdQd1g1VV9QaHB1VmtFSWg4R2N5b0R5MG03eWlISVBxOGF2WUNaZDBaZ0dOSm1aUERYcFpkRHd3NmhUcnFQN09oNzRzNTRDZFFZaTcxZTBpUGtVZ2dLeUpVWEZkdU9EZ2czc0Y3dFN6UENCWm9rWFdtenRtRG5pX2hDeFR4RnQ0Q1FncmZiTmFaNA?oc=5",
+   "query": "surfactant prices",
+   "found": true
+  },
+  {
+   "file": "found-09",
+   "title": "Jewish groups urge US to impose shipping fees on Spain as olive oil interests push back",
+   "source": "TradeWinds News",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [
+    "Spain"
+   ],
+   "exposed_lanes": [
+    [
+     6,
+     17
+    ]
+   ],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "hits the country of our supplier(s) Castorella Alimentos (Spain)",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Jewish groups urge US to impose shipping fees on Spain as olive oil interests push back. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxQVE03dzVQVEZxZ3FlM19UUUpBanZVZ2Z4YWFna2lfSGY4X1lpMm16VEtBR1F2LXFUWHp2OU5rZk9rRHZIUUtCYUxwMy12VkZjVDBYREhReGcyTXNQMm5SZ3RSQm94U2QtbGUwOUsyWU9PZmJBSUF5Y3lpZ2NHUHlBZ1lSN1psYVdJRGhtQVJveGZrcFc1dGROWk4wT2JEUnlOeklfMWd0Y1FJaEpPR0FMNnI5dnRBZUZYc2lrRmQteWo5aDdaWmJSYThBQmIwR3BDRGRNWGlURE4?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-10",
+   "title": "A family offers free lodging on their olive farm in Spain in exchange for help with the garden and animals",
+   "source": "El Cronista",
+   "date": "2026-11-28",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [
+    "Spain"
+   ],
+   "exposed_lanes": [
+    [
+     6,
+     17
+    ]
+   ],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "hits the country of our supplier(s) Castorella Alimentos (Spain)",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: A family offers free lodging on their olive farm in Spain in exchange for help with the garden and animals. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxOSl9vRlliVjN5eUkxYUE5ZjMxU0dSVUlQZ0d5eTBmZ2pYM2hCMDhOVTM0cDdiWk5wOXNOcDJnUzlWdnp5OXlnTmtDNUNWcFI1Ykh2V21pRU5vV28zSnVjblZPaHZWcXlnY2hSMC1sLTl0RlJ2bEhOVExodjhRNEtEY1ZfQkRFV2oxc3V3YzBzRDNMYXQwYURGRmdDNnBnMkVHeG0tRzJLLWswWVVMVGlZbURfVjJmMUhWRnl3eDFVZmJrNGZWSV95Ul9HQlBhSk1yV2UyOTNaQmw?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-11",
+   "title": "E.U. Olive Oil Production to Rise as Consumption Patterns Shift",
+   "source": "Olive Oil Times",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: E.U. Olive Oil Production to Rise as Consumption Patterns Shift. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxQcWtlR2FLbElPbGp4alFYNU90NmhNSUdnQVNiU3NLbU9mQmplNUF5TEVUQ1dPOWFpYzR3Vmd6aFF6bVRISFE4SFdkZE1fVnNndlJDQzdta0tEM0Z6RHlybUJVWmt6U0hFajBDMV96c1d0bTNiVGFJNl9RV3phNU51dkpzSzlfeUdjMmpQR3dHVjFPejdSYThFbks5QXRzTmFiUXBQU2JfWUVBVnNh?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-12",
+   "title": "Zaitoon Expands Direct-to-Consumer Spanish Olive Oil Distribution Across Pakistan",
+   "source": "USA Today",
+   "date": "2026-11-30",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [
+    "Spain"
+   ],
+   "exposed_lanes": [
+    [
+     6,
+     17
+    ]
+   ],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "hits the country of our supplier(s) Castorella Alimentos (Spain)",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Zaitoon Expands Direct-to-Consumer Spanish Olive Oil Distribution Across Pakistan. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxOckpzYnphM2k4My03dFQzdnZGcFFxNnM4SFJSZkhIQW0ybjVNMUR6djNzTjFRaXpBakpfcE5WbE1jTTBkeTV4SWNBR1h3TWRoY1NPYmJLYVpkLVVXcGZMSThrcWE2YU15WUJCUkJjUlV4eEw2bl80QjBDMUd3V1poNWZUSTJ2YWJjOTlQNHgwcDFETC1CVHVmN1lBa3E2QU95c3dZZVNkaTFqVk90Yi11el9Ub1JYZ09jNWlLSmhKMHFuNDBRMzU2R3BEZkxLUQ?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-13",
+   "title": "World’s second-largest olive oil producer faces 40% production decline after its hottest summer in 76 years",
+   "source": "Business Insider Africa",
+   "date": "2026-12-11",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: World’s second-largest olive oil producer faces 40% production decline after its hottest summer in 76 years. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOTTM0dHg0TFdGdWRJMmIzQ2NIZ29JbnBQYWZnWEFmVXA3REVYdFRTX1lxbVQtV096MFZ3T1VMUzhnM2FseXBvdktEdndJcVhiQ1ZxMXJ0bE45dWpaU1V2U3BCNEFGU18yekdZUVpIcklSZ2RMaEt0UG9sSVhmWGJ3ODUtMHloWTY2cDlfYzVRMkRXRmpkQTBCcXI4XzNDT0FGTE0zVndHbVZkdW9EN3VYNGFMNlN0Tnh0Ny1YSVNXRzhKcDhEWW5EV3pfMGRoSndK?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-16",
+   "title": "Two decades of the Olive Press fighting on the frontline in Spain",
+   "source": "Olive Press News Spain",
+   "date": "2026-11-28",
+   "level": "none",
+   "products": [
+    17
+   ],
+   "retailers": [],
+   "countries": [
+    "Spain"
+   ],
+   "exposed_lanes": [
+    [
+     6,
+     17
+    ]
+   ],
+   "reasons": [
+    "names our products Olive Oil 500 ml",
+    "hits the country of our supplier(s) Castorella Alimentos (Spain)",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Two decades of the Olive Press fighting on the frontline in Spain. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPQ0pja1phMDhmOXZoRnl0THhhYU41eHAtRUtBSGNoT2FHM2lYQzNWRUMtcWdLR05na19pYi1jRjdQX0FxZkt0bkFQaE5xaWhtQTNlcmNIbEMxeGdZRnZoa01vU1lwSDFJX21UeGlSQzdLWWlRWVE2Qkl3R0RuVGNOQkJERmhZUHBKcVNqM1Q2Rm9WNHFwdDI1VQ?oc=5",
+   "query": "olive Spain",
+   "found": true
+  },
+  {
+   "file": "found-20",
+   "title": "Malaysian palm oil futures rise following announcement of upcoming Indonesian export verification fee",
+   "source": "Oils & Fats International",
+   "date": "2026-12-04",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Malaysian palm oil futures rise following announcement of upcoming Indonesian export verification fee -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Malaysian palm oil futures rise following announcement of upcoming Indonesian export verification fee.\""
+   ],
+   "summary": "Not relevant for this plan: Malaysian palm oil futures rise following announcement of upcoming Indonesian export verification fee. It touches an input of our products (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Malaysian palm oil futures rise following announcement of upcoming Indonesian export verification fee.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxOMTRWNzBwWFk1clRoWnpjMVBMdEdmRm9jVDJpNTZJbGR6bXFYUDd0dzRHbTduc29xRHE0UlFwVldzNWpjb2V3YVQ4azRXbXJ0SmpWYy0tVFJ0ZjI0cy1qRnIwOHQzVkgwd1VpVGpRUUZpZ0VwLVJzVHM4Z0w4LVViWUxaYjRSQUY3UHYwY3lUM0wyaHh5UjJBZ1RmTzZISjctaTRDUEpPdmpjMlZUdGd1MXFwdXFuTjZrNDIzb3RXUjViTmdhQW1PVDhxUTlBZTA?oc=5",
+   "query": "palm oil prices",
+   "found": true
+  },
+  {
+   "file": "found-25",
+   "title": "Germany Gives Offshore Wind Developers an Exit Option",
+   "source": "Impakter",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Germany"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Germany Gives Offshore Wind Developers an Exit Option. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE93ZmtYQkh3R3lUM09va2hpM0kzWTNWaUNLS1BrOC1Qb09od1M0Skktb2M2Q2JJLVpjNXl1eUhkeDBaazBNVlNuNXhZc1RQdFZfWUpzNzQ5Q2ZiVy1XbGNjT1JfVWZ1cDdLeFFSbmhkQV9Tbk9RZUNqb3c1enc?oc=5",
+   "query": "palm oil Germany",
+   "found": true
+  },
+  {
+   "file": "found-26",
+   "title": "Palm Oil in Costa Rica Trade",
+   "source": "The Observatory of Economic Complexity",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Palm Oil in Costa Rica Trade -> vegetable oil (ingredient) -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g and 7 more. Evidence: \"Palm Oil in Costa Rica Trade.\""
+   ],
+   "summary": "Not relevant for this plan: Palm Oil in Costa Rica Trade. It touches an input of our products (vegetable oil -> Coconut Chips 100 g, Mango Chips 80 g, Rice Crackers 150 g, Cashew Mix 200 g ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "vegetable oil",
+     "products": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      10,
+      15,
+      16,
+      20,
+      21
+     ],
+     "sentence": "Palm Oil in Costa Rica Trade.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE9DMHpVbzRSNng4Y2FVVEUySzVZUHhMOGlCOUpzdmRCazRwTmp3MFNDUnZyTlN3UGNrNHU1RnMtVFlsOTlmVjVFd0lIX09FMUtrLXRUWjN4REkxQXh0MVhBY25uRVZ3TE1QZ3dDc2xBWnFtOU13THY0?oc=5",
+   "query": "palm oil Germany",
+   "found": true
+  },
+  {
+   "file": "found-28",
+   "title": "Sunflower Prices Firm in Black Sea and SAFEX, 10 Dec 2026: EUR 0.39/kg FCA",
+   "source": "CMB News",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Sunflower Prices Firm in Black Sea and SAFEX, 10 Dec 2026: EUR 0.39/kg FCA. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQc0E3TFZSWDZYQWtfZHpXdDNQamRmQ3lwUzQ0LW1wR3l6dWNXZGhyRm9Ld1h6U04xdWxuZXl5Y19yUnFrQU9KVmlLYU9VUjlReWZoaXRYQVhXOUZGVjk0b2NiYnpIbGFQZ3JlaEZxSUFaMU5CdDg2cE4yODNJbmF5QmdMMldZMmRtbDdPWWxwd21oWExFV1diTms3YzFmWnc?oc=5",
+   "query": "palm oil Germany",
+   "found": true
+  },
+  {
+   "file": "found-29",
+   "title": "Factorial Buys Berlin’s Kenjo, Stepping Up Its Attack on Personio",
+   "source": "www.trendingtopics.eu",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Factorial Buys Berlin’s Kenjo, Stepping Up Its Attack on Personio. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1xUHZMX2M1S1pqbGlKWDc0ZHZ6WE81YmduejNkdm04VjJ1eG00QnNlYmlOMmVMazRRcHVEbVJZS3BCSllHZmNFWWc2dGRDTV9NcjF0NTM0WnJDaC1oNHlPVEtuazZQaHhEMFJKdEVqQ0d5dGVEZFE?oc=5",
+   "query": "palm oil Germany",
+   "found": true
+  },
+  {
+   "file": "found-32",
+   "title": "Glycerol Market 2026: Top Suppliers & Trends",
+   "source": "Tridge",
+   "date": "2026-12-05",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Glycerol Market 2026: Top Suppliers & Trends. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE0zT29mLUI5SlZtdExuY1BuVHNJVkVJa3k4dGIwU3MwYnpQV0w0VWZrYkpGeFZnWkVjQ25LcXdyUV9CbjhYT0Y5dFFUYXJlWmhqbUpuN2pRTDZjRFU?oc=5",
+   "query": "palm oil Germany",
+   "found": true
+  },
+  {
+   "file": "found-38",
+   "title": "Raw Kola Nut Market 2026: Top Suppliers & Trends",
+   "source": "Tridge",
+   "date": "2026-12-05",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Raw Kola Nut Market 2026: Top Suppliers & Trends -> nuts (ingredient) -> Cashew Mix 200 g, Peanut Butter 350 g. Evidence: \"Raw Kola Nut Market 2026: Top Suppliers & Trends.\""
+   ],
+   "summary": "Not relevant for this plan: Raw Kola Nut Market 2026: Top Suppliers & Trends. It touches an input of our products (nuts -> Cashew Mix 200 g, Peanut Butter 350 g), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      4,
+      16
+     ],
+     "sentence": "Raw Kola Nut Market 2026: Top Suppliers & Trends.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFB4RWFjTDN4TUlxQlNBX3hQeEs5Q3JUUHBGM3ZENHNjQmNZMzlLc1c3M2lSTXNCX2FtT2lKdFFoTUhrUkRsZGV5QkZLaVJqNmVQa1dhNnpONlZUbzV4TmlhYg?oc=5",
+   "query": "nut prices",
+   "found": true
+  },
+  {
+   "file": "found-41",
+   "title": "News Container freight futures sales a threat to Asia-Europe rates",
+   "source": "The Loadstar",
+   "date": "2026-12-08",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: News Container freight futures sales a threat to Asia-Europe rates. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxNTWZOblAycFkxS3dLNFZVU3RTTm9pVDNqZ3dyMU5EWFQwa3BPOVAyV21qYjVVT3VfYUNBczhKSFd3Q2dPZ0w3MnZRaEs0V19RX1F0OVVWTXphUFR0ck1McGxNS29yUE15MEJubVVFcVg5eXVOdFh1Z0Nibmx0S0pqUXI4cHdHdHB6MmFCdXJ5UQ?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-44",
+   "title": "Asia–Europe shipping faces a winter of rising rates and unreliable schedules",
+   "source": "Metro Global",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Asia–Europe shipping faces a winter of rising rates and unreliable schedules. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxOQjRyUjY0bHEwQ2JpTlZJLXNiUUxEREwwOFpiRVc3V1IzSVZmeDdSbFFxZ2tqOXh6bFZ1dzZnQW9zTnlabzFMbVFhY0NJTkxwaUxIRzhFaFlReUoyMlZsRmRPRW4tOUVSZGlWNWphaGVpQnBqa1VINlg1NGxHQVZ4X2lhQzRZZDNleVdxck9hYllfazc0QjV5Z01PS3o1V3U3WlJBSmFoVWxXSnVDLTk1M1pSdw?oc=5",
+   "query": "container rates Europe",
+   "found": true
+  },
+  {
+   "file": "found-50",
+   "title": "Thai rice maintains over 50% market share in Hong Kong",
+   "source": "Thai PBS World",
+   "date": "2026-11-30",
+   "level": "none",
+   "products": [
+    3
+   ],
+   "retailers": [],
+   "countries": [
+    "Thailand"
+   ],
+   "exposed_lanes": [
+    [
+     4,
+     3
+    ]
+   ],
+   "reasons": [
+    "names our products Rice Crackers 150 g",
+    "hits the country of our supplier(s) Siamelle Naturals (Thailand)",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: no date given: treated as now",
+    "indirect: Thai rice maintains over 50% market share in Hong Kong -> rice (ingredient) -> Jasmine Rice 1 kg. Evidence: \"Thai rice maintains over 50% market share in Hong Kong.\""
+   ],
+   "summary": "Not relevant: Thai rice maintains over 50% market share in Hong Kong. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "rice",
+     "products": [
+      13
+     ],
+     "sentence": "Thai rice maintains over 50% market share in Hong Kong.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE5BNDdNNk12SVFyaThFWm51dzYzSTNoMVhCdVpsS1pQeUVPbFc5SDdWd2VnZk1FY0FKLVVIWGt1cGVvdHdBY2FhRTE2NTdibkotUjR2NXln?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-51",
+   "title": "Washington Post. . Ten years after this beloved northern Thai pop-up closed, Alfie’s is finally back with a fully realized Georgetown location. With natural wines and bowls of fresh herbs on every table, this is the buzziest dinner party in D.C. right now. Read the full review: https://wapo.st/4COzX5r",
+   "source": "Facebook",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Thailand"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "less supply: closed",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Washington Post. . Ten years after this beloved northern Thai pop-up closed, Alfie’s is finally back with a fully realized Georgetown location. With natural wines and bowls of fresh herbs on every table, this is the buzziest dinner party in D.C. right now. Read the full review: https://wapo.st/4COzX5r. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMixgFBVV95cUxNYzBwaGRPZEdNbl9qZVJWSjVDX2pJb2FnLVRvMXhhbnMySzJrM1FLdkJWNVBrbnRxVXgtOXNWaDZqa1VtYU5ZTnhBRmJyVkNIa041T0p3TnBNOVI0N1IyZGdBR1UtUHVxTmo4RHJta2J0bmRCcjR2V3hrRnF2a1dqQzBuQWU5cGwwUkhGeFdUYUJ6eTBuUWhEeWdJemNnaHN1Y1NXUHdsblo5WndrNlZ2dEo2T3RtSElvbkttOVpfVG4tMUpUTXc?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-52",
+   "title": "Asia’s Rice Supply Crunch Fuels Inflation as El Niño Persists",
+   "source": "Bloomberg",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [
+    3
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Rice Crackers 150 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: no date given: treated as now",
+    "indirect: Asia’s Rice Supply Crunch Fuels Inflation as El Niño Persists -> rice (ingredient) -> Jasmine Rice 1 kg. Evidence: \"Asia’s Rice Supply Crunch Fuels Inflation as El Niño Persists.\""
+   ],
+   "summary": "Not relevant: Asia’s Rice Supply Crunch Fuels Inflation as El Niño Persists. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "rice",
+     "products": [
+      13
+     ],
+     "sentence": "Asia’s Rice Supply Crunch Fuels Inflation as El Niño Persists.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxONllzdG9KWmpKQWpZdjR2RlhjdTFmSFNTOUFoZ0ZEVlFyLVBkbGVSUF80a21vRmVabHRYNFl3eWtWaWtRc1NZWW9xR1lmTk5qWnNfMTJmRy1aR3hmSkd2dVhCcmN5MGxzTHpqS3FWbWt2MXVhVXVBR1I3dmVrd2wwcGVLR2FLdG1ILS1wT1JrOE1rTC0ybDFBd080MTllZWVoQ2w3eGxpbUd1OXVuRkhXcEtn?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-53",
+   "title": "Moths found in rice, food bins at West Roxbury restaurant",
+   "source": "MassLive",
+   "date": "2026-12-11",
+   "level": "none",
+   "products": [
+    3
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Rice Crackers 150 g",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: no date given: treated as now",
+    "indirect: Moths found in rice, food bins at West Roxbury restaurant -> rice (ingredient) -> Jasmine Rice 1 kg. Evidence: \"Moths found in rice, food bins at West Roxbury restaurant.\""
+   ],
+   "summary": "Not relevant: Moths found in rice, food bins at West Roxbury restaurant. It names none of our products, suppliers or retailers.",
+   "indirect": [
+    {
+     "input": "rice",
+     "products": [
+      13
+     ],
+     "sentence": "Moths found in rice, food bins at West Roxbury restaurant.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxQVnQ2SEMzUktxNWkwZDRXS2VLenlsQmU0SUNVVmFEWnBOZHFRb2p0NGEtWk5fYXdRUXgwTFg1VnZXdlNsN3l4dUI3VzFKZENnSjNJNDlUS0Y4ZzNrd2M1TmlvUVllWnRpUi1Xajg0cEpmWEd2LUxOU3UwNkNGNU1vSjVjOVEyVWRVc3JiZ21nSVlwTFp4anVRV1M0b0J1NXVQNWZJ?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-54",
+   "title": "Thailand, one of Ward's favorites, looks to continue solid form",
+   "source": "Daily Racing Form",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Thailand"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Thailand, one of Ward's favorites, looks to continue solid form. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxNQW9zczQtRHdiUEI4VEhlVkIxQjFKOHBuZE5Hc2RpRzBjMXh4MHRnRVBBYklqUlVrejBtMW9HYU5GM0RUZFdiZzZYdFAzQU5TR3BpM01LMm52UW5YQjl6SXB1Vm1qa1RyN1RSOXVXNm9aNTVVSDZTcjl1R19zUGtrYVlaWFh1UQ?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-55",
+   "title": "Thai's Thumbz Urban Kitchen to open West U location | Bellaire - Meyerland - West University",
+   "source": "Community Impact",
+   "date": "2026-12-08",
+   "level": "none",
+   "products": [
+    29
+   ],
+   "retailers": [],
+   "countries": [
+    "Thailand"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Kitchen Roll 4-pack",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Thai's Thumbz Urban Kitchen to open West U location | Bellaire - Meyerland - West University. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxPYW9leUFGeGViUXJuTEs2djhVRG13LWhBVFJYLXdLcDJyODc2MVhwbkxvN3VGX3VJRHM3TFpSSVRMd0JnTkNQWk0tV0pVRGt2Z0t4R3BZRFpCYm9YYnRScU0wR05qSzQ4TmFNNVBMRFBHVEhtTjlqVEN3NFk4MGF2RG15U2VaZFZ5WW4xdEp3SzVvN2xZZVU4Mkk3c2JoWE9acGpnWHVhUFJFLTZ5WGFNanl1NTlDdk1nT3VoZ3NMdUlzWkxTUGFLUGpDdUFuNXJmU0VYVg?oc=5",
+   "query": "rice Thailand",
+   "found": true
+  },
+  {
+   "file": "found-57",
+   "title": "Georgia’s Nut Exports Decline by Nearly 3%, While Imports Rise by More Than a Third",
+   "source": "EastFruit",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Georgia’s Nut Exports Decline by Nearly 3%, While Imports Rise by More Than a Third -> nuts (ingredient) -> Cashew Mix 200 g, Peanut Butter 350 g. Evidence: \"Georgia’s Nut Exports Decline by Nearly 3%, While Imports Rise by More Than a Third.\""
+   ],
+   "summary": "Not relevant for this plan: Georgia’s Nut Exports Decline by Nearly 3%, While Imports Rise by More Than a Third. It touches an input of our products (nuts -> Cashew Mix 200 g, Peanut Butter 350 g), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      4,
+      16
+     ],
+     "sentence": "Georgia’s Nut Exports Decline by Nearly 3%, While Imports Rise by More Than a Third.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxPMEQ4QXY3YUhqbENoNDN2MHNOdjA1V2o4RktBUXBROExMQ3daOWxoU1MwaUE4TVd5SVZwWnBzMk1NdnFQNUhyRlpuZlFpWkI5ZDc1al8yc3o5RjVNem93VThoY2ZrS2EzcmM1YnIycTBrc2thZ19WMDIzSEZZUmR5clB5M1I2R2hhRFZ4V2JpZFZWaF9fU09vdmEtZGxMTEFKbk1CWE9yamhmNkpZSDNwLUpR?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-58",
+   "title": "Frozen Fruits and Nuts (HS: 0811) Product Trade, Exporters and Importers | The Observatory of Economic Complexity",
+   "source": "The Observatory of Economic Complexity",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Frozen Fruits and Nuts (HS: 0811) Product Trade, Exporters and Importers | The Observatory of Economic Complexity -> nuts (ingredient) -> Cashew Mix 200 g, Peanut Butter 350 g. Evidence: \"Frozen Fruits and Nuts (HS: 0811) Product Trade, Exporters and Importers | The Observatory of Economic Complexity.\""
+   ],
+   "summary": "Not relevant for this plan: Frozen Fruits and Nuts (HS: 0811) Product Trade, Exporters and Importers | The Observatory of Economic Complexity. It touches an input of our products (nuts -> Cashew Mix 200 g, Peanut Butter 350 g), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "nuts",
+     "products": [
+      4,
+      16
+     ],
+     "sentence": "Frozen Fruits and Nuts (HS: 0811) Product Trade, Exporters and Importers | The Observatory of Economic Complexity.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE9kWHN4cVFOWktFS2hzYzQtTW9XZDF6R0tYczFJdElVa0x1N0JZRS1YclBZNHVkT0FfUnZHQW5aSmxhODJhMHZEU01uSVoxbHVPN0c4ZXVHS0htMVNJZVpuUlNranU?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-59",
+   "title": "Empty Christmas Eve seat among traditions listed by UNESCO for Poland, Lithuania and Ukraine",
+   "source": "The Straits Times",
+   "date": "2026-12-04",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Poland"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Empty Christmas Eve seat among traditions listed by UNESCO for Poland, Lithuania and Ukraine. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxPQmdURzBpei0wa3BJWlNEblFxZ3Vjd01xSEpjMVdLVkwwMTdITDhRb1hqckwtWXZRdVJSNkdWX3RWU25Sa25sNEVYVlMtQXhMWE1SdDEySHZXU2tsbElhdXo1aWJCdXIxai00MXl5eElHVXpDYm9xdHlHaGdRbTBJYTdjUE55ODZyS0FrNjBaSWotRU9yQk5hLUc4Vl80RTBEZnk0aGhNNDVWc0NXWlF3XzBRLUVXYzRGQkV2YnV5ZFA0VlRaT09yOHVDQnQ4UQ?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-60",
+   "title": "Poland ranks third in EU cow milk production as five countries account for 65.2% of output",
+   "source": "CEO Magazyn",
+   "date": "2026-12-11",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Poland"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Poland ranks third in EU cow milk production as five countries account for 65.2% of output. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9zTG50ek9wTllLdzBoYVVVRjh6VUhxd0I1cGFOOEVCT3hMTUF5VFJOQjJnNVpSelc4NERQN2RmMEdJLXdtTnJOX2lxc3JteU82VUVhbndKc29NLVV1clA0ZnNSaWdOVXEx?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-61",
+   "title": "The latest NATO member state to join the effort to secure a logistical support hub for Ukraine is located in Poland.",
+   "source": "Vietnam.vn",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Poland",
+    "Vietnam"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: The latest NATO member state to join the effort to secure a logistical support hub for Ukraine is located in Poland.. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxPTjJ4Tk1hVXV1d3NzSXBtMUhHVkVnU0ZDRHZDWVhNbUt4QnF6dVBjZjM0SHFRVVNGRm85SFh2RzJRSDFxekxGYWVobjBKVTJSTnI2ZHBnN0NNNm01Y25GNWNGdF94TEMtZ3g0QTdKWmpUZ3ZWc21Xb3phTlVRNE45UklxdzVJWExtQXFNU0t5STM5OFJLQkZuMkZVQXZLSUpJUWRoUUc0eVdLbTctQXhFdw?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-62",
+   "title": "EU extreme weather losses could reach EUR 304bn | CEO Magazine Poland",
+   "source": "CEO Magazyn",
+   "date": "2026-12-04",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Poland"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: EU extreme weather losses could reach EUR 304bn | CEO Magazine Poland. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMif0FVX3lxTE80T0lHRUpaQTNENGd2VlNJRGhfZ1FWU2dsYlRLeGVmN2M1QUwtNTc3azktUmdhajZBcktuMG96dzFGeEhxWGRDSnhGWVJNOHpVYlM1UXFlQ1h6aWM4ckFKaWhZY0JuV3FheklIUlZxcFhFd1h4dXBYNWpfazY5bFE?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-63",
+   "title": "Ireland are on their way to the World Cup as record crowd watches play-off win over Poland",
+   "source": "Irish Mirror",
+   "date": "2026-12-05",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Poland"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "price pressure",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Ireland are on their way to the World Cup as record crowd watches play-off win over Poland. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNLVVHQmtoWElBM2daWVZ0VXNhb0dlUmxCLVZZNjhGT3hsa1FGVWhXRmRWbWV5STlfMHkwdGlyN2FCTmhPcVdSam5ndjhxUnRac3d6M0hCelQwVjNpc2hzbkdTYlRBdjhnVFYyZlY1TVlCeW1ZZXZUbUhRSmNfa3A5LVdiLUoybk13eEZ6ZDJEOUVFR1nSAZgBQVVfeXFMTW5YQmhmTnhjaThEUmFURTgyZDItTHBIcHlDNUVBdzJncmE3YVBxQm5ZRE85WTMxV0FaNjg3YjVKTWhpUnBoVWZwZ3FvZUZDdmlaY2FTTVZnbGJnMlpzenpGN0lfOUw0YmFiUUNPbEFZVjJTb0NyZ3R4ZXdJVTAta0RZZ041bFNJa1NLd2FiV1ktY2tGM1M5Rlo?oc=5",
+   "query": "nut Poland",
+   "found": true
+  },
+  {
+   "file": "found-64",
+   "title": "How Fragrance Decanting and Gray Markets Are Disrupting Retail",
+   "source": "BeautyMatter",
+   "date": "2026-12-06",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: How Fragrance Decanting and Gray Markets Are Disrupting Retail -> fragrance (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml and 3 more. Evidence: \"How Fragrance Decanting and Gray Markets Are Disrupting Retail.\""
+   ],
+   "summary": "Not relevant for this plan: How Fragrance Decanting and Gray Markets Are Disrupting Retail. It touches an input of our products (fragrance -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "fragrance",
+     "products": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      26
+     ],
+     "sentence": "How Fragrance Decanting and Gray Markets Are Disrupting Retail.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNemdxWmx5MjBJTW1YLXdGNkJzR0FVN0FRdnZaZE8wZFdMV1Y2ZnVSN2NsbXpZajBwQWNoemZrU1pZU21HbnNYTjh5SGFWOEJNRjBXSU94SzJHSUtwRDlMU1MtTE50VUFqQ050T09iSjlGV3pZQVk1RGk0c21HUnFSdThrXzZIV09m?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-65",
+   "title": "What a $625M Fragrance Cartel Reveals About the Business of Beauty",
+   "source": "The Fashion Law",
+   "date": "2026-11-30",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: What a $625M Fragrance Cartel Reveals About the Business of Beauty -> fragrance (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml and 3 more. Evidence: \"What a $625M Fragrance Cartel Reveals About the Business of Beauty.\""
+   ],
+   "summary": "Not relevant for this plan: What a $625M Fragrance Cartel Reveals About the Business of Beauty. It touches an input of our products (fragrance -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "fragrance",
+     "products": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      26
+     ],
+     "sentence": "What a $625M Fragrance Cartel Reveals About the Business of Beauty.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxPVWIta2tfZDdUS2FRbUo0cks1TTE1X09JbWNtYjN3V0NqYjBBazg3M0JncUtNNmFRUjNlMnZVc2UxQkxnX1FyRktBbzFfVWRqWmhBaUxiTS15elRGTGpBalQtb0FNN3Y4STJFNG16TmtWVkNwZTk5azROSmx3MG5EdHA2b0ppQzJaUW9mRUp1ZTFRVEFlYmFYY3J6QUQ?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-66",
+   "title": "Bethenny Frankel says this perfume ‘smells so similar to Baccarat,’ but it’s on sale for $33",
+   "source": "Page Six",
+   "date": "2026-12-07",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Bethenny Frankel says this perfume ‘smells so similar to Baccarat,’ but it’s on sale for $33. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxPN0JJemRyeHNMZWhEVnAxYll4Zk1aVEpjOGt5cFF3OFdKcmtMSXRhUE1jM2FNYkh2OEIzQ3pFQ3NmUXdyQ1cxcEpfTGM1eTEtSlctZWFwUEpSSWNkRTVtYTBjRFBGT2NfUndtbmRKWFVIY1FkRU5MQkFmSlFNbjc5WjhIcXpXWFQzUHlFYTlpWTctM1liNkJwa29ZSGplb2FhZzJuLTY0ZkNXdTd0WjlzYTVRUThsaDFKNnNaMEVhQ0wtRV9naXhEcjRweHRiTUJLcE1v?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-67",
+   "title": "4 Best Laundry Scent Boosters, Evaluated and Reviewed",
+   "source": "Consumer Reports",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [
+    26
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Laundry Detergent 1 l",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: 4 Best Laundry Scent Boosters, Evaluated and Reviewed. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxOSW9sTVJnMFhhbzVDendTQVd6NnlpQTNNc2ltRGNiQUdTTlNvRHpTdVA0dWZyWmVNTmJwc1pXbmZHSjFoMk9yMWxYTW1teEo0NUR5MElJOGZ1djV2cEJCcEt4YThZWm1JNEFoOE8wZkhVM0tYTFhmYXFUWFM5bFJvUjhCYXZmdVZ4cnRFOVU0aE83ODdGRnVHTFBia0I?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-68",
+   "title": "I stopped babysitting candles because of these 3 scents from Pura",
+   "source": "New York Post",
+   "date": "2026-12-03",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: I stopped babysitting candles because of these 3 scents from Pura. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTFB5SURHaVZZTDd3ZFF0M0Z5SlhuZnNsM2NxRWpkNUd3bExxclp1d1J2SE9wT2tRd2MyLWNVSnRuTVJTdnIxVU1qQlJRQXo1cjdRemV3X1dJUzNEY1IzczlEZHBTMW84bXVnZU1PZmZVa19lblE?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-69",
+   "title": "We've tested 100s of scents, but these 18 are by far the best long-lasting perfumes on the market",
+   "source": "Woman & Home",
+   "date": "2026-12-01",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: We've tested 100s of scents, but these 18 are by far the best long-lasting perfumes on the market. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE41TUNXOEtPaFFlaFhFWnlBem9MOEFpRkg2T3MtaFBHcWpDdTcyMWx6YUFPQ2xvR1luOTlmWkMzdzJyX2l0T05uMWRURlp1Zlo1dzFzUlcxNGVYeFFvVDk3S25zd3JQZFc2?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-70",
+   "title": "Your last minute Christmas shopping saviour! We've found the best fragrances for all tastes and budgets",
+   "source": "Get the Gloss",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Your last minute Christmas shopping saviour! We've found the best fragrances for all tastes and budgets -> fragrance (ingredient) -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml and 3 more. Evidence: \"We've found the best fragrances for all tastes and budgets.\""
+   ],
+   "summary": "Not relevant for this plan: Your last minute Christmas shopping saviour! We've found the best fragrances for all tastes and budgets. It touches an input of our products (fragrance -> Shampoo 300 ml, Conditioner 300 ml, Body Lotion 250 ml, Hand Soap 300 ml ...), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "fragrance",
+     "products": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      26
+     ],
+     "sentence": "We've found the best fragrances for all tastes and budgets.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNei1wZXFqdkNTRlZNT0FrdWFfSU1QV0dtWWdwdlIyc29RYjBYb0YwcWp0RHM2RkZvQ05nT2dJZnN6WFV2UTFKbzY3Ml9UNkI3N3NUdl9xU2YzV2xoSW9kVlU0NW1oUy03OXZsOGNyLURKcXdMVzF3bzVmZXBpazBMYUxqZlRaOTBFY1lJ?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-71",
+   "title": "The Longest-Lasting Clean Perfumes",
+   "source": "https://the-ethos.co/",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: The Longest-Lasting Clean Perfumes. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE1YMWg3cURqcU5UanNwaXJTT05xcEtfaGZZQkFKajRMMTBoakdwbHc2U3lrUEpNNHEtMnVSYUs1YVBSZklURngxRGZUS29iUFBjbjNvTG5wa0Z1ZF9GdDl1ekx3aGxxWkE?oc=5",
+   "query": "fragrance prices",
+   "found": true
+  },
+  {
+   "file": "found-75",
+   "title": "PETA Uncovers Industry-Wide Deception in Thailand’s Coconut Trade",
+   "source": "People for the Ethical Treatment of Animals (PETA)",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [
+    1,
+    7,
+    14
+   ],
+   "retailers": [],
+   "countries": [
+    "Thailand"
+   ],
+   "exposed_lanes": [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     1,
+     14
+    ]
+   ],
+   "reasons": [
+    "names our products Coconut Chips 100 g, Coconut Water 500 ml, Coconut Milk 400 ml",
+    "hits the country of our supplier(s) Lotavana Foods (Thailand)",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: PETA Uncovers Industry-Wide Deception in Thailand’s Coconut Trade. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE1sdFREc3k2LTVBLVU0VG0yMWxTZzNKR3F5dHhtOWhpalZTSFpVVFpQSE1lWTg4TWNwcDl0TFNwaDI2ZkROaUdNNzJucklMRTFDaHN4NVR1RlVGVk1UenUtckNn?oc=5",
+   "query": "coconut Thailand",
+   "found": true
+  },
+  {
+   "file": "found-78",
+   "title": "From Discarded Coconut Water to Mogu Mogu: Turning Agricultural Waste Into Global Value",
+   "source": "Yahoo Finance",
+   "date": "2026-12-09",
+   "level": "none",
+   "products": [
+    1,
+    7,
+    14,
+    30
+   ],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "names our products Coconut Chips 100 g, Coconut Water 500 ml, Coconut Milk 400 ml, Waste Bags 30-pack",
+    "data gap: the country of Mekoralis Trading is missing, so we cannot tell if it is hit",
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: From Discarded Coconut Water to Mogu Mogu: Turning Agricultural Waste Into Global Value. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxPRzJqbWkzX2tUaFRZaFJYQ2FBMjBiVGk4US1GUHVnT3RYMy1ZRnR3YlhHY015N2cyWklLYURUV0lIdG9uNlktRDFNYm1zZURkWENxeDRKMTlnUnUzcmE5bzd0dllvaTJTT21Qc2RoX3Y3OTN6OFlEUWJiaDZlckxCOEdCMWQ2WC0yQXdTdHJZQlNuM2RQVkE?oc=5",
+   "query": "coconut Thailand",
+   "found": true
+  },
+  {
+   "file": "found-79",
+   "title": "How East Germany turbocharged Vietnam's coffee industry",
+   "source": "DW.com",
+   "date": "2026-11-29",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Germany",
+    "Vietnam"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: How East Germany turbocharged Vietnam's coffee industry -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"How East Germany turbocharged Vietnam's coffee industry.\""
+   ],
+   "summary": "Not relevant for this plan: How East Germany turbocharged Vietnam's coffee industry. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "How East Germany turbocharged Vietnam's coffee industry.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxQQnltV09BcnVtMS1CWWpSN2d5cUJwYVhoSi02THNwVFdSWUFReW5fTkx4Q1NkSUxIUHF0SE9ocnMtQkh3YUF2dFpZcWFIMERpRUo1QXZuZ3Brc01Pb1VqVzlySF9CbklyVHZvYUdRcGRHYml0OUhPbFhpNUFxOS1xWVVad9IBgwFBVV95cUxOZUJEMU5wWDFHT1J3S2FZMjVHM2QxY1BoZ0U0VGY3RUhHMmI3QUV1a0k0Y2pCV2ppMC1paWlrcjFNUUE0eEVkbWJHdEJUaFRacVZVY0o2U0RkN2VnQzhOMjN4VDlIeWdoRU1KQzJTZENQSzgwLUtxQTBacFZxRGdiM0xXMA?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-80",
+   "title": "Coffee Barometer Germany Assesses Europe’s Largest Coffee Market",
+   "source": "STiR Coffee and Tea Magazine",
+   "date": "2026-11-29",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Germany"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Coffee Barometer Germany Assesses Europe’s Largest Coffee Market -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"Coffee Barometer Germany Assesses Europe’s Largest Coffee Market.\"",
+    "indirect: Coffee Barometer Germany Assesses Europe’s Largest Coffee Market -> tea (ingredient) -> Iced Green Tea 500 ml. Evidence: \"Coffee Barometer Germany Assesses Europe’s Largest Coffee Market &nbsp;&nbsp; STiR Coffee and Tea Magazine\""
+   ],
+   "summary": "Not relevant for this plan: Coffee Barometer Germany Assesses Europe’s Largest Coffee Market. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml; tea -> Iced Green Tea 500 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "Coffee Barometer Germany Assesses Europe’s Largest Coffee Market.",
+     "via": "ingredient"
+    },
+    {
+     "input": "tea",
+     "products": [
+      9
+     ],
+     "sentence": "Coffee Barometer Germany Assesses Europe’s Largest Coffee Market &nbsp;&nbsp; STiR Coffee and Tea Magazine",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQMDlUOHhydjhMMXVzT0JmME1pT1c2bXAxV09NQTlJUHNNbU0zYkE2cnZRSmRlcGVBQ05hM3JRa1BZN1VwZW9zb21OVDVObGZHVGxMX3dLbllwcGRqam5QTDk4cHAyU01peGZyQmNERlZtSVhuU2s3aHVBOEEwcjR2S3hzeWlXU0NiS3VBaW1iVkJQRmdzRExFMzZtNVdyTFNkYWZTa2hCd244R3FXMF9IQ1BxUQ?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-81",
+   "title": "13 Great Coffee Shops in Hamburg (Germany)",
+   "source": "2foodtrippers",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Germany"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: 13 Great Coffee Shops in Hamburg (Germany) -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"13 Great Coffee Shops in Hamburg (Germany).\""
+   ],
+   "summary": "Not relevant for this plan: 13 Great Coffee Shops in Hamburg (Germany). It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "13 Great Coffee Shops in Hamburg (Germany).",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE04MGpsTU93cFEzLTVkaTV6SU5lUVBtUU5nYVpvaHpvZHBGSEVjMXFKR1lYLWU2TW8xT1R5OGh4WE5GREhjUUdFVm03QUxhVWl3ZTM0SWRTRQ?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-82",
+   "title": "Weekly Coffee News: New from Weber Workshops + Fairtrade’s Fairer Futures",
+   "source": "Daily Coffee News by Roast Magazine",
+   "date": "2026-12-04",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Weekly Coffee News: New from Weber Workshops + Fairtrade’s Fairer Futures -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"Weekly Coffee News: New from Weber Workshops + Fairtrade’s Fairer Futures.\""
+   ],
+   "summary": "Not relevant for this plan: Weekly Coffee News: New from Weber Workshops + Fairtrade’s Fairer Futures. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "Weekly Coffee News: New from Weber Workshops + Fairtrade’s Fairer Futures.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxQX2Znb3RtbnFuX2tGcVVzS2d5M1dRbHJzdjVQN2ZUTUNwa0JUVU1xSnVVN0VqMlhCSWx0SENoT0hRc0t6eWNEYXZYRmd4WFNTNGV6Vi1idjBDbG5zSWtLdDA4Z0Y3bUZzVnEtSmluRXBXUjhWaEJEUVlrYkxIaGhpLVZ5dk9PX0JUTHhLcWtJUjh5QjFYTm12M1YyMEdWay1vZlFPU0NZVGVpTTBZSXc?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-83",
+   "title": "Seoul International Café Show",
+   "source": "USDA Foreign Agricultural Service (.gov)",
+   "date": "2026-12-08",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now"
+   ],
+   "summary": "Not relevant: Seoul International Café Show. It names none of our products, suppliers or retailers.",
+   "indirect": [],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBSZ05GSjRnQXFJcHpyYTdGN3h5WW5PalUwcW9yOGpmOVUweDdpYmtzMm1PQnJFRnVJQ1djV0hSX0FXdUI0WU9USHRySUdwS2NtejNqdnVHMi1OWnlKcHQ5VDNPRFVwdG9NSjRONzRYbWM1NzhleXpuUnkzelRiQQ?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-84",
+   "title": "Where’s the coffee machine manual? Germans search for it on Google 64,000 times a month",
+   "source": "Comunicaffe International",
+   "date": "2026-12-10",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Where’s the coffee machine manual? Germans search for it on Google 64,000 times a month -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"Where’s the coffee machine manual?\""
+   ],
+   "summary": "Not relevant for this plan: Where’s the coffee machine manual? Germans search for it on Google 64,000 times a month. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "Where’s the coffee machine manual?",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxNOFFsMmJWRG4xWWxyTzJlMFhIX0lnTGdkRS1aNWUyQm5jSU9YRkxaNjhneDRtUXBhYVZoRTdUTFd6bEdtNHFxeXUxbWxuendDTUJfdXVjYVhQUDR5c0laa2hFRURGV3BzRnZIWW1idnJpaXRYLWQyWjRiYllmQUwyVUtRTEhSbmtadnJNT25tSFlxWjNoZS1VTlhpSm1RZTJJLUt4X1BKYnhpTXRlNDFFM3hTdw?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-85",
+   "title": "Germany's disposable coffee cup problem",
+   "source": "DW.com",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [
+    "Germany"
+   ],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Germany's disposable coffee cup problem -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"Germany's disposable coffee cup problem.\""
+   ],
+   "summary": "Not relevant for this plan: Germany's disposable coffee cup problem. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "Germany's disposable coffee cup problem.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxOb1NsX2d4V2p2blBBQ0NlXzZWa19yZW5pb2EwWXBSc3p0V1FidnR5UnNnQ2tZMFlDREFORFZ5Uld6MEdKbWdpWVRQdHVTOEdBM3V6eFQ1eExvLVVXQzc3dWpqdjFFQ05hQ1VKSFZlN2MwbmpQYkVEV1AtN043QTdUMQ?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  },
+  {
+   "file": "found-86",
+   "title": "Coffee (HS: 0901) Product Trade, Exporters and Importers",
+   "source": "The Observatory of Economic Complexity",
+   "date": "2026-12-02",
+   "level": "none",
+   "products": [],
+   "retailers": [],
+   "countries": [],
+   "exposed_lanes": [],
+   "reasons": [
+    "timing: no date given: treated as now",
+    "indirect: Coffee (HS: 0901) Product Trade, Exporters and Importers -> coffee (ingredient) -> Cold Brew Coffee 250 ml. Evidence: \"Coffee (HS: 0901) Product Trade, Exporters and Importers.\""
+   ],
+   "summary": "Not relevant for this plan: Coffee (HS: 0901) Product Trade, Exporters and Importers. It touches an input of our products (coffee -> Cold Brew Coffee 250 ml), but it reports no less supply and no price change.",
+   "indirect": [
+    {
+     "input": "coffee",
+     "products": [
+      12
+     ],
+     "sentence": "Coffee (HS: 0901) Product Trade, Exporters and Importers.",
+     "via": "ingredient"
+    }
+   ],
+   "exposure": {},
+   "by": "rules",
+   "url": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE54azlQdjBkY19CeDRLdDRKN1kwYmItSzMwQkQ0SnZSSlJLY21RTk9EZmdtU2JtTWdJRlJTNTdYa2gwcmQ2dkJrZ1dLYU40YkE?oc=5",
+   "query": "coffee Germany",
+   "found": true
+  }
+ ],
+ "dropped": [
+  {
+   "title": "Aarti Surfactants Share Price: 22% Below High After Q2 Jump",
+   "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTE1rbGh6a21xRzJydmdrc0NoWno0d2pyVV9oc1dSRW9DMHVJNTgzR1dKb20tTXoyYld2S1gyOE5BU3JqN2RkenBMblNRWnZreHdXWFVxQmdOZm01NGtrVWctQmdmNS1ZVVlFSlRnR0xCN0JCamZpZ25ncQ?oc=5",
+   "query": "surfactant prices",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "RBD Palm Oil Price: 1.19–1.34 USD/kg (Dec 2026)",
+   "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE5yMFNJRUJvOERzUnpDa1BmQmtsaEZiMzdSRE9DTFFpZ0RYMk0yTEV2ZlNmcWJTMGxCR2RDUE1JRGlDVGV6b2ZCYjBUa29BV1g3b1FsMWZ1WjBCak1CYm81eA?oc=5",
+   "query": "palm oil prices",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "RBD Palm Oil Prices: Latest Trends, News & Price Chart",
+   "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE9WaVRIWGo3RXRxT2tTSFVWV1kzSk9nWFNjb2xqTk9pNk5wb1MxemZxdmZHRkxRNk5MNzZxTlIya0d5WTBXckVVNkJiRDFzOGwySUhsNDJFRWpIOGZKVm9TRVZQdGc?oc=5",
+   "query": "palm oil prices",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "Palm Oil Prices 2026: Weekly Export Prices",
+   "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE13M2JGRGhqUEFkMDAxUGJIZ1pYZm50UmJicWk5VzFIQ0xRbjFXaF9heVEyRTFpbVhFcnhCRlkxcjlxb1lWM2NFN0s5ekJNTUNlcGM4TTZrZm9nSWs?oc=5",
+   "query": "palm oil Germany",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "Raw Pecan Nut United States Suppliers, Trade & Prices | Market Overview 2026",
+   "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE0tbHJjWnppLWxnWEllbEl4bGFQLW1xTlJZc0F6YU1sZG5sMHZBREhyNEU0MWYxUEFWbWliTDhJb0NndExLd3RVWmR4aVJNNTYxZ1dWUzF1b3hubWdYSHhac09Qc1ctZw?oc=5",
+   "query": "nut prices",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "Areca nut prices fall by Rs 10,000 in three months; growers fear further decline",
+   "url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxOSG92TV9ZWWhMQVNEWmU0YjRpak52X0ZmaFFVOHJvQnJTeTl1SDY2VXlPUFB3VmgzdWN2VnJRZVNrZ0tlUmpQX3BQWHZveERxU3h6dGk2aTlwb0Z3eGVmTDdRZmZJcjJXd21URS1LOWJsXzNMRzBLTlV4ZkNzUlNxaEJFWk1fMHdySFdrN0NVVmY3NlBhc2I2cVpqYUhyVjBjbTVkTXVqMXdEN2xvOUllakZodi1oME5oOFRnVHJybVdhbjZnZGZ4TjZhVm5rTXpoQXZPQTlyUdIB5AFBVV95cUxORGNvcHBZVUtmdHRfeV9fTTFpaEhtZ3NRVFBVcmVwM2QzVzZTQTBCUjBIaUpoMXNjMHdnQzh3SDVINTFQaWd5cUJuaS1wOVFSWjZMb3ZTRW03VFpZWXJ1U2dqd3pUdU5kOHpwRVNtRkV1NFRFemVia29zcXc1MUwwaEZTTVNCREtQQ2VFdDNQdndQb0ZqeGd5b1ljeWRkT2dCWU5sRkp0bGktaUxocnZsaG5XY2V5dHl5eVVEQUxRUWNQbXdyQU93NXdrdTctcmVwTUFfeGcxRXNyU0RMQ3JuemxoV3g?oc=5",
+   "query": "nut prices",
+   "why": "a nut we do not buy (our products use cashews and peanuts)"
+  },
+  {
+   "title": "Bambara Ground Nut Suppliers, Trade & Prices — Market Overview 2026",
+   "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9GV0xEMlhEbmdiYnYwRDN2cGRBMXpNQnV1b3EtenNiRU5rOEhpV0JXOGgtaEJ2QzEyenRMWTI4Uy1LdWhLeVVMZXhCSmxWTF9DLUUxc1NfVWtrMW85bVJpMGZFT0ZheFgy?oc=5",
+   "query": "nut prices",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "Hormuz crisis pushes container shipping spot rates up 300% to US West Coast",
+   "url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxOOXlzWmNTNWc5ek04RUg1UncxSGRTa3B0Qmg5QkVNR2IxQl9NQ3hQT1FYNFlOendtVzJHZDkxUWZTbFRIcmZGWG92cV8tN3VyOW1vallCcXM0SllZbU0zTUFJb0ZPQXlMNEs2YkVHTEU1alFWejZqdlk1T1JGanZGemRZX0RMZXdwdFg1eEstVWt1MG9yc0N1Q1BCbE8tdnBQWWdwbnJTZG5jSlM0?oc=5",
+   "query": "container rates Europe",
+   "why": "a freight route that does not reach Europe (our goods come Asia to Europe)"
+  },
+  {
+   "title": "Asia-US container rates continue falling; liquid tanker rates ex-US Gulf stable to higher",
+   "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxQQ2wwSEQwNGgzOF91ZHc1QVJYYlFnQ0lwb090NkJzYzdjN0FmLS1GQlpJZ2szRHpLaXhfb2RuMXJRaDE1RjJoandtNlBIZE5oTkZacm1ISk5PU0tGMUpEM0xtRkZRUGJXRHVIZzRvQm9NdlhTbkJlcjJOb0duUnhSMjJXY2E4OGhTN1VDMXA2NkJmY0lSaU1hcnJnd2swNDllNlhoS21TaVhHa2FSdGtiWTZ6dXNzc1FqcWU0TDByY2k4S2FqcTl4M0FhckVKUGppSGp2YVFwLXVmQUFPVDJmZUF2d2psTmc?oc=5",
+   "query": "container rates Europe",
+   "why": "a freight route that does not reach Europe (our goods come Asia to Europe)"
+  },
+  {
+   "title": "Parboiled Rice Thailand Suppliers, Trade & Prices | Market Overview 2026",
+   "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE9fNXcwNFNqYkx4MWxJZUhEcWJFZzF5S0xUTm5iVTBJeVd3UkU1cWRMRFIwZ3VGVkRCS0JQZXJkMDVRRkFDR1lUV1diM1FoLXJMT21UVDhGdld3QmlkNzZPUVNDM2xfeDQ?oc=5",
+   "query": "rice Thailand",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "The monkeys paying the price for Thailand's coconuts",
+   "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTFBMN3c1X0xfeHVyZ3Vtb1pBQVZaTE9VWG5JNlhhMWwwZ3NNYkphQk12SmJqc3pmZkFsclFrRl85Nkk5N1Vyci14VnRqSFdESnlkTjExeUlMRGZpZ09jbFc3MG9EZnVTR0NJRzNOZGM0RmdWTEdhUGZr?oc=5",
+   "query": "coconut Thailand",
+   "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)"
+  },
+  {
+   "title": "Chained monkeys used to harvest coconuts in Thailand",
+   "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxQR3B6U1dERXFfZ2pJYnF3Q2ZJQjgyby14YlpJRXFhYWRvZXJZNWZQRDltWTVLSldqNFdnLWFlT0ZXMmNOTzBoX3hTNU1rMDE5UWZjaW03b2p6VGFWcG1wS0w5Vkw2cXpuQXJvaVU5R1RkR09fY1FkbWxYQ0FiTGFXbER1bmVOM2tKaVBRSHhEOTVkQUhuOEpIMlFPUi03X2xabDI5NjdB?oc=5",
+   "query": "coconut Thailand",
+   "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)"
+  },
+  {
+   "title": "Crude Palm Kernel Oil Suppliers, Trade & Prices — Market Overview 2026",
+   "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE92YUlabjFJcTFwN3FnNnpBcVNhaFZwVFRzUlVld1NPb2M2NFotU3dCcGxVeFFUbUstZExwWUxjSG54eWhKNVQ1RlpjUnlfVTdoNHg3M2U4Z1dqVWszWWlOZzJ4MEFrSlpaN0lKWg?oc=5",
+   "query": "palm oil Germany",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "Margarine Suppliers, Trade & Prices — Market Overview 2026",
+   "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBOV1lhdDVFQms4Nkg5YXZ0cWl1dHUxZEkzM3dUVHdfVUFZT20xMHU4cDFDUTRORHVIV2pBZGFoU29XN1J4QUhXTkZGeFQ0WkQ1NjZ1dkVqYzZPczQz?oc=5",
+   "query": "palm oil Germany",
+   "why": "a directory, price-chart or stock page, not a news event"
+  },
+  {
+   "title": "China reins in billion-dollar betel nut industry on cancer concerns",
+   "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOOXNaRm9Jbmh2T2liYmx5ck1EWFNCZUUtNmRkSnpCTl9zWkRMcW1tZm1FbV9QRzlzMUZDSWdSMmE1TnFQVWFrbXp5bGUzZ2tacjlhdUlWbHpRckRsYThvdmQ0WExHdFk2M2tLNno5NGVHalNWdmY3RC1LNWdSOVl1SGQ3ZkN4Q3hUZWJPb3dBSjlKZFZ3eEFxXzQ5REdDRVhUSFNxMEtHQ01kVVh6R2NFMy1RVm9kVWlyWno1NWkwa3hIU0XSAcMBQVVfeXFMT3NFT2Jyd0haVVVKTGdDVkNEMlRMNUpTN1FwOWRlX09UTEhnRUF1STlPOEtiT3ZHOG1fX0hrcXRUTzBLcm9RbUdjdkdYLVRpRlNKRjMzT3pNMjd4Zm1SeXJmRWp5MUxkVV9RbGZtTEhSNVBoLXBrbU4yT3NsMlM0enVuaU1iVnl6ZFBER2tmWGhCaVdjdG9reXNMSVQteG0wUTVXN3hfN0R4cGd2SUVkMmFWUTA2QmFmdGp6aDd1RWhDRXpF?oc=5",
+   "query": "nut prices",
+   "why": "a nut we do not buy (our products use cashews and peanuts)"
+  },
+  {
+   "title": "Chained monkeys filmed picking coconuts prompts calls for Thai canned milk ban",
+   "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQOGZiVGVja1p0Nm4zanNWUlItdUw5SV9kNUpkOE5peTRtenNfb2JEeDZWREFOX2NiblVpZWdKcWlFLTlENnVYUlozaDNXTU5iRS1lMmdIRm5UcGpvM3d0M2RqVldXTFZHTllXTHd4YlZROHotcjJRdGtwV3RrTG81S1MzU3Jtd0JFOXhUWXZKekZQTXRMY1U0Y01WZGZvdXZEdWVDcA?oc=5",
+   "query": "coconut Thailand",
+   "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)"
+  },
+  {
+   "title": "PETA Revokes Award After Investigation Finds Monkeys Still Used in Thailand's Coconut Industry",
+   "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5JUWptcWVsWS1oYTBjNFRpQ3VWeUNjTnlScnJha0tudUFYRGVKUzZERXVWQUFLbWRtWlJ4NFl6NnZ6RkFzWURrZzJsaU16ZHV3LVhIZ2F1MExxWG5QY0FOOS1ZZjNVSDZFUTZmVGpB?oc=5",
+   "query": "coconut Thailand",
+   "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)"
+  },
+  {
+   "title": "PETA demands a ban on Thai coconut milk over monkey labour",
+   "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxQWFJyNnYtbGdVdDNmT1ZuUmdjQUNZdE5MZUJRWEM5UldxYjg0OXdzaEdKQmotY3ZhRVlWNDB2MVRoQnhFWTNLN1JnSkR1cGxlM3pUVWNIRzVRSjhfR25SWjdydllpTk1wT2RLaTJTeFk5TnNxdkxGSGZyMUVPcURTX1Y2S0c3TDNXMEVHNkswNkNULWNEcTJ4SGpVQnlSUzIzb2FJZE5OT29KMjdScHl1YkgycElMUjE1?oc=5",
+   "query": "coconut Thailand",
+   "why": "about something other than supply, price or transport (animals, recipes, health, celebrities)"
+  }
+ ]
+}
