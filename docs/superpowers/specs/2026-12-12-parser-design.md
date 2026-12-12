@@ -91,10 +91,17 @@ answer_to_pending: picked option / value given / "as written"                  (
   categories, suppliers, countries, warehouses) so typos map to real names, and **invented** few-shot examples
   (not the 17 example sentences). Dates stay dates: code converts them.
 - Main reading: astra, temperature 0.
-- **Self-consistency (only if timing allows, §7):** 3 readings in parallel; compare after resolving (§5.4). All agree →
-  go on. They differ in something that changes the checks → `question` whose options are the differing readings.
-  (No escalation to `gpt-6.2-sol`: per DECISIONS 2026-12-12 it is the *cheaper* tier below astra, the fallback for
-  outages, not a stronger model.)
+- **Self-consistency (open, decided after measuring in slice 5):** compare several readings after resolving (§5.4).
+  Facts (OpenAI pricing, Nov 2026): `gpt-6.2-astra` is the flagship for complex work at $8/$40 per 1M tokens;
+  `gpt-6.2-sol` is the everyday model at $2/$10, a quarter of the price. Options:
+  - A. One astra reading (no doubt signal). Cost 1×.
+  - B. Three astra readings that must agree. Cost 3×.
+  - **C. Cascade (Taha's idea): three sol readings in parallel; all agree → use it; they disagree → one astra reading
+    as the upgrade; astra agrees with a sol reading → use it; still split → `question` with the readings as options.**
+    Cost 0.75× when sol agrees, 1.75× when it doesn't; a second round only on disagreement.
+  Measure on the 17 cases + reworded + extended: how often sol agrees with itself, how often a unanimous sol reading is
+  wrong, the time per round. C only if unanimous-but-wrong sol readings are rare. The parser picks the model per call
+  (`chat_json(model=...)`), so Iram's MODELS (astra main, sol as outage fallback) stay as they are; tell Iram.
 - The schema follows Iram's strict-mode rule: every key present, unused ones `null` (DECISIONS 2026-12-11). It is our
   own extraction schema (names, quotes, doubts), not `shared/schema/openai/parse_result.openai.json` (ids): code turns
   the table into the contract's `ParseResult`.
@@ -171,6 +178,17 @@ Contract order: (1) "as written" → `literal_ops`; (2) picks an option → its 
 `data_change` + the original rule, scopes re-resolved; (4) changes the rule → parse `original_text` + answer;
 (5) unrelated → drop `pending`, parse as new.
 
+### 5.9 Every decision shows its reason and where it came from
+Not only rules: every answer type carries evidence (`cause.evidence`, proposed to Iram), shown in the text:
+| Answer | Evidence |
+|---|---|
+| proposal | the quote and where it sits (message, or file + position, for highlighting) |
+| question: conflict | the active rule, its value and its quote |
+| question: ambiguity | the readings, and for each the products/suppliers it covers |
+| data_gap | the table, the record and the field with its value ("Supplier.Country is empty for Mekoralis Trading") |
+| decline: impossible | the reason and the numbers behind it (capacity vs needed stock) |
+| question: lost-sales limit too strict (D5) | a small map: per product, the first week an order can arrive, from which supplier, with which lead time (`rules.first_arrival_week`); e.g. "Coconut Water: earliest week 3 (Lotavana, 2 weeks)" |
+
 ## 6. Data cache
 `rules.load_data(db_path)` and `rules.load_names()` once per process; reloaded after `/reset` (new `db_path` or an
 empty `active_rules` after a non-empty one) and when the active `data_change` rules differ from the last call
@@ -202,3 +220,18 @@ empty `active_rules` after a non-empty one) and when the active `data_change` ru
 - `.eml` HTML stripping and how much of quoted older mails to keep (keep all, the quote search needs it).
 - Contract additions to propose to Iram: `source.span` `{file, start, end}` on rules, and `cause.evidence` (a short
   string) on question/data_gap/decline, both optional and additive.
+
+## 11. Creative features: where each idea lives
+
+| Idea (from our talks) | What it becomes | Where | When |
+|---|---|---|---|
+| Measuring doubt | Self-consistency, option C cascade (sol ×3 → astra) | §5.2 | slice 5, after measuring |
+| Showing the planner the choice | Ambiguity questions list the readings with the products each covers | §5.5, §5.9 | slice 3 |
+| | Priced options in conflict questions ("A: +€1,240, B: −€3,870") | service (Iram) | later |
+| Proving where a rule came from | Grounding check + quote position → highlighted sentence in the PDF/email/message | §5.3, `source.span` | slice 1–2; UI with Iram |
+| Every decision with its reason | Evidence for every answer type, incl. the lead-time map for lost-sales limits | §5.9, `cause.evidence` | slice 3 |
+| Forecasting problems early | Data health check at startup (`suspect_values` over all data → known gaps ready before the first message) | §5.5 | slice 3 |
+| | Shortage warnings after a solve ("this rule causes 120 units short of Coconut Water in week 6") | service/solver | later |
+| Planner language | Proposal text from `rules.describe()`, with the reading chosen for unstated details | §5.7 | slice 1; UI later |
+| Understanding meaning, not words | Invented few-shot examples, scores on reworded + extended sets | §5.2, §8 | every slice |
+| Bonus tracks A/B | Reuse the parser for log patterns (A) and supplier replies (B) | — | after the core works |
