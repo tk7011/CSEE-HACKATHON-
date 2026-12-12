@@ -6,7 +6,11 @@
 - **Spent budget fails at once (branch `claude/project-thread-u4yh82`, Taha's request):** `service/llm.py` turns a
   429/402/403 that says quota / spend limit / billing (code, type or message) into `quota`, no retry, no backup
   model (was ~25-32 s of retries). Plain rate-limit 429s still retry. `eval/test_llm_client.py` 21/21.
-  Still open: full-service Docker run on the 52 extended cases (Iram's PC + key); judging key needs budget.
+  Still open: full-service Docker run on the 52 extended cases, handed to Yassine (issue #33); judging key needs budget.
+- **Bonus track B (chosen; draft PR 25, branch `claude/bonus-track-b`, replaces PRs 10+11):** plan-aware warnings
+  (`plan_risk.py`), what-if scenarios on the real solver (`scenario.py`, `POST /bonus/b/scenario`), 30-reply labelled
+  test set (`corpus/`, `eval_replies.py`: offline reader dev 15/15, holdout 8/15; parser run needs the key), indirect
+  news via `data/exposure_map.json` (cocoa -> nuts). Kit removal: bonus code reads `bonus/` (set `TRACK_B_DIR`).
 - **Never propose a plan that fails our own check (branch `claude/project-thread-5z0n91`):** solver plan that
   `check_plan` says breaks a rule/basic constraint -> checked older plan, else decline naming it (was: proposed anyway).
   Check error -> plan kept. Non-infeasible declines no longer claim "No plan can follow". Stub score 11.1% before/after.
@@ -30,6 +34,12 @@
 - Kit: stays in the repo, repo stays private (Iram, 2026-12-12). Never make the repo public with the kit in it.
 
 ## Done (today)
+- Bonus A: 4 patterns in the suggestion log (Mekoralis multiples of 500: 90/0; Wiszelka closed week 7: 9/0; drinks +16%
+  May-July and Castorella closed in August: outside weeks 1-13, shown not proposed); 7 comment groups classed as
+  one-time decisions. Propose → normal proposal → Approve; never auto-activated. `python bonus_work/track_a/test_mine.py`.
+- Bonus track B (`bonus_work/track_b/`, demo guide in its README): news risk, inquiry drafts, replies → 11 contract-JSON
+  rule proposals, Siamelle flagged "nothing useful"; UI tab "Supplier news", `GET /bonus/b`, `POST /bonus/b/propose`.
+  Offline by default, optional OpenAI path. `python bonus_work/track_b/test_track_b.py` 19/19.
 - Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
   plan grid (product × supplier/warehouse × week, changes vs previous plan highlighted), cost/lines/units deltas,
   active rules with their JSON, two-click reset. Service adds `cost` to the plan JSON and serves `/ui/names.json`.
