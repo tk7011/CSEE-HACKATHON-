@@ -346,10 +346,13 @@ def handle_message(state: State, text, files_in) -> dict:
     pending, state.pending = state.pending, None
     files = decode_files(files_in)
     pending_files, state.pending_files = state.pending_files, []
+    if not text.strip() and not files:
+        if pending is not None:  # keep our open question: the next message can still answer it
+            state.pending, state.pending_files = pending, pending_files
+            return {"type": "question", "text": "Your message was empty. My question above is still open."}
+        return {"type": "question", "text": "Your message was empty. Which rule should I add?"}
     if pending is not None and not files and pending_files:
         files = pending_files  # the answer to our question comes without the files
-    if not text.strip() and not files:
-        return {"type": "question", "text": "Your message was empty. Which rule should I add?"}
 
     try:
         parse = parser_loader.get_parse()  # PARSER=real (default) or stub; never raises

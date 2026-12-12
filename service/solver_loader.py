@@ -1,7 +1,6 @@
 """Which solve() the service calls, and what it does when that solve() fails: one switch, like parser_loader.py.
 
-    SOLVER=real   (default) the `solver` package at the repo root, whatever its version on this branch:
-                  on main that is the placeholder until the Solver role merges the real solver, then the real one.
+    SOLVER=real   (default) the `solver` package at the repo root: Yassine's CP-SAT solver (on main since 2026-12-12).
     SOLVER=stub   the placeholder (service/stub_solver.py): the basic plan, whatever the rules.
                   The escape hatch if the real solver misbehaves on the day: set it, no code change.
 

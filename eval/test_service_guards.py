@@ -148,6 +148,9 @@ def main():
         seen.update(files=files, pending=pending)
         return {"type": "decline", "text": "no"}
     fake.parse = capture
+    answer = server.handle_message(state, "   ", [])
+    check("empty answer keeps the open question", answer["type"] == "question" and state.pending is not None
+          and state.pending_files, str(answer))
     server.handle_message(state, "Hamburg", [])
     check("files passed again with the answer", seen["files"] and seen["files"][0]["content"] == b"hello")
     check("pending passed back", seen["pending"] == {"original_text": "keep 20 days"})

@@ -1,7 +1,6 @@
 """Which parse() the service calls: one switch, so parser changes never need a service change.
 
-    PARSER=real   (default) the `parsing` package at the repo root, whatever its version on this branch:
-                  on main that is the stub until the Parser role merges the real parser, then the real one.
+    PARSER=real   (default) the `parsing` package at the repo root: Taha's parser (on main since 2026-12-12).
     PARSER=stub   the fixture stub (service/stub_parser.py): answers the 17 example messages only.
                   The escape hatch if the real parser misbehaves on the day: set it, no code change.
 
