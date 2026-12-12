@@ -452,6 +452,8 @@ def handle_undo(state: State, body: dict) -> dict:
     n = len(state.history)
     if not n:
         return {"type": "decline", "text": "There is no approved change to undo yet."}
+    if body.get("change") is not None:   # undo only that one change; later changes stay
+        return undo_one(state, body.get("change"), started)
     back_to = body.get("back_to")
     target = n - 1 if back_to is None else back_to
     if not isinstance(target, int) or not 0 <= target < n:
@@ -472,6 +474,23 @@ def handle_undo(state: State, body: dict) -> dict:
             else f"bring back {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
     back = "before any change" if target == 0 else f"right after change {target}"
     text = f"Going back to the rules {back}: " + "; ".join(said) + ". Approve to activate."
+    return propose_ops(state, ops, text, "undo", [], started)
+
+
+def undo_one(state: State, change, started: float) -> dict:
+    """Undo a single approved change: remove the rules it added that are still active, and bring back the rules
+    it removed that are not active again. Every other change stays as it is."""
+    n = len(state.history)
+    if not isinstance(change, int) or not 1 <= change <= n:
+        return {"type": "decline", "text": f"There is no change {change} to undo."}
+    now = {r.get("id"): r for r in state.rules}
+    ops = [op for op in rules.invert_ops(state.history[change - 1])
+           if (op["op"] == "remove" and op["rule_id"] in now) or (op["op"] == "add" and op["rule"].get("id") not in now)]
+    if not ops:
+        return {"type": "decline", "text": f"Change {change} is already undone: none of its rules is active any more."}
+    said = [f"remove {op['rule_id']} ({now[op['rule_id']].get('description')})" if op["op"] == "remove"
+            else f"bring back {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
+    text = f"Undoing only change {change}: " + "; ".join(said) + ". Every other rule stays. Approve to activate."
     return propose_ops(state, ops, text, "undo", [], started)
 
 

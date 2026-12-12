@@ -459,7 +459,7 @@
     <h2 style="margin-bottom:14px">Rules</h2>
     <div id="rulesList"></div>
     <h2 style="margin-top:28px">Change history</h2>
-    <p class="lede">Every change you approved, newest at the top. Undo proposes going back; nothing changes until you approve it in the chat.</p>
+    <p class="lede">Every change you approved, newest at the top. Undo removes just that change and keeps the others; nothing changes until you approve it in the chat.</p>
     <div class="card" id="histList"></div>
   </section>
 
@@ -642,7 +642,7 @@ function approvedCard(m) {
   return `<div class="msg bot approved"><div class="head"><span class="ic">${icon("check")}</span>Plan updated</div>
     <div>${line}</div>${details}
     <div class="actions"><button class="link" data-showchanged="1">See the changed orders →</button>
-      ${m.change && m.change === hist.length ? `<button class="link" data-undo="${m.change - 1}" ${busy ? "disabled" : ""} style="color:var(--muted)">Undo this change</button>` : ""}</div></div>`;
+      ${m.change && hist[m.change - 1] && rules.some((r) => hist[m.change - 1].added.some((a) => a.id === r.id)) ? `<button class="link" data-undochange="${m.change}" ${busy ? "disabled" : ""} style="color:var(--muted)">Undo this change</button>` : ""}</div></div>`;
 }
 
 // Fresh chat: the box sits in the middle under the headline. With the first message it slides to the bottom:
@@ -715,7 +715,7 @@ function setBusy(kind, label) {
   clearInterval(tick);
   if (kind) tick = setInterval(() => { const w = document.querySelector(".working"); if (w) w.outerHTML = workingCard(); }, 1000);
   ["sendBtn", "resetBtn", "attachBtn"].forEach((id) => ($(id).disabled = !!kind));
-  document.querySelectorAll("[data-template], [data-undo]").forEach((b) => (b.disabled = !!kind));
+  document.querySelectorAll("[data-template], [data-undo], [data-undochange]").forEach((b) => (b.disabled = !!kind));
   renderLog();
 }
 
@@ -757,16 +757,17 @@ async function proposalQuotes() {  // the open proposal's rules with the words t
 }
 // Undo: the service proposes going back to the rules right after change `backTo` (no language model involved);
 // it is a normal proposal, so the planner still approves it.
-async function undo(backTo) {
+// change = undo only that change (the rest stays); otherwise backTo = go back to the rules right after change
+// backTo (0 = the basic plan, before every change).
+async function undo(backTo, change) {
   if (busy) return;
-  const n = hist.length;
-  const label = backTo === n - 1 ? `Undo change ${n}` : backTo === 0 ? "Go back to before all changes" : `Go back to right after change ${backTo}`;
+  const label = change ? `Undo change ${change}` : backTo === 0 ? "Undo every change" : `Go back to right after change ${backTo}`;
   switchTab("chat");
   dropOpenProposal();
   push({ role: "user", text: label });
   setBusy("other", "Preparing the undo");
   try {
-    const ans = await call("POST", "/undo", { back_to: backTo });
+    const ans = await call("POST", "/undo", change ? { change } : { back_to: backTo });
     const entry = { role: "bot", type: ans.type, text: ans.text || "", undo: true };
     if (ans.type === "proposal") entry.quotes = await proposalQuotes();
     setBusy(null); push(entry);
@@ -1057,13 +1058,16 @@ function renderHistory() {
   const el = $("histList");
   if (!hist.length) { el.innerHTML = `<div class="none" style="padding:24px 10px">No approved changes yet.</div>`; return; }
   const line = (cls, word, r) => `<div class="ln"><span class="tag ${cls}">${word}</span><span class="rid">${esc(r.id)}</span> ${esc(r.description || "")}</div>`;
+  const active = new Set(rules.map((r) => r.id));
   el.innerHTML = `<ul class="hist">${hist.map((c, i) => [c, i]).reverse().map(([c, i]) => {  // newest first
     const last = i === hist.length - 1;
-    const btn = last ? `<button data-undo="${c.n - 1}" ${busy ? "disabled" : ""}>Undo</button>`
-                     : `<button class="link" data-undo="${c.n}" ${busy ? "disabled" : ""} title="Undo every change after this one">Go back to here</button>`;
-    return `<li class="${last ? "last" : ""}"><span class="n">${c.n}</span><div>${c.added.map((r) => line("add", "added", r)).join("")}${c.removed.map((r) => line("rem", "removed", r)).join("")}</div>${btn}</li>`;
+    // a change whose rules are all gone again (undone later) has nothing left to undo
+    const live = c.added.some((r) => active.has(r.id)) || c.removed.some((r) => !active.has(r.id));
+    const btn = live ? `<button data-undochange="${c.n}" ${busy ? "disabled" : ""} title="Undo only this change; the others stay">Undo</button>`
+                     : `<span class="sub2">undone</span>`;
+    return `<li class="${last ? "last" : ""} ${live ? "" : "undone"}"><span class="n">${c.n}</span><div>${c.added.map((r) => line("add", "added", r)).join("")}${c.removed.map((r) => line("rem", "removed", r)).join("")}</div>${btn}</li>`;
   }).join("")}</ul>
-  <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px"><button class="link" data-undo="0" ${busy ? "disabled" : ""} style="color:var(--muted)">Go back to the basic plan (before change 1)</button></div>`;
+  <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px"><button class="link" data-undo="0" ${busy ? "disabled" : ""} style="color:var(--muted)">Undo every change (back to the basic plan)</button></div>`;
 }
 
 function renderAll() { renderKpis(); renderSankey(); renderPlan(); renderSuppliers(); renderRules(); renderHistory(); renderLog(); }
@@ -1319,6 +1323,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.view) { view = t.dataset.view; document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("on", b === t)); renderPlan(); }
   else if (t.dataset.tab) switchTab(t.dataset.tab);
   else if (t.dataset.template != null) useTemplate(Number(t.dataset.template));
+  else if (t.dataset.undochange != null) undo(null, Number(t.dataset.undochange));
   else if (t.dataset.undo != null) undo(Number(t.dataset.undo));
   else if (t.id === "aboutBtn") $("about").showModal();
   else if (t.dataset.closeabout) $("about").close();
