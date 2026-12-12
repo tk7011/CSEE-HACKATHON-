@@ -1,6 +1,6 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 12:45 (CET) by Claude Code
+**Updated:** 2026-12-12 15:25 (CET) by Claude Code
 
 ## Now
 - **Never propose a plan that fails our own check (branch `claude/project-thread-5z0n91`):** solver plan that
@@ -38,7 +38,10 @@
   impossible.
 
 ## Last score
-`Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
+**95.3% on the 17 examples, 0 failed calls** (2026-12-12, Iram's PC, real key, 15 s per solve): main 35acbae (real
+solver) + `parser/slice-1` c35edf9 merged on a test branch. Losses on cost only. The parser is not on main until Taha
+opens a PR. Details: `EVALUATION.md` §3–5.
+Earlier: `Examples 11.1%, reworded 3.7% (stubs), 0 failed calls` (`eval/run_eval.py --set both`, commit 7d4bfed).
 Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /health 1.6 s, 76 MiB).
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
