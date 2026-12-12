@@ -37,7 +37,7 @@ RECORDED = {
                    when={"mode": "during", "weeks": [4, 5, 6]}, params={"max_units": 0})],
     "ex-03": [_row("stock_min", "at least 500 units of Olive Oil 500 ml in each warehouse at the end of the week",
                    selector={"product_names": ["Olive Oil 500 ml"]}, params={"units": 500})],
-    "ex-04": [_row("line_max", "Order from Brenkhof Produktion only every second week, starting in week 1",
+    "ex-04": [_row("line_max", "Order from Brenkhof Produktion only every second week, starting in week 1, except for products with less than 10 days of stock",
                    selector={"supplier_names": ["Brenkhof Produktion"]},
                    when={"mode": "only_in", "every_n_weeks": 2, "start_week": 1},
                    params={"max_units": 0, "unless_days_below": 10})],

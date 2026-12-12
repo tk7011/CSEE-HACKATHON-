@@ -1,51 +1,130 @@
-"""Parser: planner message + attached files -> one answer (section 3 of CONTRACT.md).
+"""Parser: planner message + attached files -> one answer (section 3 of CONTRACT.md, design
+docs/superpowers/specs/2026-12-12-parser-design.md).
 
-STUB: it answers the questions, data gaps and declines of the 17 example messages
-from shared/rules_fixtures.json by exact text and declines everything else. With
-PARSER_STUB_PROPOSALS=1 it also returns the fixtures' proposals, so the Solver and
-the Service can run the example cases end to end before the real parser exists.
-(Off by default: with the stub solver, which ignores rules, each proposal scores -0.5.) The Parser role replaces the body of parse(); the signature and the
-return shape (ParseResult) stay as they are.
+Fixed pipeline, the LLM only reads; code decides:
+  1. EXTRACT  the model fills the extraction table (names, numbers, quotes, doubts)        extract.py
+  2. GROUND   every quote is found in the input, every number in its quote                 ground.py
+  3. RESOLVE  names -> ids via the data, weeks/dates/months -> weeks by code                resolve.py
+  4. VALIDATE rules.validate_rule; grounding or validation problems -> ONE repair round
+  5. DECIDE   proposal, or question/decline naming the cause                               reply.py
+
+Slice 1 covers clear rules in the message itself. Files, data gaps, ambiguity, conflicts, follow-ups to our own
+questions and remove/replace come in later slices. Never raises: the service needs a valid answer every time.
 """
 
 from __future__ import annotations
 
-import copy
-import json
 import os
-from pathlib import Path
+import time
+import traceback
+
+from . import reply
+from .deps import llm, rules
+from .extract import extract, repair
+from .ground import find_quote, missing_numbers
+from .resolve import row_to_rule
 
 ANSWER_TYPES = ("proposal", "question", "data_gap", "decline")
 
-_FIXTURES = Path(__file__).resolve().parents[1] / "shared" / "rules_fixtures.json"
-_BY_SAY = {t["say"].strip(): t for c in json.loads(_FIXTURES.read_text())["cases"].values() for t in c["turns"]}
+PARSE_BUDGET_S = 100.0   # the service cuts parse() at 110 s
+MODEL_CAP_S = 90.0       # service/llm.py's own hard deadline per call
+REPAIR_MIN_S = 20.0      # no repair round with less time left than this
+
+_DATA_CACHE: dict = {}
+
+
+def _data(db_path: str, active_rules: list[dict]) -> dict:
+    """The data with the active data changes applied. The file is read once per (path, mtime) (DECISIONS 01:20)."""
+    key = (db_path, os.path.getmtime(db_path))
+    if key not in _DATA_CACHE:
+        _DATA_CACHE.clear()
+        _DATA_CACHE[key] = rules.load_data(db_path)
+    changes = [r for r in active_rules if r.get("type") == "data_change"]
+    return rules.apply_rule_changes(_DATA_CACHE[key], changes) if changes else _DATA_CACHE[key]
+
+
+def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict):
+    """Check every row: (rules, problems the model could fix, issues for the planner, understood names)."""
+    if tbl.get("intent") == "not_a_rule" or not tbl.get("rows"):
+        return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": []}], []
+    found, problems, issues, understood = [], [], [], []
+    for row in tbl["rows"]:
+        quote = row.get("quote") or ""
+        if row.get("type") == "unsupported":
+            issues.append({"kind": "unsupported", "detail": f"'{quote}' fits no rule type", "names": []})
+            continue
+        if find_quote(quote, sources) is None:
+            problems.append(f"the quote '{quote}' is not in the message")
+            continue
+        for n in missing_numbers(row, quote):
+            problems.append(f"the number {n} is not in your quote '{quote}'")
+        rule, row_issues, names = row_to_rule(row, data, text)
+        understood += names
+        for i in row_issues:
+            (problems.append(f"{i['detail']} (in '{quote}')") if i["kind"] == "invalid" else issues.append(i))
+        if rule is not None:
+            errors = rules.validate_rule(rule, data)
+            if errors:
+                problems += [f"{e} (in '{quote}')" for e in errors]
+            else:
+                found.append(rule)
+    return found, problems, issues, understood
+
+
+def _pending(text: str, question_text: str, pending: dict | None) -> dict:
+    asked = (pending or {}).get("questions_asked", 0) + 1
+    return {"original_text": text, "question": question_text, "options": [], "literal_ops": [], "missing": [],
+            "draft_ops": [], "questions_asked": asked, "files": []}
+
+
+def _ask(text: str, issues: list[dict], pending: dict | None) -> dict:
+    q, cause = reply.question(issues)
+    return {"type": "question", "text": q, "ops": [], "cause": cause, "pending": _pending(text, q, pending)}
+
+
+def _parse(text, files, active_rules, db_path, pending, history, call, started) -> dict:
+    def left() -> float:
+        return PARSE_BUDGET_S - (time.monotonic() - started)
+
+    data = _data(db_path, active_rules)
+    sources = {"message": text}
+    tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
+    found, problems, issues, understood = _evaluate(tbl, sources, text, data)
+
+    if problems and left() > REPAIR_MIN_S:
+        tbl = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
+        found, problems, issues, understood = _evaluate(tbl, sources, text, data)
+
+    if issues and all(i["kind"] == "unsupported" for i in issues) and not problems and not found:
+        d, cause = reply.decline(issues)
+        return {"type": "decline", "text": d, "ops": [], "cause": cause}
+    if issues:
+        return _ask(text, [i for i in issues if i["kind"] != "unsupported"] or issues, pending)
+    if problems:
+        return _ask(text, [{"kind": "ungrounded", "detail": problems[0], "names": []}], pending)
+    return {"type": "proposal", "text": reply.proposal(found, understood),
+            "ops": [{"op": "add", "rule": r} for r in found]}
 
 
 def parse(text: str, files: list[dict], active_rules: list[dict], db_path: str,
-          pending: dict | None = None, history: list[dict] | None = None) -> dict:
+          pending: dict | None = None, history: list[dict] | None = None, *, _call=None) -> dict:
     """Return a ParseResult: {"type", "text", "ops", "cause", "pending"} (CONTRACT.md section 3).
 
     files:        [{"name": "policy.pdf", "content": b"..."}]  (the service decodes the base64)
     active_rules: the active rules with ids, in the order they were activated
-    db_path:      path of the ORIGINAL db.sqlite; apply data_change rules with rules.apply_rule_changes()
+    db_path:      path of the ORIGINAL db.sqlite; data_change rules are applied with rules.apply_rule_changes()
     pending:      the `pending` of our previous answer if it was a question or data_gap, else None
     history:      the approved proposals so far, oldest first (CONTRACT.md v0.4; for "undo the last change")
-    The text of a question, data_gap or decline must name the cause (product, supplier, rule or value):
-    the test script looks for these words.
+    _call:        tests only: a fake for service/llm.chat_json
+    The text of a question, data_gap or decline names the cause (product, supplier, rule or value).
     """
-    # TODO (Parser): call the OpenAI model (key only from OPENAI_API_KEY), check the data and the active rules.
-    turn = _BY_SAY.get(text.strip())
-    if turn is None:
-        return {"type": "decline", "text": "Stub parser: I don't know this message yet.", "ops": [],
-                "cause": {"kind": "unsupported"}}
-    if turn["expect"] == "proposal" and os.environ.get("PARSER_STUB_PROPOSALS") != "1":
-        return {"type": "decline", "text": "Stub parser: proposals are off.", "ops": [], "cause": {"kind": "unsupported"}}
-    if turn["expect"] == "proposal":
-        ops = copy.deepcopy(turn["ops"])
-        for op in ops:  # the parser never chooses ids: the rule store does on approval
-            if op["op"] == "add":
-                op["rule"].pop("id", None)
-        described = " ".join(op["rule"]["description"] for op in ops if op["op"] == "add") or "Remove the rule."
-        return {"type": "proposal", "text": f"I understood: {described} Approve to activate.", "ops": ops}
-    return {"type": turn["expect"][0], "text": turn["note"], "ops": [], "cause": turn["cause"],
-            "pending": {"original_text": text, "question": turn["note"], "draft_ops": []}}
+    started = time.monotonic()
+    try:
+        return _parse(text, files or [], active_rules or [], db_path, pending, history or [],
+                      _call or llm.chat_json, started)
+    except llm.LLMError as error:
+        return llm.fallback_answer(text, str(error))
+    except Exception as error:  # never crash a call: a question costs at most this rule
+        traceback.print_exc()
+        return _ask(text, [{"kind": "error", "detail": f"an internal error ({type(error).__name__})", "names": []}],
+                    pending)
