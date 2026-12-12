@@ -1,6 +1,6 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 01:35 (CET) by Claude Code
+**Updated:** 2026-12-12 10:40 (CET) by Claude Code
 
 ## Now
 - **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
@@ -30,6 +30,16 @@ Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /heal
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
+- **Parser (Taha), please review PR #15 first (head start from Iram, 2026-12-12 morning).** It goes into your branch
+  `parser/slice-1`, not main, and is not merged. It builds slice 2 (documents) on your slice 1, following your
+  design: `parsing/files.py` (.txt/.eml/.csv/.pdf → text), quotes found in files, CSV rows marked draft/cancelled
+  left out by code, unreadable file → question by name, faster near-match on long files (review 8d), 2 live fixes
+  ("odd weeks (1, 3, 5, ...)" as a rhythm; `live_check.py` UTF-8 on Windows). Handoff + what's left: your
+  `status/parser.md` on that branch; 3 DECISIONS lines there marked "to confirm".
+  **Live, real key (Iram's PC):** 44/44 right on ex-01..10 + ex-17, originals + 3 rewordings each, median ~6 s,
+  max ~19 s. Also first real-key test of `service/llm.py`: structured output works with gpt-6.2-astra.
+  `pypdf` is in the image now (PR #16, merged). Small shared fix for whoever touches `shared/rules.py`:
+  `load_names()` should open `names.json` with `encoding="utf-8"` (Windows only).
 - **Solver:** aim for ≤ 60 s per solve in Docker (one `/message` can need two solves; ~66 turns in 120 min).
   Respect `time_limit_s` (≤ 120 s, killed 30 s later), return the best plan found as `status: "ok"`. Startup is solved.
   Read the v0.5 changes in `docs/SOLVER.md`.
@@ -44,8 +54,7 @@ All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11
   `scope.selector` proposal is in contract v0.6 (keys renamed slightly: `product_supplier_country`, plus `exclude`).
 - **Everyone, models (decided 2026-12-12):** `gpt-6.2-astra` main, `gpt-6.2-sol` backup, set only in
   `service/llm.py` (`MODELS`, or env `OPENAI_MODEL` / `OPENAI_MODEL_FALLBACKS`). Don't name a model anywhere else.
-  **Not yet tested with a real key:** whoever first has the OpenAI key, run `python service/llm.py` once and post the
-  result (it also shows whether structured output works on these models).
+  Tested with a real key 2026-12-12 through the parser's live check: structured output works.
 - **Everyone, new test set (PR 13):** `eval/extended/` has 52 new cases (new rules, documents, data gaps, conflicts).
   Taha: test the parser on them (`python eval/run_eval.py --start --set extended`), the final test changes the rules,
   not just the words. Yassine: the reference costs come from `eval/extended/tools/reference_solve.py` (kit model +
