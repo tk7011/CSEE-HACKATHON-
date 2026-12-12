@@ -16,7 +16,7 @@ Change anything here only through the contract process in `AGENTS.md`.
 | `conversation_fixtures.json` | 22 situations the example cases don't cover (data gaps, conflicts, undo, batches …) plus date and name tables | `tools/make_conversation_fixtures.py` | `tools/validate_conversations.py` |
 | `reword_fixtures.json` | 3 rewordings of every example turn; the expected answer is the original turn in `rules_fixtures.json` | `tools/make_reword_fixtures.py` | `tools/validate_conversations.py` |
 | `names.json` | Every product, category, supplier, warehouse and retailer name (and alias) with its database id | `tools/make_names.py` (from `data/db.sqlite`) | `tools/validate_conversations.py` |
-| `schema/*.json` | Formal JSON Schemas of a rule and of a parser answer, including the OpenAI strict-mode version. Generated, very long, not meant for reading | `tools/make_schema.py` | `tools/validate_conversations.py` |
+| `schema/*.json` | Formal JSON Schemas of a rule and of a parser answer, including an OpenAI strict-mode version that is **reference only** (OpenAI rejects it: nested deeper than its 4-level limit; the parser sends its own `parsing/schema.py`). Generated, very long, not meant for reading | `tools/make_schema.py` | `tools/validate_conversations.py` |
 
 **The JSON files are generated.** Edit the `tools/make_*.py` script, run it, then run the checker next to it.
 A hand edit to the JSON is lost the next time someone runs the script.
