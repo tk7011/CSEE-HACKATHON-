@@ -23,6 +23,7 @@ from . import reply
 from .deps import llm, rules
 from .extract import extract, repair
 from .files import read_files
+from .rowcheck import is_table, judge_tables
 from .ground import find_quote, number_problems, ungrounded_scope
 from .resolve import row_to_rule
 
@@ -115,7 +116,7 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 
 def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_rules: list[dict],
-              deadline: float | None = None):
+              deadline: float | None = None, verdicts: dict | None = None):
     """Check every row. Returns (ops, problems the model could fix, issues for the planner, understood names,
     notes for the proposal text).
     Each problem names its row and field (e.g. "row 2 (add stock_min, quote '...'): params.days = 45: ...")
@@ -125,6 +126,7 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
         return [], [], [{"kind": "no_rule", "detail": "no rule found", "names": files}], [], []
     active = {r.get("id"): r for r in active_rules}
     ops, problems, issues, understood, notes = [], [], [], [], []
+    used_rows: set = set()
     for i, row in enumerate(tbl["rows"]):
         where = _where(i, row)
         quote = row.get("quote") or ""
@@ -140,12 +142,25 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             problems.append(f"{where}: quote: this text is not in the message" + (" or the files" if files else ""))
             continue
         row = {**row, "source": match["source"]}     # where the quote really is, not where the model says it is
-        status = _not_in_force(match, sources, text)
-        if status and action == "add":
-            line = _row_line(match, sources) or quote
-            notes.append(f"I left out {line.split(':', 1)[0]} of {match['source']} because it is marked "
-                         f"'{status}'.")
-            continue
+        line = _row_line(match, sources)
+        if line is not None and action == "add":
+            n = int(line.split(":", 1)[0].split()[1]) if line.startswith("row ") else None
+            verdict = (verdicts or {}).get(match["source"], {}).get(n) if n else None
+            if verdict is not None:                     # the row judge decided (rowcheck.py)
+                used_rows.add((match["source"], n))
+                if verdict["in_force"] == "no":
+                    notes.append(f"I left out row {n} of {match['source']}: not in force ('{verdict['because']}').")
+                    continue
+                if verdict["in_force"] == "unsure":
+                    issues.append({"kind": "unknown_status", "detail": f"row {n} of {match['source']}",
+                                   "names": [verdict["because"]] if verdict["because"] else []})
+                    continue
+            elif match["source"] not in (verdicts or {}):   # the judge failed for this file: old word filter
+                status = _not_in_force(match, sources, text)
+                if status:
+                    notes.append(f"I left out {line.split(':', 1)[0]} of {match['source']} because it is marked "
+                                 f"'{status}'.")
+                    continue
         if action == "remove":
             ops.append({"op": "remove", "rule_id": row["target"]})
             continue
@@ -171,6 +186,11 @@ def _evaluate(tbl: dict, sources: dict[str, str], text: str, data: dict, active_
             issues.append({"kind": "change_or_add", "detail": rule["description"], "names": clash})
             continue
         ops.append({"op": "add", "rule": rule})
+    # Rows the judge says are in force but no rule came from: the extraction skipped them (repairable).
+    for fname, rows in (verdicts or {}).items():
+        for n, v in sorted(rows.items()):
+            if v["in_force"] == "yes" and (fname, n) not in used_rows and ops is not None:
+                problems.append(f"{fname} row {n} is in force ('{v['because']}') but your table has no rule from it")
     if notes and not ops and not problems and not issues:
         issues.append({"kind": "no_rule", "detail": "only rows that are not in force", "names": files})
     return ops, problems, issues, understood, notes
@@ -201,7 +221,16 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
                     pending, active_rules, files)
     sources = {"message": text, **texts}
     deadline = started + PARSE_BUDGET_S - 10     # the near-match quote search stops trying after this
-    tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
+    # The extraction and the row judge for tables run in parallel (the judge is a small task on the smaller model).
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        judge = pool.submit(judge_tables, text, sources, min(MODEL_CAP_S, left() - 5), call) \
+            if any(is_table(n, t) for n, t in sources.items() if n != "message") else None
+        tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
+        try:
+            verdicts = judge.result() if judge else {}
+        except Exception:               # never let the judge break the message: old filter instead
+            verdicts = {}
 
     intent = tbl.get("intent")
     if intent == "withdraw":
@@ -217,11 +246,11 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     if intent == "answer" and pending:          # answers to our own questions: slice 3
         return _ask(text, [{"kind": "change_rule", "detail": "answer", "names": []}], pending, active_rules)
 
-    ops, problems, issues, understood, notes = _evaluate(tbl, sources, text, data, active_rules, deadline)
+    ops, problems, issues, understood, notes = _evaluate(tbl, sources, text, data, active_rules, deadline, verdicts)
     if problems and left() > REPAIR_MIN_S:
         try:
             tbl2 = repair(tbl, problems, text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call)
-            ops, problems, issues, understood, notes = _evaluate(tbl2, sources, text, data, active_rules, deadline)
+            ops, problems, issues, understood, notes = _evaluate(tbl2, sources, text, data, active_rules, deadline, verdicts)
         except llm.LLMError:
             pass                        # keep the first reading's result: a question naming the problem
 

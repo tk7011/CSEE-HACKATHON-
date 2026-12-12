@@ -46,6 +46,10 @@ def question(issues: list[dict], active_rules: list[dict] | None = None) -> tupl
         old = "; ".join(f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id)
         return (f"Should the new rule ({first['detail']}) replace {old}, or apply in addition to it?",
                 {"kind": "ambiguous", "rules": names, "mention": names[:3]})
+    if kind == "unknown_status":
+        why = f" (it says '{names[0]}')" if names else ""
+        return (f"I can't tell whether {first['detail']} is in force{why}. Should it count?",
+                {"kind": "ambiguous", "mention": names[:1]})
     if kind == "change_rule":
         by_id = {r.get("id"): r for r in active_rules or []}
         meant = [f"{i} ({by_id[i].get('description') or by_id[i].get('label')})" for i in names if i in by_id]
