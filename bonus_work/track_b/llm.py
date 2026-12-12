@@ -5,7 +5,7 @@ TRACK_B_OFFLINE is not "1". Every call has a timeout; every rule the model retur
 shared/rules.py validate_rule against db.sqlite. If anything fails, the caller uses the deterministic
 reader instead, so the demo always works offline.
 
-Model: TRACK_B_MODEL (default gpt-4.1-mini; the organisers name the allowed models at the start).
+Model: TRACK_B_MODEL, else the team's OPENAI_MODEL (default gpt-6.2-astra, as in service/llm.py).
 Calls go through urllib with Structured Outputs (strict JSON Schema), so no extra dependency is needed.
 The rule schema is the contract's own (shared/schema/parse_result.openai.json, $defs/rule).
 """
@@ -18,7 +18,7 @@ import urllib.request
 from world import REPO, World, rules
 
 API_URL = "https://api.openai.com/v1/chat/completions"
-MODEL = os.environ.get("TRACK_B_MODEL", "gpt-4.1-mini")
+MODEL = os.environ.get("TRACK_B_MODEL") or os.environ.get("OPENAI_MODEL", "gpt-6.2-astra")  # same as service/llm.py
 TIMEOUT_S = float(os.environ.get("TRACK_B_TIMEOUT_S", "60"))
 
 
