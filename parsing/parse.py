@@ -213,6 +213,43 @@ def _document_values(text, ops, data, pending, files, left, call, notes) -> dict
     return {"ask": {"type": "question", "text": q, "ops": [], "cause": cause, "pending": pend}}
 
 
+def _undo(text: str, back_to, history: list[dict], active_rules: list[dict], pending) -> dict:
+    """Go back in the change history like git: the state right after change `back_to` (None = undo only the last
+    change). The model picks the point from the numbered history; code reverses every later change, newest first
+    (rules.invert_ops per change), and proposes the difference to today's rules for approval."""
+    if not history:
+        return _ask(text, [{"kind": "no_rule", "detail": "nothing to undo", "names": []}], pending, active_rules)
+    n = len(history)
+    target = n - 1 if back_to is None else back_to
+    if not isinstance(target, int) or not 0 <= target < n:
+        listed = "; ".join(f"change {i + 1}" for i in range(n))
+        q = f"Which change should I go back to? There are {n} approved changes ({listed}); 0 = before all of them."
+        return {"type": "question", "text": q, "ops": [], "cause": {"kind": "ambiguous", "mention": [],
+                                                                     "evidence": q},
+                "pending": _pending(text, q, pending)}
+    state = {r.get("id"): r for r in active_rules}
+    for entry in reversed(history[target:]):            # newest first, down to the change after `target`
+        for op in rules.invert_ops(entry):
+            if op["op"] == "remove":
+                state.pop(op["rule_id"], None)
+            else:
+                state[op["rule"].get("id")] = op["rule"]
+    now = {r.get("id") for r in active_rules}
+    ops = [{"op": "remove", "rule_id": rid} for rid in sorted(now - set(state))]
+    ops += [{"op": "add", "rule": state[rid]} for rid in sorted(set(state) - now)]
+    by_id = {r.get("id"): r for r in active_rules}
+    said = [f"remove {op['rule_id']} ({by_id[op['rule_id']].get('description')})" if op["op"] == "remove"
+            else f"restore {op['rule'].get('id')} ({op['rule'].get('description')})" for op in ops]
+    back = "before all changes" if target == 0 else f"after change {target}"
+    steps = n - target
+    if not ops:
+        return {"type": "decline", "text": f"Going back {steps} change(s), to how the rules were {back}, would not "
+                                           "change any active rule, so there is nothing to undo.", "ops": [],
+                "cause": {"kind": "unsupported", "mention": [], "evidence": "same rules before and after"}}
+    return {"type": "proposal", "text": f"I will go back {steps} change(s), to how the rules were {back}: "
+                                        + "; ".join(said) + ". Approve to activate.", "ops": ops}
+
+
 def _rule_names(rule: dict, data: dict) -> str:
     """The rule's own words and the names of everything in its scope (for name checks on a replace)."""
     scope = rule.get("scope") or {}
@@ -615,7 +652,8 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
     with ThreadPoolExecutor(max_workers=2) as pool:
         judge = pool.submit(judge_tables, text, sources, min(MODEL_CAP_S, left() - 5), call) \
             if any(is_table(n, t) for n, t in sources.items() if n != "message") else None
-        tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call, pending=pending)
+        tbl = extract(text, sources, active_rules, min(MODEL_CAP_S, left() - 5), call=call, pending=pending,
+                      history=history)
         try:
             verdicts = judge.result() if judge else {}
         except Exception:               # the judge failed: one retry, then rows of that table are asked about
@@ -631,12 +669,7 @@ def _parse(text, files, active_rules, db_path, pending, history, call, started) 
         return {"type": "decline", "text": "Understood, nothing changes: no rule was added.", "ops": [],
                 "cause": {"kind": "withdrawn", "mention": []}}
     if intent == "undo":
-        if history:
-            ops = rules.invert_ops(history[-1])
-            return {"type": "proposal", "text": "I will undo the last approved change: " + "; ".join(
-                f"remove {op['rule_id']}" if op["op"] == "remove" else f"restore {op['rule'].get('id')} "
-                f"({op['rule'].get('description')})" for op in ops) + ". Approve to activate.", "ops": ops}
-        return _ask(text, [{"kind": "no_rule", "detail": "nothing to undo", "names": []}], pending, active_rules)
+        return _undo(text, tbl.get("back_to"), history, active_rules, pending)
     drafts, kind = [], "none"
     if pending:                         # a reply to our own question (CONTRACT §3 follow-up order)
         drafts = pending.get("draft_ops") or []

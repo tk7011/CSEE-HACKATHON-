@@ -25,9 +25,9 @@ def _table(result) -> dict:
 
 
 def extract(text: str, sources: dict[str, str], active_rules: list[dict], deadline_s: float,
-            call=llm.chat_json, pending: dict | None = None) -> dict:
+            call=llm.chat_json, pending: dict | None = None, history: list[dict] | None = None) -> dict:
     """The extraction table for one message. Raises llm.LLMError when the model can't be used."""
-    messages = build_messages(text, sources, rules.load_names(), active_rules, pending)
+    messages = build_messages(text, sources, rules.load_names(), active_rules, pending, history)
     return _table(call(messages, schema=EXTRACTION_SCHEMA, deadline_s=deadline_s))
 
 

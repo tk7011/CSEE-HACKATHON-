@@ -111,6 +111,8 @@ EXTRACTION_SCHEMA = {
         "intent": {"type": "string", "enum": INTENTS},
         "rows": {"type": "array", "items": _ROW},
         "targets": {"type": "array", "items": {"type": "string"}},  # all active rule ids the message refers to
+        # intent "undo": the change number whose state to go back to (null = undo only the last change)
+        "back_to": {"type": ["integer", "null"]},
         # Only when we asked a question: what kind of reply this is (CONTRACT §3 follow-up order).
         "reply": _obj({"kind": {"type": "string", "enum": REPLY_KINDS}, "option": _INT}),
     }),

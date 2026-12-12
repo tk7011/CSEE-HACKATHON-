@@ -95,7 +95,11 @@ Rules for every row:
   ("apply it as I wrote it"), "option" (they picked one of our numbered options: reply.option = its number),
   "value" (they gave the missing value), "changed" (they changed the rule), "unrelated" (they ignore our question
   and say something else). reply.kind "none" when we asked nothing.
-- intent (whole message): "rules" when it states rules (add, replace or remove); "undo" for "undo the last change";
+- intent (whole message): "rules" when it states rules (add, replace or remove); "undo" for going back in the change
+  history ("undo the last change", "undo the last two changes", "go back to before the Siamelle closure", "go back to
+  change 3"): then back_to = the number of the change whose state they want back (undo the last two of 5 changes ->
+  3; before the change that added the Siamelle closure -> that change's number minus 1; "go back to change 3" -> 3);
+  back_to null = undo only the last change. Otherwise back_to null.
   "answer" when it answers a question we asked; "withdraw" for "never mind / forget it"; "not_a_rule" otherwise.
   "targets": every active rule id the message refers to.
 """
@@ -125,8 +129,9 @@ def _change(kind, *, supplier=None, product=None, field=None, value=None, weeks=
             "min_order_quantity": min_order_quantity}
 
 
-def _table(rows, intent="rules", targets=None, reply="none", option=None):
-    return {"intent": intent, "rows": rows, "targets": targets or [], "reply": {"kind": reply, "option": option}}
+def _table(rows, intent="rules", targets=None, reply="none", option=None, back_to=None):
+    return {"intent": intent, "rows": rows, "targets": targets or [], "reply": {"kind": reply, "option": option},
+            "back_to": back_to}
 
 
 # Invented examples (never the kit's sentences). They teach the format, units, rhythms and doubts.
@@ -192,6 +197,22 @@ def _names_block(names: dict) -> str:
     return "\n".join(lines)
 
 
+def _history_block(history: list[dict] | None) -> str:
+    """The approved changes, numbered, oldest first (for "undo the last two changes", "go back to before ...")."""
+    if not history:
+        return ""
+    lines = ["Change history (approved changes, oldest first):"]
+    for n, entry in enumerate(history, start=1):
+        parts = []
+        for op in entry.get("ops") or []:
+            r = op.get("rule") or {}
+            desc = r.get("description") or (rules.describe(r) if r.get("type") else "")
+            parts.append(f"{'added' if op.get('op') == 'add' else 'removed'} {r.get('id') or op.get('rule_id')}"
+                         + (f" ({desc})" if desc else ""))
+        lines.append(f"- Change {n}: " + "; ".join(parts))
+    return "\n".join(lines)
+
+
 def _rules_block(active_rules: list[dict]) -> str:
     if not active_rules:
         return "Active rules: none."
@@ -212,14 +233,15 @@ def _pending_block(pending: dict | None) -> str:
 
 
 def build_messages(text: str, sources: dict[str, str], names: dict, active_rules: list[dict],
-                   pending: dict | None = None) -> list[dict]:
+                   pending: dict | None = None, history: list[dict] | None = None) -> list[dict]:
     """Chat messages for one extraction: system instructions + names, the invented examples, then the input."""
     msgs = [{"role": "system", "content": SYSTEM + "\n" + _names_block(names)}]
     for ex_text, ex_table in EXAMPLES:
         content = ex_text if ex_text.startswith("Active rules") else f"Message:\n{ex_text}"
         msgs.append({"role": "user", "content": content})
         msgs.append({"role": "assistant", "content": json.dumps(copy.deepcopy(ex_table))})
-    parts = [_rules_block(active_rules)] + ([_pending_block(pending)] if pending else []) + [f"Message:\n{text}"]
+    parts = ([_rules_block(active_rules)] + ([_history_block(history)] if history else [])
+             + ([_pending_block(pending)] if pending else []) + [f"Message:\n{text}"])
     for name, body in sources.items():
         if name not in ("message", "original message"):
             parts.append(f"Attached file {name}:\n{body}")
