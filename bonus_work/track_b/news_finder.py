@@ -2,14 +2,15 @@
 
     python bonus_work/track_b/news_finder.py --queries          # the search terms built from the data, no network
     python bonus_work/track_b/news_finder.py --fetch            # search now (about a minute) and save data/found_news.json
-    python bonus_work/track_b/news_finder.py --source rss       # Google News' public RSS feed instead of GDELT
+    python bonus_work/track_b/news_finder.py --source gdelt     # GDELT instead of Google News' RSS feed (strict rate limit)
 
 1. Search terms come from the company's own data, never from code: each supplier's country x what the products bought
    there are made of (data/exposure_map.json), weighted by what the plan spends there, plus "<input> prices" for the
    inputs with the most spend and the transport routes of those countries. A company with only Tunisian suppliers
    gets searches about Tunisia; an international one gets one per country and ingredient. A supplier without a
    country in the data gets no country search (and the warning says so: it is a data gap).
-2. Headlines come from a free, keyless news service: GDELT's DOC API (default) or Google News' public RSS search feed.
+2. Headlines come from a free, keyless news service: Google News' public RSS search feed (default) or GDELT's DOC API
+   (GDELT allows one call per 5 s per address and answers 429 when it is busy, so it is the second choice).
    No scraping. Every call has a short timeout; a failed query is skipped and reported, never fatal.
 3. Code drops duplicates (same normalised title) and items older than `max_age_days`.
 4. Each item goes through the same assessment as the kit's news (news.assess, plus the OpenAI judge when a key is
@@ -197,7 +198,7 @@ def assess(items: list[dict], world: World, use_llm: bool = False) -> list[dict]
     return sorted(out, key=lambda a: (order.get(a["level"], 3), a["file"]))
 
 
-def find(world: World | None = None, source: str = "gdelt", days: int = 14, limit: int = 12,
+def find(world: World | None = None, source: str = "rss", days: int = 14, limit: int = 12,
          use_llm: bool = False, fetcher=None) -> dict:
     """Search, clean, assess, save. `fetcher(q, days)` can be passed in (tests use recorded answers)."""
     world = world or load_world()
@@ -236,7 +237,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--queries", action="store_true", help="only print the search terms")
     ap.add_argument("--fetch", action="store_true", help="search now and save the snapshot")
-    ap.add_argument("--source", choices=["gdelt", "rss"], default="gdelt")
+    ap.add_argument("--source", choices=["rss", "gdelt"], default="rss")
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--llm", action="store_true", help="let the OpenAI judge re-read each item (needs the key)")
     args = ap.parse_args()

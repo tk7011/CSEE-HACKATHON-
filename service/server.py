@@ -444,7 +444,7 @@ def bonus_b_view(state: State) -> dict:
     return result
 
 
-def bonus_found_view(state: State, live: bool = False, source: str = "gdelt") -> dict:
+def bonus_found_view(state: State, live: bool = False, source: str = "rss") -> dict:
     """GET /bonus/b/found: the last saved news search (data/found_news.json), or POST /bonus/b/find: search now.
     Found items get the same plan-aware warnings as the kit's news. Never used by the graded calls."""
     bonus_b_result()  # puts bonus_work/track_b on sys.path
@@ -452,7 +452,7 @@ def bonus_found_view(state: State, live: bool = False, source: str = "gdelt") ->
     import plan_risk  # noqa: E402
     from world import load_world  # noqa: E402
     if live:
-        result = news_finder.find(source=source if source in ("gdelt", "rss") else "gdelt")
+        result = news_finder.find(source=source if source in ("gdelt", "rss") else "rss")
         if result["kept"] or not result["errors"]:
             news_finder.save(result)  # a search that failed everywhere never replaces the saved snapshot
         else:
@@ -774,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
                     answer = {"type": "decline", "text": "Something went wrong with this found rule."}
             elif path == "/bonus/b/find":
                 try:
-                    answer = bonus_found_view(STATE, live=True, source=str(body.get("source", "gdelt")))
+                    answer = bonus_found_view(STATE, live=True, source=str(body.get("source", "rss")))
                 except Exception as error:
                     traceback.print_exc()
                     answer = {"error": f"the news search failed: {error}", "news": []}

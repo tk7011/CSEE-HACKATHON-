@@ -698,7 +698,7 @@ function renderNews() {
 async function findNews() {
   if (busy) return;
   setBusy("Searching the news…"); renderNews();
-  try { const r = await call("POST", "/bonus/b/find", { source: "gdelt" }); newsFound = r.error && !r.news.length ? Object.assign(newsFound || {}, { errors: [r.error] }) : r; }
+  try { const r = await call("POST", "/bonus/b/find", { source: "rss" }); newsFound = r.error && !r.news.length ? Object.assign(newsFound || {}, { errors: [r.error] }) : r; }
   catch (e) { newsFound = Object.assign(newsFound || {}, { errors: [e.message] }); }
   setBusy(false); renderNews();
 }

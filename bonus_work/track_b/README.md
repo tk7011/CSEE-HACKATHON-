@@ -103,7 +103,7 @@ start date). That is why replies should go through the real parser, with the pat
 
 `news_finder.py` builds search terms from the company's own data (each supplier country x the main ingredient of what
 we buy there, weighted by plan spend; "<input> prices" for the biggest inputs; transport routes), fetches headlines from
-a free keyless service (GDELT by default, Google News' public RSS with `--source rss`), drops duplicates and old items,
+a free keyless service (Google News' public RSS by default, GDELT with `--source gdelt`), drops duplicates and old items,
 and runs the same risk check as the kit's news. The result is saved to `data/found_news.json` for an offline demo.
 
 ```
