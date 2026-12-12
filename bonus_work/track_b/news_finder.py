@@ -1,7 +1,7 @@
 """The news finder: search real news for what matters to *this* company, then run the usual risk check on it.
 
     python bonus_work/track_b/news_finder.py --queries          # the search terms built from the data, no network
-    python bonus_work/track_b/news_finder.py --fetch            # search now and save data/found_news.json
+    python bonus_work/track_b/news_finder.py --fetch            # search now (about a minute) and save data/found_news.json
     python bonus_work/track_b/news_finder.py --source rss       # Google News' public RSS feed instead of GDELT
 
 1. Search terms come from the company's own data, never from code: each supplier's country x what the products bought
@@ -95,11 +95,27 @@ def _get(url: str) -> bytes:
         return resp.read()
 
 
+GDELT_GAP_S = 5.5  # GDELT asks for at most one request every 5 seconds; faster calls get a text error, not JSON
+_last_gdelt = [0.0]
+
+
 def fetch_gdelt(q: str, days: int, max_items: int = 8) -> list[dict]:
     url = GDELT + "?" + urllib.parse.urlencode({"query": f"{q} sourcelang:english", "mode": "artlist",
                                                 "format": "json", "maxrecords": max_items, "timespan": f"{days}d",
                                                 "sort": "hybridrel"})
-    return parse_gdelt(_get(url))
+    for attempt in range(2):
+        wait = GDELT_GAP_S - (time.monotonic() - _last_gdelt[0])
+        if wait > 0:
+            time.sleep(wait)
+        raw = _get(url)
+        _last_gdelt[0] = time.monotonic()
+        try:
+            return parse_gdelt(raw)
+        except ValueError:  # "Please limit requests..." or another text answer: wait and try once more
+            if attempt:
+                raise ValueError(f"GDELT answered: {raw[:120].decode('utf-8', 'replace').strip()}")
+            time.sleep(GDELT_GAP_S)
+    return []
 
 
 def parse_gdelt(raw: bytes) -> list[dict]:
@@ -195,7 +211,8 @@ def find(world: World | None = None, source: str = "gdelt", days: int = 14, limi
             errors.append(f"{q['q']}: {error}")
             continue
         items += [dict(it, query=q["q"]) for it in got]
-        time.sleep(0 if fetcher not in (fetch_gdelt, fetch_rss) else 0.5)  # be polite to free services
+        if fetcher is fetch_rss:
+            time.sleep(1)  # be polite (GDELT paces itself in fetch_gdelt)
     cleaned = clean(items, max_age_days=days)
     result = {"searched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
               "days": days, "queries": qs, "fetched": len(items), "kept": len(cleaned), "errors": errors,
@@ -235,6 +252,8 @@ def main() -> None:
         return
     save(result)
     print(f"{result['fetched']} fetched, {result['kept']} kept, {len(result['errors'])} failed queries -> {SNAPSHOT}")
+    for e in result["errors"][:3]:
+        print("  failed:", e)
     for a in result["news"]:
         if a["level"] != "none":
             print(f"  {a['level']:5s} {a['title']}  [{a['query']}]")
