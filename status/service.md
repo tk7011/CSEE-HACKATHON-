@@ -1,6 +1,6 @@
 # Status: Iram (service & delivery, contract owner)
 
-**Updated:** 2026-12-12 10:40 (CET) by Claude Code
+**Updated:** 2026-12-12 11:15 (CET) by Claude Code
 
 ## Now
 - **Extended evaluation set (PR from `claude/project-thread-cyc2w6`):** 52 new cases in the kit format,
@@ -10,7 +10,11 @@
   `eval/run_eval.py` (score log incl. 51 reworded cases), `eval/freeze_check.py` + `docs/FREEZE_CHECKLIST.md`,
   `EVALUATION.md`, jury `README.md`, `docs/DEMO_SCRIPT.md`, `docs/presentation/SLIDES_OUTLINE.md`,
   `docs/CODE_WALKTHROUGH.md`.
-- Kit removal and integration of the real parser/solver are on hold (Iram, 2026-12-12).
+- **Parser wired in behind a switch (PR from `claude/project-thread-un41z2`):** `PARSER=real` (default) uses the
+  `parsing` package, `PARSER=stub` the fixture stub (`service/stub_parser.py`). Taha's parser goes live on main when
+  he merges it, with no service change. Tested offline against `parser/slice-1` + PR 15 (guards, switch test,
+  run_tests without a key: 0 failed calls). Real-key run on Iram's PC still to do.
+- Kit removal: deadline tonight 23:59 (AGENTS.md).
 
 ## Done (today)
 - Chat UI (PR 8): four answer types colour-coded, Approve on the latest proposal, file attach (.txt/.eml/.csv/.pdf),
@@ -30,6 +34,11 @@ Freeze check on `main` in Docker `--cpus=4 --memory=6g`: PASS (build 31 s, /heal
 All contract checks and `eval/test_service_guards.py` pass on `main` (2026-12-11 23:55).
 
 ## Blocked / Requests to the other roles
+- **Solver (Yassine), solve time (Iram, 2026-12-12 12:08).** `solver/setup` works end to end with the real parser
+  (local merge with PR 19 + PR 15, recorded model answer: proposal, `status ok`), but one solve took 125 s: it uses the
+  whole `time_limit_s` (120 s). Please aim for <= 60 s per solve (AGENTS.md: a message can need two solves, ~66 turns
+  share 120 min), e.g. stop at a good-enough gap or use a smaller default limit. Also: on Iram's Windows PC the
+  placeholder's basic re-solve took > 150 s, so please check your timings on Windows/Docker 4 CPUs too.
 - **Parser (Taha), please review PR #15 first (head start from Iram, 2026-12-12 morning).** It goes into your branch
   `parser/slice-1`, not main, and is not merged. It builds slice 2 (documents) on your slice 1, following your
   design: `parsing/files.py` (.txt/.eml/.csv/.pdf → text), quotes found in files, CSV rows marked draft/cancelled

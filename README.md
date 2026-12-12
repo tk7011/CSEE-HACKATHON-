@@ -80,7 +80,7 @@ Checks without a server or a model: `shared/tools/validate_fixtures.py`, `shared
 | Part | Where |
 |---|---|
 | Service: the six calls, state, time budgets | `service/server.py` (+ `solve_worker.py`, `basic_plan.py`, `llm.py`) |
-| Rule understanding (LLM) | `parsing/` |
+| Rule understanding (LLM) | `parsing/` (switch: `PARSER=real` default, `PARSER=stub`, see `service/parser_loader.py`) |
 | Rules → CP-SAT constraints | `solver/`, `planner/` |
 | Rule contract: JSON format, validation, schemas, fixtures | `CONTRACT.md`, `shared/` |
 | Every rule type in plain language | `docs/RULE_MANUAL.md` |
