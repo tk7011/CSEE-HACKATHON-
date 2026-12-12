@@ -69,9 +69,32 @@ def _not_in_force(match: dict, sources: dict[str, str], message: str) -> str | N
     """The status word that keeps a table row out of the plan ("draft", "cancelled"), or None."""
     line = _row_line(match, sources)
     hit = _NOT_IN_FORCE.search(line or "")
-    if not hit or re.search(rf"\b{re.escape(hit.group(1))}", message, re.I):
+    if not hit or _asks_to_include(hit.group(1), message):
         return None
     return hit.group(1).lower()
+
+
+_INCLUDE = r"(apply|include|including|use|add|take|also|too|as well|even|all)"
+_EXCLUDE = r"(ignore|skip|exclude|excluding|without|except|leave out|not|n't|no|only|never|drop)"
+
+
+def _asks_to_include(word: str, message: str) -> bool:
+    """True only when the planner asks for those rows ("apply the drafts too", "include pending entries").
+    Naming them to leave them out ("ignore the drafts", "only the approved entries, not the drafts") keeps the
+    filter on: a draft minimum in the plan is a wrong plan (-0.5)."""
+    stem = re.escape(word.lower().rstrip("s"))
+    for sentence in re.split(r"(?<=[.!?;])\s+", message.lower()):
+        m = re.search(rf"\b{stem}\w*", sentence)
+        if not m:
+            continue
+        before = sentence[max(0, m.start() - 60):m.start()]
+        after = sentence[m.end():m.end() + 20]
+        if re.search(rf"\b{_EXCLUDE}\b", before) or re.search(r"\b(only|approved)\b", sentence) and not \
+                re.search(r"\b(too|as well|also|including|include)\b", sentence):
+            continue
+        if re.search(rf"\b{_INCLUDE}\b", before) or re.search(r"\b(too|as well)\b", after):
+            return True
+    return False
 
 
 def _where(i: int, row: dict) -> str:
