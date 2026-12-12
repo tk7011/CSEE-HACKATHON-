@@ -42,7 +42,7 @@ Left for Taha (in order):
 - DECISIONS.md: one LLM table per message; quoted source sentence kept for highlighting; code decides the answer type.
 
 ## Last score
-`Offline: 101/101 parser tests pass (76 before slice 2). Live (Iram, 2026-12-12 10:22, real key, gpt-6.2-astra): 11/11 right on ex-01..10 + ex-17 first turns (same checks as expected), median 5.9 s, p95 12.7 s, max 14.0 s. Reworded (Iram, 10:28): 42/44, median 6.2 s, max 19.3 s. The 2 misses are fixed offline (see parsing/tests/test_live_fixes.py): "odd weeks (1, 3, 5, ...)" read as only 1, 3, 5; and live_check.py read the JSON as cp1252 on Windows ("MÃ¼nchen"). Re-run: `python parsing/tools/live_check.py --cases ex-04,ex-05 --reworded`.`
+`Offline: 101/101 parser tests pass (76 before slice 2). Live (Iram, 2026-12-12 10:22, real key, gpt-6.2-astra): 11/11 right on ex-01..10 + ex-17 first turns (same checks as expected), median 5.9 s, p95 12.7 s, max 14.0 s. Reworded (Iram, 10:28): 42/44, median 6.2 s, max 19.3 s. The 2 misses are fixed offline (see parsing/tests/test_live_fixes.py): "odd weeks (1, 3, 5, ...)" read as only 1, 3, 5; and live_check.py read the JSON as cp1252 on Windows ("MÃ¼nchen"). ex-04 fix confirmed live (4/4); München needs UTF-8 mode on Windows, live_check now re-runs itself with -X utf8.`
 
 Add / replace / remove / undo are handled (pulled forward from slice 4). Review findings and everything left for later: `docs/parser/review-slice-1.md`.
 

@@ -19,6 +19,13 @@ import sys
 import time
 from pathlib import Path
 
+# Windows opens files as cp1252 unless Python runs in UTF-8 mode; shared/rules.py reads names.json without an
+# encoding, so "münchen" would be garbled there and "München" not recognised (live run 2026-12-12). The service
+# runs on Linux in Docker, where this never happens. Re-run ourselves in UTF-8 mode on Windows.
+if sys.platform == "win32" and not sys.flags.utf8_mode:
+    import subprocess
+    sys.exit(subprocess.run([sys.executable, "-X", "utf8", *sys.argv]).returncode)
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "shared"), str(ROOT / "service")]
 
