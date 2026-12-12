@@ -70,6 +70,8 @@ that matches their words, and let code count the weeks:
   until_week 5; "after week 5" -> after_week 5; "the first 3 weeks" -> first_n_weeks 3; "the last 3 weeks" ->
   last_n_weeks 3, "the final week" -> last_n_weeks 1; "in February" -> months ["February"]; dates -> from_date /
   to_date (YYYY-MM-DD, 2027). Never convert dates, months or relative words into week numbers yourself.
+  "From now on", "going forward", "from today", "no more ..." = the whole plan (mode "all"): the plan is being made
+  now, and the date a document was written does not shift it; only an explicit date or week starts later.
 
 Rules for every row:
 - Numbers exactly as stated. A number the planner did not give stays null. Never invent or estimate one.

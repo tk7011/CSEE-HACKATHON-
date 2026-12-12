@@ -66,6 +66,9 @@ For each numbered rule below, answer the weeks its time words NAME, as a full li
 - Exceptions that depend on stock or another condition ("unless stock is below 7 days, an even-week order is
   fine") are not time: ignore them and answer the weeks the rule itself names.
 - No time words at all, or the whole plan ("always", "this quarter") -> null.
+- "From now on", "going forward", "from today", "no more ..." mean the WHOLE plan (null): the plan is being made
+  now; the date a letter, note or email was written does not shift it. Only an explicit date or week
+  ("from 15 February", "from week 5") starts later.
 - why: one short sentence ("from week 8 on = weeks 8 to 13").
 Read the planner's meaning, not single words. Answer every rule number exactly once."""
 
