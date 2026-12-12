@@ -56,7 +56,10 @@ def links(body: str, world: World, direct: list[int], emap: dict | None = None) 
                 via = ("transport route" if inp in routes else
                        "packaging" if all(inp in emap["products"][str(p)].get("packaging", []) for p in products)
                        else "ingredient")
-                out.append({"input": inp, "products": sorted(products), "sentence": sentence, "via": via})
+                link = {"input": inp, "products": sorted(products), "sentence": sentence, "via": via}
+                if via == "transport route":  # only goods bought from these countries travel this route
+                    link["countries"] = sorted(c for c, v in emap["routes"].items() if inp in v)
+                out.append(link)
     return out
 
 

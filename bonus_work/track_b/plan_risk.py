@@ -169,10 +169,22 @@ def whom_to_ask(risk: dict, world: World) -> list[dict]:
 def _indirect_warning(risk: dict, world: World, orders: list[dict], plan_name: str) -> dict | None:
     """An item that touches an input of our products (exposure.py): which orders of the plan buy those products,
     from whom. No units are 'at risk' (the item gives no quantity): this is a price watch with a reason."""
-    pids = sorted({p for link in risk["indirect"] for p in link["products"]})
-    lines = [o for o in orders if o["ProductId"] in pids]
+    def touched(o: dict) -> bool:
+        for link in risk["indirect"]:
+            if o["ProductId"] not in link["products"]:
+                continue
+            # A transport route only touches what comes from its countries (Thai coconut water, not Spanish).
+            # A supplier with no country in the data is kept, and named as a data gap below.
+            country = world.suppliers[o["SupplierId"]]["country"]
+            if "countries" not in link or country is None or country in link["countries"]:
+                return True
+        return False
+    lines = [o for o in orders if touched(o)]
     if not lines:
         return None
+    no_country = sorted({world.suppliers[o["SupplierId"]]["name"] for o in lines
+                         if world.suppliers[o["SupplierId"]]["country"] is None
+                         and any("countries" in link for link in risk["indirect"])})
     units = sum(o["Quantity"] for o in lines)
     value = sum(o["Quantity"] * world.lanes[(o["SupplierId"], o["ProductId"])]["price"] for o in lines)
     by = sorted({(world.products[o["ProductId"]]["name"], world.suppliers[o["SupplierId"]]["name"]) for o in lines})
@@ -181,11 +193,14 @@ def _indirect_warning(risk: dict, world: World, orders: list[dict], plan_name: s
             f"{_names(sorted({n for n, _ in by}))} ({_names([f'{n} from {s}' for n, s in by])}) in "
             f"{_weeks([o['OrderWeek'] for o in lines])}, about {value:,.0f} EUR. The news gives no quantity or price "
             f'for these, so no rule: ask the suppliers whether their prices will move. Evidence: "{link["sentence"]}"')
+    if no_country:
+        text += (f" {_names(no_country)} has no country in our data, so it is included in case its goods use this "
+                 "route (data gap).")
     ask = [{"supplier": sid, "name": world.suppliers[sid]["name"], "rank": 2,
             "why": f"sells us {_names(sorted({world.products[o['ProductId']]['name'] for o in lines if o['SupplierId'] == sid}))}: "
                    f"will {link['input']} prices change their price this quarter?"}
            for sid in sorted({o["SupplierId"] for o in lines})]
     return {"file": risk["file"], "title": risk["title"], "level": risk["level"], "plan": plan_name, "indirect": True,
             "units_at_risk": 0, "units_exposed": units, "value_exposed_eur": round(value, 2), "share_of_plan": 0,
-            "weeks_at_risk": [], "products": [], "quote": link["sentence"], "exposed_lanes": [], "data_gaps": [],
-            "text": text, "ask": ask}
+            "weeks_at_risk": [], "products": [], "quote": link["sentence"], "exposed_lanes": [],
+            "data_gaps": [f"{n}: country missing" for n in no_country], "text": text, "ask": ask}
