@@ -54,6 +54,15 @@ MAX_BACKOFF_S = 20.0
 # Status codes worth another try: timeouts, rate limits, server trouble. 400/401/403 never get better.
 RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504}
 
+# A 429 can also mean the money is gone: the account's quota, or a spend limit set on the key or project.
+# That never gets better within a call, so it fails at once like a bad key (live 2026-12-12, a 429 "Your API
+# key has reached its configured spend limit" was retried for ~32 s per call). OpenAI does not always put the
+# same code on it, so the code, the type and the message text are all checked; a plain "Rate limit reached
+# for requests per min" matches none of these and is still retried.
+QUOTA_CODES = {"insufficient_quota", "billing_hard_limit_reached", "billing_not_active", "spend_limit_reached",
+               "budget_exceeded", "quota_exceeded"}
+QUOTA_WORDS = ("spend limit", "spending limit", "quota", "billing", "budget", "credit balance")
+
 
 class LLMError(Exception):
     """Any failure of a model call. `kind` says which: no_key, auth, bad_request, model, quota, rate_limit,
@@ -196,16 +205,23 @@ def _http_error(error: urllib.error.HTTPError) -> Exception:
     code = str(detail.get("code") or detail.get("type") or "")
     message = str(detail.get("message") or error.reason)[:300]
     status = error.code
+    if status in (400, 402, 403, 429) and _is_out_of_money(detail):
+        return LLMError("quota", f"{status} {message}")
     if status in (401, 403):
         return LLMError("auth", f"{status} {message}")
     if status == 404 or code == "model_not_found" or (status == 400 and "model" in code):
         return _Retry(LLMError("model", f"{status} {message}"))
-    if status == 429 and code == "insufficient_quota":
-        return LLMError("quota", message)
     if status in RETRY_STATUS:
         kind = "rate_limit" if status == 429 else "server"
         return _Retry(LLMError(kind, f"{status} {message}"), _retry_after(error))
     return LLMError("bad_request", f"{status} {message}")
+
+
+def _is_out_of_money(detail: dict) -> bool:
+    """True when the error says the quota or a spend limit is used up (see QUOTA_CODES above)."""
+    codes = {str(detail.get(k) or "").lower() for k in ("code", "type")}
+    text = str(detail.get("message") or "").lower()
+    return bool(codes & QUOTA_CODES) or any(word in text for word in QUOTA_WORDS)
 
 
 def _retry_after(error: urllib.error.HTTPError) -> float | None:

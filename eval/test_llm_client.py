@@ -3,7 +3,7 @@
     python eval/test_llm_client.py
 
 Covers: success with a schema, retry after 429 (Retry-After) and 500, a model refused as unknown → fallback
-model, no retry on 401 or insufficient_quota, a hanging server → timeout within the deadline, broken JSON
+model, no retry on 401, insufficient_quota or a spent budget (spend limit), a hanging server → timeout within the deadline, broken JSON
 output, a missing key, and that the key never appears in an error message.
 """
 
@@ -110,6 +110,24 @@ check("key not in error text", error and KEY not in str(error))
 
 result, error = run([(429, err_body("insufficient_quota"), {})])
 check("quota not retried", error and error.kind == "quota" and len(SEEN) == 1, str(error))
+
+# A spent budget can never succeed, whatever code OpenAI puts on it (live 2026-12-12: a 429 "Your API key has
+# reached its configured spend limit" was retried for ~32 s). It must fail at once, with no backup model either.
+SPEND = "Your API key has reached its configured spend limit."
+for label, body in [("spend limit, rate-limit code", err_body("rate_limit_exceeded", SPEND)),
+                    ("spend limit, no code", {"error": {"message": SPEND, "type": "requests"}}),
+                    ("quota only in type", {"error": {"message": "x", "type": "insufficient_quota", "code": None}}),
+                    ("billing hard limit", err_body("billing_hard_limit_reached", "Billing hard limit has been reached")),
+                    ("exceeded current quota text", err_body(None, "You exceeded your current quota, please check your plan and billing details."))]:
+    started = time.monotonic()
+    result, error = run([(429, body, {"retry-after": "5"})] * 5)
+    took = time.monotonic() - started
+    check(f"{label} -> quota, no retry", error and error.kind == "quota" and len(SEEN) == 1 and took < 1.0,
+          f"({took:.2f} s, {len(SEEN)} request(s), {error})")
+
+result, error = run([(429, err_body("rate_limit_exceeded", "Rate limit reached for requests per min"), {"retry-after": "0.1"}),
+                     (200, ok_body({"ok": True}), {})])
+check("plain rate limit still retried", result and result.attempts == 2, str(error or ""))
 
 started = time.monotonic()
 result, error = run(["hang"] * 5, deadline_s=4)
