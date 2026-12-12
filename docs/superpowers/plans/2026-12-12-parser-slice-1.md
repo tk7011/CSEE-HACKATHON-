@@ -139,9 +139,9 @@ def test_number_words_and_weeks_count():
 **Interfaces:**
 - Consumes: Task 1 table rows.
 - Produces: `weeks_of(when: dict) -> tuple[list[int] | None, list[str]]` (weeks the rule applies in; `None` = all;
-  problems); `row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[dict]]` returning the rule
+  problems); `row_to_rule(row: dict, data: dict, message: str) -> tuple[dict | None, list[dict], list[tuple[str, str]]]` returning the rule
   (stored form, no id) and a list of issues `{"kind": "unknown_name"|"ambiguous_name"|"missing_number"|"invalid", "detail": str, "names": [str]}`;
-  `understood_names(row) -> list[tuple[str, str]]` (typo → real name pairs for the proposal text).
+  and, third, the typo → real name pairs for the proposal text (built during the same pass; no separate function).
 - `when.mode == "only_in"` with `every_n_weeks=n, start_week=s` → the rule's weeks are the **complement** in 1–13
   (ex-04: allowed 1,3,5… → ban weeks 2,4,…,12). Dates → `rules.weeks_overlapping(from, to, "any_day")`.
 - Names go through `rules.resolve_name` before `resolve_selector`: exact → keep; one inexact hit → replace with the real
