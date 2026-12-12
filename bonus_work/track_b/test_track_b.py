@@ -186,6 +186,14 @@ def main():
         "Transpacific container rates slide on weak demand",                # freight route not to Europe
         "Red Sea detours push container rates to Europe higher",            # kept
         "Rice exports from Thailand fall after floods"]]                    # kept
+    from world import Document as _Doc
+    import plan_risk
+    _t = "Asia-Europe container rates surge after Red Sea detours"
+    _a = news_mod.assess(_Doc("found-x", _t, "web", "2026-12-11", f"# {_t}\n\n{_t}."), world)
+    _w = plan_risk.warnings([_a], world, world.basic_orders, "the basic plan")
+    check("indirect via a route: only suppliers in the route's countries (no Castorella or Brenkhof), Mekoralis as data gap",
+          _w and not any(q["name"].startswith(("Castorella", "Brenkhof")) for q in _w[0]["ask"])
+          and any("Mekoralis" in g for g in _w[0]["data_gaps"]))
     kept, dropped = nf.drop_noise(noisy)
     check("finder noise: directory pages, off-topic stories, nuts we don't buy and non-European routes are dropped",
           [k["title"][:6] for k in kept] == ["Peanut", "Red Se", "Rice e"] and all(d["why"] for d in dropped))
