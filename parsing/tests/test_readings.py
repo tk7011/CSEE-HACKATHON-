@@ -141,3 +141,15 @@ def test_describe_option_names_products_and_truncates_long_lists():
                             "x")
     text = describe_option(snacks_pantry, DATA)
     assert "and 4 more" in text and len(text) <= 300
+
+
+def test_readings_that_differ_in_weeks_say_each_rhythm_in_plain_words():
+    # exam x-406 (invented wording here): "every other week" starting in week 1 or week 2
+    from parsing.readings import ambiguity_answer
+    base = {"type": "line_max", "description": "x", "params": {"max_units": 0},
+            "source": {"quote": "Order from Siamelle only every other week"}}
+    a = {**base, "scope": {"suppliers": [4], "products": None, "warehouses": None, "weeks": [2, 4, 6, 8, 10, 12]}}
+    b = {**base, "scope": {"suppliers": [4], "products": None, "warehouses": None, "weeks": [1, 3, 5, 7, 9, 11, 13]}}
+    text, cause, _ = ambiguity_answer("Order from Siamelle only every other week.", a, b, DATA)
+    assert "every second week starting in week 2" in text and "every second week starting in week 1" in text
+    assert "week 1" in cause["mention"] and "week 2" in cause["mention"]
